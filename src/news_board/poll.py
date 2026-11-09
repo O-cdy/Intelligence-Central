@@ -9,7 +9,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import analyze, extract, feeds, http, render, store
+from .analyze import compose_prompt
 from .config import Config, ConfigError, load_config
+from .overlay import OverlayError, apply_overlay, effective_prompts, load_overlay, read_key
 
 EXIT_OK = 0
 EXIT_ERROR = 2
@@ -131,11 +133,23 @@ def _analyze_item(config, prompt, title, content, client, base, key):
     return {"status": "failed", "error": last_error, "attributes": {}}
 
 
-def execute(config: Config, *, client, environ: dict, now: str) -> int:
+def execute(
+    config: Config,
+    *,
+    client,
+    environ: dict,
+    now: str,
+    prompt_text: str | None = None,
+) -> int:
     template_path = config.prompt_path.parent.parent / "templates" / "board.html"
-    if not template_path.is_file() or not config.prompt_path.is_file():
-        raise FileNotFoundError("prompt or board template is missing")
-    prompt = config.prompt_path.read_text(encoding="utf-8")
+    if not template_path.is_file():
+        raise FileNotFoundError("board template is missing")
+    if prompt_text is None:
+        if not config.prompt_path.is_file():
+            raise FileNotFoundError("prompt is missing")
+        prompt = config.prompt_path.read_text(encoding="utf-8")
+    else:
+        prompt = prompt_text
     template = template_path.read_text(encoding="utf-8")
     key = str(environ.get(config.api_key_env, "") or "").strip()
     base = str(environ.get(config.base_url_env, "") or "").strip() or config.default_base_url
@@ -216,17 +230,33 @@ def main(
     root = Path.cwd() if cwd is None else Path(cwd)
     try:
         config = load_config(root / "config.yaml")
-    except ConfigError as exc:
+        overlay = load_overlay(root)
+        config = apply_overlay(config, overlay)
+    except (ConfigError, OverlayError, OSError, ValueError) as exc:
         print(exc, file=sys.stderr)
         return EXIT_ERROR
+    try:
+        prompt_text = compose_prompt(effective_prompts(root, overlay))
+    except OverlayError:
+        prompt_text = None
     try:
         fd = acquire_lock(config.lock)
     except LockHeld as exc:
         print(f"poll lock is held: {exc}", file=sys.stderr)
         return EXIT_ERROR
     try:
-        settings = os.environ if environ is None else environ
-        return execute(config, client=_client(config), environ=settings, now=utc_now())
+        settings = dict(os.environ if environ is None else environ)
+        if not str(settings.get(config.api_key_env, "")).strip():
+            saved_key = read_key(root)
+            if saved_key:
+                settings[config.api_key_env] = saved_key
+        return execute(
+            config,
+            client=_client(config),
+            environ=settings,
+            now=utc_now(),
+            prompt_text=prompt_text,
+        )
     except Exception as exc:
         print(exc, file=sys.stderr)
         return EXIT_ERROR

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新闻看板控制台</title>
+<style>
+  :root { --bg:#f3f5f8; --card:#fff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0; --accent:#2563eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Segoe UI","Microsoft YaHei",sans-serif; }
+  main { width:min(980px, calc(100% - 32px)); margin:0 auto; padding:24px 0 48px; }
+  h1 { margin:0 0 8px; font-size:24px; }
+  h2 { margin:0 0 12px; font-size:18px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:16px; }
+  label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:13px; margin-top:10px; }
+  input, textarea { border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; color:var(--text); }
+  textarea { min-height:120px; }
+  button { border:1px solid var(--line); background:#fff; border-radius:8px; height:34px; padding:0 12px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .row { display:flex; gap:8px; align-items:end; flex-wrap:wrap; }
+  .feed { border-top:1px solid var(--line); padding:10px 0; }
+  .muted { color:var(--muted); }
+  .error { color:#b45309; }
+  .candidates button, .titles { margin-top:8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>新闻看板控制台</h1>
+  <p class="muted">只在本机使用。看板仍是生成出来的 HTML。保存不会重跑已经解析成功的新闻。</p>
+  <section>
+    <h2>订阅源</h2>
+    <div class="row">
+      <label>链接<input id="discover-url" placeholder="RSS、Atom 或带订阅链接的网页"></label>
+      <button type="button" id="discover" class="primary">识别</button>
+    </div>
+    <div id="discover-result"></div>
+    <div id="feeds"></div>
+  </section>
+  <section>
+    <h2>接口</h2>
+    <p class="muted" id="key-state"></p>
+    <label>接口根路径<input id="base-url"></label>
+    <label>模型名单，一行一个<textarea id="models"></textarea></label>
+    <label>超时秒数<input id="timeout" type="number"></label>
+    <label>max_tokens<input id="max-tokens" type="number"></label>
+    <label>temperature<input id="temperature" type="number" step="0.1"></label>
+    <label>重试次数<input id="retry" type="number"></label>
+    <label>API 密钥<input id="api-key" type="password" placeholder="留空表示不修改；输入空格后保存可清除"></label>
+    <button type="button" id="save-settings" class="primary">保存接口</button>
+  </section>
+  <section>
+    <h2>提示词</h2>
+    <label>翻译标题<textarea id="prompt-translate"></textarea></label>
+    <label>要点速览<textarea id="prompt-brief"></textarea></label>
+    <label>评分<textarea id="prompt-score"></textarea></label>
+    <button type="button" id="save-prompts" class="primary">保存提示词</button>
+  </section>
+  <section>
+    <button type="button" id="poll" class="primary">立即抓取</button>
+    <p class="muted" id="message"></p>
+  </section>
+</main>
+<script>
+const message = document.getElementById("message");
+function show(text, isError) {
+  message.className = isError ? "error" : "muted";
+  message.textContent = text || "";
+}
+async function api(path, payload) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(payload || {})
+  });
+  const data = await response.json();
+  if (!data.ok) throw new Error(data.error || "请求失败");
+  return data;
+}
+function feedEditor(feed) {
+  return `<div class="feed" data-id="${feed.id}">
+    <strong>${feed.id}</strong>
+    <label>名称<input class="name" value="${feed.name.replaceAll('"', "&quot;")}"></label>
+    <label>地址<input class="url" value="${feed.url.replaceAll('"', "&quot;")}"></label>
+    <label class="row"><input class="enabled" type="checkbox" ${feed.enabled ? "checked" : ""}>启用</label>
+    <button type="button" class="save">保存</button>
+    <button type="button" class="disable">停用</button>
+  </div>`;
+}
+async function loadState() {
+  const response = await fetch("/api/state");
+  const data = await response.json();
+  document.getElementById("feeds").innerHTML = data.feeds.map(feedEditor).join("");
+  document.getElementById("base-url").value = data.settings.base_url;
+  document.getElementById("models").value = data.settings.models.join("\n");
+  document.getElementById("timeout").value = data.settings.timeout_seconds;
+  document.getElementById("max-tokens").value = data.settings.max_tokens;
+  document.getElementById("temperature").value = data.settings.temperature;
+  document.getElementById("retry").value = data.settings.retry_limit;
+  document.getElementById("key-state").textContent = data.settings.key_configured ? "密钥已配置" : "密钥未配置";
+  document.getElementById("prompt-translate").value = data.prompts.translate;
+  document.getElementById("prompt-brief").value = data.prompts.brief;
+  document.getElementById("prompt-score").value = data.prompts.score;
+  document.querySelectorAll(".feed .save").forEach(button => button.onclick = saveFeed);
+  document.querySelectorAll(".feed .disable").forEach(button => button.onclick = disableFeed);
+}
+async function saveFeed(event) {
+  const box = event.target.closest(".feed");
+  try {
+    await api("/api/feeds/update", {
+      id: box.dataset.id,
+      name: box.querySelector(".name").value,
+      url: box.querySelector(".url").value,
+      enabled: box.querySelector(".enabled").checked
+    });
+    show("源已保存");
+    await loadState();
+  } catch (error) { show(error.message, true); }
+}
+async function disableFeed(event) {
+  const box = event.target.closest(".feed");
+  try {
+    await api("/api/feeds/disable", {id: box.dataset.id});
+    show("源已停用，已抓到的新闻仍保留");
+    await loadState();
+  } catch (error) { show(error.message, true); }
+}
+document.getElementById("discover").onclick = async () => {
+  const url = document.getElementById("discover-url").value;
+  try {
+    const found = await api("/api/discover", {url});
+    const box = document.getElementById("discover-result");
+    if (found.kind === "none") {
+      box.innerHTML = `<p class="error">这个页面没有订阅地址，未保存。</p>`;
+      return;
+    }
+    box.innerHTML = found.candidates.map((item, index) =>
+      `<div class="candidates"><button type="button" data-index="${index}">${item.title}</button><div class="muted">${item.url}</div></div>`
+    ).join("");
+    box.querySelectorAll("button").forEach(button => button.onclick = async () => {
+      const item = found.candidates[Number(button.dataset.index)];
+      const preview = await api("/api/preview", {url: item.url});
+      const titles = preview.titles.map(title => `<li>${title}</li>`).join("");
+      box.insertAdjacentHTML("beforeend", `<div class="titles"><p>最近标题</p><ul>${titles}</ul>
+        <label>名称<input id="new-name" value="${item.title.replaceAll('"', "&quot;")}"></label>
+        <button type="button" id="save-new" class="primary">保存这个源</button></div>`);
+      document.getElementById("save-new").onclick = async () => {
+        await api("/api/feeds", {name: document.getElementById("new-name").value, url: item.url});
+        show("源已保存");
+        box.innerHTML = "";
+        await loadState();
+      };
+    });
+  } catch (error) { show(error.message, true); }
+};
+document.getElementById("save-settings").onclick = async () => {
+  try {
+    await api("/api/settings", {
+      base_url: document.getElementById("base-url").value,
+      models: document.getElementById("models").value,
+      timeout_seconds: Number(document.getElementById("timeout").value),
+      max_tokens: Number(document.getElementById("max-tokens").value),
+      temperature: Number(document.getElementById("temperature").value),
+      retry_limit: Number(document.getElementById("retry").value),
+      api_key: document.getElementById("api-key").value
+    });
+    document.getElementById("api-key").value = "";
+    show("接口已保存");
+    await loadState();
+  } catch (error) { show(error.message, true); }
+};
+document.getElementById("save-prompts").onclick = async () => {
+  try {
+    await api("/api/prompts", {
+      translate: document.getElementById("prompt-translate").value,
+      brief: document.getElementById("prompt-brief").value,
+      score: document.getElementById("prompt-score").value
+    });
+    show("提示词已保存。已成功的文章不会自动重算。");
+  } catch (error) { show(error.message, true); }
+};
+document.getElementById("poll").onclick = async () => {
+  show("正在抓取…");
+  try {
+    const result = await api("/api/poll", {});
+    show(result.message || "抓取完成");
+  } catch (error) { show(error.message, true); }
+};
+loadState().catch(error => show(error.message, true));
+</script>
+</body>
+</html>

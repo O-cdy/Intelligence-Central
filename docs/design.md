@@ -14,7 +14,7 @@
 
 继续使用的判断：
 
-- 新闻价值用 1 到 5 分表示。完整用词在 `prompts/analyze.md`，程序不得另写一套评分说明。
+- 新闻价值用 1 到 5 分表示。出厂用词在 `prompts/score.md`，翻译和要点分别在 `prompts/translate.md`、`prompts/brief.md`。程序合成一次请求，不另写一套评分说明。
 - 国家指受影响的国家。规则同上。
 - 模型走 Bluetti NewAPI。顺序、重试和 JSON 字段见 `api.md`。
 - 正文用普通 HTTP 和 HTML 解析取得。模型不负责把网页抓下来。
@@ -100,29 +100,32 @@ news_board/
   docs/test/                计划、用例、报告
   docs/config.md            配置字段
   config.yaml               源和运行参数
-  prompts/analyze.md        评分用词
+  prompts/                  出厂的翻译、要点、评分，以及整段 analyze.md
   src/news_board/
-    poll.py                 编排
-    config.py               读取配置
+    poll.py                 轮询编排
+    admin.py                本机控制台，只绑定 127.0.0.1
+    overlay.py              读写本机覆盖，不访问网络
+    discover.py             从字节里找订阅地址，不访问网络
+    config.py               读取出厂配置
     http.py                 唯一的网络访问
-    feeds.py                解析 RSS 字节
+    feeds.py                解析 RSS 和 Atom 字节
     extract.py              从 HTML 字节提取正文
     analyze.py              组装提示词并校验模型文本，不发送请求
     geo.py                  国家代码到大洲和中文名
     store.py                SQLite 读写
     render.py               用已查出的记录生成快照和 HTML
-  templates/board.html      看板模板
+  templates/                看板模板和控制台页面
   tests/                    与上面各层对应的测试
   var/                      数据库、生成的 HTML、日志，不进版本库
 ```
 
-`poll.py` 只做编排。抓取、存储和渲染不互相导入。`render` 只调用 `geo` 把国家代码换成显示名。网络访问只经过 `http.py`，模型请求也由 `poll` 发出。
+`poll.py` 和 `admin.py` 做编排。抓取、存储和渲染不互相导入。`render` 只调用 `geo` 把国家代码换成显示名。网络访问只经过 `http.py`，模型请求也由 `poll` 发出。控制台识别订阅地址时同样经 `http.py` 取回字节。
 
 | 模块 | 收到 | 返回 | 不做 |
 |---|---|---|---|
 | config | 配置文件路径 | 只读配置 | 不抓网页，不写库 |
 | http | 地址、超时、代理 | 状态码和字节 | 不解析 RSS 或文章 |
-| feeds | RSS 字节和源地址 | 条目列表 | 不访问网络，不写库 |
+| feeds | RSS 或 Atom 字节和源地址 | 条目列表 | 不访问网络，不写库 |
 | extract | HTML 字节 | 正文或空 | 不访问网络，不调用模型 |
 | analyze | 标题、正文或摘要、模型文本 | 请求体和校验后的结果 | 不发送 HTTP，不写库 |
 | geo | 国家代码 | 大洲、中文名和坐标 | 不读库，不读配置 |

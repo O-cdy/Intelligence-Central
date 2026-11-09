@@ -12,6 +12,24 @@ class AnalyzeError(Exception):
     """The model text is missing, unreadable, or fails the JSON contract."""
 
 
+def compose_prompt(slots: dict[str, str]) -> str:
+    parts = ["你是新闻分析助手。只输出一个 JSON 对象，不要解释。", ""]
+    labels = {"translate": "翻译标题", "brief": "要点速览", "score": "评分"}
+    for slot, label in labels.items():
+        parts.append(f"{label}：")
+        parts.append(slots.get(slot, "").strip())
+        parts.append("")
+    parts.append("字段只能是 country_code、title_zh、summary_zh、score、reason、storage_positive。")
+    parts.append("title_zh 来自翻译，summary_zh 来自要点速览，storage_positive 按评分规则。")
+    parts.append("")
+    parts.append("标题：")
+    parts.append("{title}")
+    parts.append("")
+    parts.append("正文：")
+    parts.append("{content}")
+    return "\n".join(parts)
+
+
 def build_messages(prompt: str, title: str, content: str, max_chars: int) -> list[dict]:
     body = (content or "")[:max_chars]
     system = prompt.replace("{title}", title).replace("{content}", body)

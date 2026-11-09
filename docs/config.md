@@ -2,14 +2,15 @@
 
 日期：2026-11-09
 
-程序只读仓库根目录的 `config.yaml`，再读环境变量里的密钥。不从命令行接收源地址、模型或路径。字段以本文为准，当前取值在 `config.yaml`。
+程序先读仓库根目录的 `config.yaml`。本机若有 `var/overlay.json`，再用它覆盖源、接口和提示词。密钥先看环境变量，空了再看 `var/api-key`。不从命令行接收源地址、模型或路径。字段以本文为准，出厂取值在 `config.yaml`。
 
 ## 两处配置
 
 | 内容 | 放在 |
 |---|---|
 | 源、路径、条数上限、超时、模型名单、时区 | `config.yaml`，可提交 |
-| API 密钥，以及可选的接口根路径覆盖 | 环境变量，见 `.env.example`，不提交 `.env` |
+| 控制台改过的源、接口和三段提示词 | `var/overlay.json`，不提交。`feeds` 为 `null` 时仍用出厂源清单 |
+| API 密钥 | 环境变量优先，见 `.env.example`。为空时读 `var/api-key`。两处都不提交 |
 
 `config.yaml` 里不写密钥。程序不读取 `.env` 文件，变量要由终端或计划任务注入。未知字段视为配置错误，命令退出码 2，不开始抓取。缺文件同样退出码 2。
 
@@ -35,4 +36,4 @@
 
 ## 模型
 
-名单、超时、`max_tokens`、`temperature` 和重试次数读 `newapi`。密钥为空时不请求模型。接口根路径先看 `NEWSBOARD_NEWAPI_BASE`，空则用 `default_base_url`。报文形状和哪些错误要重试，见 `api.md`。评分用词以 `prompts/analyze.md` 为准，程序只负责把标题和正文填进去。
+名单、超时、`max_tokens`、`temperature` 和重试次数先读 `newapi`，控制台保存过则用覆盖值。密钥为空时不请求模型。接口根路径先看 `NEWSBOARD_NEWAPI_BASE`，空则用控制台里的根路径，再空则用 `default_base_url`。报文形状和哪些错误要重试，见 `api.md`。轮询把三段提示词合成一次请求。改提示词或源都不会重跑 `status` 为 `ok` 的文章。

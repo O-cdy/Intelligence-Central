@@ -8,6 +8,7 @@
 
 ```text
 python -m news_board poll
+python -m news_board admin
 ```
 
 | 退出码 | 含义 |
@@ -15,7 +16,7 @@ python -m news_board poll
 | 0 | 看板已写出。个别源失败也返回 0，失败记在 `poll_run_feeds` |
 | 2 | 配置无效、锁被占用，或看板与数据库没有写完 |
 
-没有其他子命令。不接受覆盖源地址、模型或密钥的命令行参数。运行参数来自 `config.yaml`，密钥来自环境变量。配置错误或无法取得轮询锁时退出码 2，不开始抓取。
+`admin` 只监听 `127.0.0.1:8766`，提供本机控制台。端口被占用或配置无效时退出码 2。它不接受命令行参数。`poll` 不接受覆盖源地址、模型或密钥的命令行参数。运行参数先读 `config.yaml`，再套本机 `var/overlay.json`。密钥先看环境变量，空了再看 `var/api-key`。配置错误或无法取得轮询锁时退出码 2，不开始抓取。
 
 调度每天北京时间 08:00 由操作系统执行这一条命令。手动执行同一条命令。
 
@@ -37,7 +38,7 @@ Content-Type: application/json
 
 超时和 HTTP 429 对当前模型重试，次数为 `newapi.retry_limit`，然后换下一个。HTTP 400、401、403、404、503，以及响应表明模型不存在时，不重试，直接换下一个。名单用尽则该条 `analyses.status` 为 `failed`。
 
-system 消息使用 `prompts/analyze.md`。user 消息只提供标题和正文，不改提示词里的评分规则。正文不存在时改为 RSS 摘要。送入长度不超过 `extract.max_chars`。提示词不写入日志和数据库。
+`poll` 把翻译、要点速览和评分三段合成一条 system 消息。出厂文本在 `prompts/translate.md`、`prompts/brief.md`、`prompts/score.md`。本机 `var/overlay.json` 里有对应段落时用那段。字段名单和 `{title}`、`{content}` 由程序补上，不随三段正文删掉。直接调用解析且没有传入合成文本时，仍读 `prompts/analyze.md`。正文不存在时改为 RSS 摘要。送入长度不超过 `extract.max_chars`。提示词不写入日志和数据库。
 
 响应只读取 `choices[0].message.content`。从中解析一个 JSON 对象。前后若有多余文字，先取出第一个完整对象；取不出或校验失败，按坏 JSON 处理。
 

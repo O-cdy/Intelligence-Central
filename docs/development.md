@@ -26,8 +26,8 @@ python -m venv .venv
 src/news_board/     程序。poll 编排，http 是唯一网络访问
 tests/              测试
 config.yaml         源和运行参数
-prompts/analyze.md  评分用词
-templates/          看板模板，实现渲染时加入
+prompts/            出厂提示词。轮询使用 translate、brief、score 三段
+templates/          看板模板和控制台页面
 var/                数据库、看板、日志和轮询锁
 docs/config.md      配置字段
 docs/prd.md         需求
@@ -50,7 +50,7 @@ docs/development.md 本文
 | 链路、失败时怎样继续、目录职责 | `docs/design.md` |
 | 表、字段、去重 | `docs/db.md` |
 | 路径、上限、模型名单、源清单 | `config.yaml`，字段说明只改 `docs/config.md` |
-| 评分用词 | `prompts/analyze.md` |
+| 评分、翻译、要点用词 | `prompts/` 下对应文件。控制台改动在 `var/overlay.json` |
 | 命令退出码、报文形状、JSON 字段 | `docs/api.md` |
 | 版面、筛选、地图、列表 | `docs/ui.md` |
 | 实现顺序 | `docs/plans/` 新增或更新对应计划，不把顺序写进需求 |

@@ -9,7 +9,7 @@
 | 表、字段、去重键 | `docs/db.md` |
 | 命令、NewAPI 报文、模型 JSON | `docs/api.md` |
 | 可修改的路径、上限、模型名单和源 | `docs/config.md` 与 `config.yaml` |
-| 交给模型的评分用词 | `prompts/analyze.md` |
+| 交给模型的用词 | `prompts/translate.md`、`prompts/brief.md`、`prompts/score.md`；`prompts/analyze.md` 是未覆盖时的整段提示词 |
 | 第一阶段的实现顺序 | `docs/plans/` |
 | 看板的版面、分组、筛选和空状态 | `docs/ui.md` |
 | 测什么、用例、某一次测得怎样 | `docs/test/` |
@@ -19,11 +19,11 @@
 
 1. README 只负责把人带到上表里的文档和命令，不复制需求或架构。DEVLOG 不写第二份说明。
 2. 扩大或缩小产品范围时先改 `docs/prd.md`，再改 `docs/design.md`。改了用户能观察到的行为时，同一次变更里改对应文档，并在 DEVLOG 顶部加一条。条目第一行是 UTC 时间戳。
-3. 密钥、令牌、webhook 只来自环境变量。仓库、日志、看板 HTML 和 SQLite 里不写这些值。
+3. 密钥优先来自环境变量。环境变量为空时，才读本机 `var/api-key`。该文件由控制台写入，不进版本库。仓库、日志、看板 HTML、控制台响应和 SQLite 不回显密钥。接口根路径同样是环境变量优先，空了再用控制台或出厂配置。
 4. 标题、链接、发布时间来自 RSS 或页面元数据。模型只补充中文标题、要点速览、国家、分数，以及提示词要求的标记，不覆盖前面三项。主题词留在提示词和源清单。
 5. 模型输出必须是可校验的 JSON。校验失败时保留新闻条目并标成解析失败，不编造分数或译文。
 6. 抓取失败、解析失败、某条源失败都要留下记录。轮询不因为单条失败中断其余源。
 7. 同一规范链接只分析一次。成功的分析结果不在下次轮询里重算。失败的条目下次可以重试。
-8. 第一阶段只有 RSS 文章源、一次 NewAPI 解析、SQLite、静态 HTML。不加第二种抓取方式、浏览器自动化、Excel 或钉钉，除非先改 `docs/prd.md` 再改 `docs/design.md`。ScrapeGraphAI 不进入依赖、接口和实现，见 `docs/adr/0002-exclude-scrapegraphai.md`。
-9. 编排只放在轮询入口。抓取、正文提取、模型调用、存储、渲染各自独立，不互相调用对方的内部步骤。
+8. 看板仍是 RSS 文章源、一次 NewAPI 解析、SQLite 和静态 HTML。本机控制台只监听 127.0.0.1，不替代看板，也不把普通网页列表当成源。不加浏览器自动化、Excel 或钉钉，除非先改 `docs/prd.md` 再改 `docs/design.md`。ScrapeGraphAI 不进入依赖、接口和实现，见 `docs/adr/0002-exclude-scrapegraphai.md`。
+9. 编排只放在 `poll` 和 `admin`。抓取、正文提取、模型校验、存储、渲染各自独立，不互相调用对方的内部步骤。
 10. 老项目可以当行为样本，不把目录、配置形状和补丁原样搬过来。

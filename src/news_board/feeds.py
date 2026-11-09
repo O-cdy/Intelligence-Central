@@ -1,10 +1,10 @@
-"""Parse RSS bytes into item records. No network and no database."""
+"""Parse RSS and Atom bytes into item records. No network and no database."""
 
 from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
-from datetime import timezone
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
@@ -54,15 +54,45 @@ def _plain(value: str) -> str:
 def parse_published(value: str) -> str | None:
     if not value:
         return None
+    parsed = None
     try:
         parsed = parsedate_to_datetime(value)
     except (TypeError, ValueError, IndexError, OverflowError):
-        return None
+        parsed = None
     if parsed is None:
-        return None
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _link_value(node: ET.Element) -> str:
+    for child in list(node):
+        if _local(child.tag) != "link":
+            continue
+        href = (child.attrib.get("href") or "").strip()
+        rel = (child.attrib.get("rel") or "alternate").lower()
+        text = (child.text or "").strip()
+        if href and rel == "alternate":
+            return href
+        if text:
+            return text
+    return ""
+
+
+def propose_feed_id(url: str, existing: set[str]) -> str:
+    host = (urlsplit(url).hostname or "feed").lower().removeprefix("www.")
+    base = re.sub(r"[^a-z0-9]+", "_", host).strip("_") or "feed"
+    base = base[:40]
+    if base not in existing:
+        return base
+    number = 2
+    while f"{base}_{number}" in existing:
+        number += 1
+    return f"{base}_{number}"
 
 
 def parse_rss(data: bytes, feed_url: str) -> list[dict]:
@@ -72,15 +102,22 @@ def parse_rss(data: bytes, feed_url: str) -> list[dict]:
         raise ValueError(f"invalid RSS: {exc}") from exc
     items = []
     for node in root.iter():
-        if _local(node.tag) != "item":
+        if _local(node.tag) not in {"item", "entry"}:
             continue
-        link = _text(node, "link")
+        link = _link_value(node)
         if not link:
             continue
         source_url = urljoin(feed_url, link)
         title = _plain(_text(node, "title")) or source_url
-        summary = _plain(_text(node, "description"))
-        published = parse_published(_text(node, "pubDate") or _text(node, "date"))
+        summary = _plain(
+            _text(node, "description") or _text(node, "summary") or _text(node, "content")
+        )
+        published = parse_published(
+            _text(node, "pubDate")
+            or _text(node, "published")
+            or _text(node, "updated")
+            or _text(node, "date")
+        )
         items.append(
             {
                 "title": title,
