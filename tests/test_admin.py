@@ -6,10 +6,9 @@ import pytest
 
 from news_board.admin import AdminApp
 from news_board.analyze import compose_prompt
-from news_board.config import load_config
 from news_board.discover import inspect_bytes
 from news_board.feeds import parse_rss, propose_feed_id
-from news_board.overlay import OverlayError, add_feed, disable_feed, public_settings
+from news_board.overlay import OverlayError, add_feed, disable_feed, public_endpoints
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -57,10 +56,18 @@ def test_feed_id_and_duplicate_url():
 
 
 def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
-    config = load_config(ROOT / "config.yaml")
-    shown = public_settings(config, {"settings": {}, "prompts": {}}, True)
-    assert shown["key_configured"] is True
-    assert "api_key" not in shown
+    rows = [
+        {
+            "id": "one",
+            "name": "甲",
+            "model": "model-a",
+            "base_url": "https://a.example/v1",
+            "enabled": True,
+        }
+    ]
+    shown = public_endpoints(rows, {"one": "hidden"}, False)
+    assert shown[0]["key_state"] == "own"
+    assert "api_key" not in shown[0]
     root = tmp_path
     (root / "templates").mkdir()
     (root / "prompts").mkdir()
@@ -79,39 +86,47 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
     assert app.discover("https://news.example.com/desk")["kind"] == "links"
     preview = app.preview("https://alerts.example.com/atom")
     assert preview["titles"] == ["Quake"]
-    app.save_settings(
+    monkeypatch.delenv("NEWSBOARD_NEWAPI_API_KEY", raising=False)
+    app.save_model(
         {
-            "base_url": "https://example.test/v1",
-            "models": "demo-model",
-            "timeout_seconds": 15,
-            "max_tokens": 400,
-            "temperature": 0,
-            "retry_limit": 1,
-            "api_key": "local-key-should-not-leak",
+            "name": "甲",
+            "model": "model-a",
+            "base_url": "https://a.example/v1",
+            "api_key": "key-a-secret",
+        }
+    )
+    app.save_model(
+        {
+            "name": "乙",
+            "model": "model-b",
+            "base_url": "https://b.example/v1",
+            "api_key": "key-b-secret",
         }
     )
     state = app.state()
     blob = json.dumps(state, ensure_ascii=False)
-    assert "local-key-should-not-leak" not in blob
-    assert state["settings"]["key_configured"] is True
-    assert state["settings"]["models"] == ["demo-model"]
-    stored = (root / "var" / "api-key").read_text(encoding="utf-8").strip()
-    assert stored == "local-key-should-not-leak"
-    monkeypatch.delenv("NEWSBOARD_NEWAPI_API_KEY", raising=False)
-    shown = app.reveal_key()
-    assert shown["source"] == "file"
-    assert shown["api_key"] == "local-key-should-not-leak"
+    assert "key-a-secret" not in blob
+    assert "key-b-secret" not in blob
+    by_model = {item["model"]: item for item in state["models"]}
+    assert by_model["model-a"]["base_url"] == "https://a.example/v1"
+    assert by_model["model-b"]["base_url"] == "https://b.example/v1"
+    assert by_model["model-a"]["key_state"] == "own"
+    shown = app.reveal_model({"id": by_model["model-a"]["id"]})
+    assert shown["source"] == "own"
+    assert shown["api_key"] == "key-a-secret"
+    other = app.reveal_model({"id": by_model["model-b"]["id"]})
+    assert other["api_key"] == "key-b-secret"
     monkeypatch.setenv("NEWSBOARD_NEWAPI_API_KEY", "env-key-for-test")
-    shown = app.reveal_key()
-    assert shown["source"] == "env"
-    assert shown["api_key"] == "env-key-for-test"
+    assert app.reveal_model({"id": by_model["model-a"]["id"]})["source"] == "own"
     assert "env-key-for-test" not in json.dumps(app.state(), ensure_ascii=False)
 
 
 def test_admin_page_has_poll_button_and_no_external_script():
     page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
     assert "立即抓取" in page
-    assert 'id="toggle-key"' in page
+    assert "添加模型" in page
+    assert "共用密钥" in page
+    assert "确认删除" in page
     assert "确认停用" in page
     assert "重新启用" in page
     assert 'id="save-new"' not in page

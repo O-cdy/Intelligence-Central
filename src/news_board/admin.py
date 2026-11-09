@@ -14,18 +14,27 @@ from .feeds import parse_rss
 from .overlay import (
     SLOTS,
     OverlayError,
+    add_endpoint,
     add_feed,
     apply_overlay,
-    clean_settings,
+    clean_limits,
+    delete_endpoint,
     disable_feed,
     effective_prompts,
+    endpoint_rows,
     feed_rows,
     load_overlay,
-    public_settings,
+    move_endpoint,
+    public_endpoints,
+    public_limits,
     read_key,
+    read_model_keys,
     save_overlay,
+    set_endpoint_enabled,
+    update_endpoint,
     update_feed,
     write_key,
+    write_model_key,
 )
 from .poll import main as poll_main
 
@@ -62,11 +71,21 @@ class AdminApp:
         overlay = load_overlay(self.root)
         effective = apply_overlay(config, overlay)
         env_key = str(os.environ.get(config.api_key_env, "") or "").strip()
-        key_configured = bool(read_key(self.root) or env_key)
+        file_key = bool(read_key(self.root))
+        shared = bool(file_key or env_key)
+        if env_key:
+            shared_key = "env"
+        elif file_key:
+            shared_key = "file"
+        else:
+            shared_key = "missing"
+        rows = endpoint_rows(config, overlay)
         return {
             "ok": True,
             "feeds": feed_rows(config, overlay),
-            "settings": public_settings(effective, overlay, key_configured),
+            "models": public_endpoints(rows, read_model_keys(self.root), shared),
+            "shared_key": shared_key,
+            "limits": public_limits(effective, overlay),
             "prompts": effective_prompts(self.root, overlay),
         }
 
@@ -120,25 +139,114 @@ class AdminApp:
         save_overlay(self.root, overlay)
         return {"ok": True}
 
-    def save_settings(self, payload: dict) -> dict:
-        settings = clean_settings(payload)
-        api_key = payload.get("api_key")
+    def _materialize(self, config, overlay) -> list[dict]:
+        rows = endpoint_rows(config, overlay)
+        overlay["endpoints"] = rows
+        return rows
+
+    def save_model(self, payload: dict) -> dict:
+        config = self._config()
         overlay = load_overlay(self.root)
-        overlay["settings"] = settings
+        rows = add_endpoint(
+            self._materialize(config, overlay),
+            name=str(payload.get("name") or ""),
+            model=str(payload.get("model") or ""),
+            base_url=str(payload.get("base_url") or ""),
+        )
+        overlay["endpoints"] = rows
         save_overlay(self.root, overlay)
+        api_key = payload.get("api_key")
+        if isinstance(api_key, str) and api_key.strip():
+            write_model_key(self.root, rows[-1]["id"], api_key)
+        return {"ok": True}
+
+    def save_model_edit(self, payload: dict) -> dict:
+        config = self._config()
+        overlay = load_overlay(self.root)
+        endpoint_id = str(payload.get("id") or "")
+        rows = update_endpoint(
+            self._materialize(config, overlay),
+            endpoint_id=endpoint_id,
+            name=str(payload.get("name") or ""),
+            model=str(payload.get("model") or ""),
+            base_url=str(payload.get("base_url") or ""),
+            enabled=bool(payload.get("enabled")),
+        )
+        overlay["endpoints"] = rows
+        save_overlay(self.root, overlay)
+        api_key = payload.get("api_key")
+        if isinstance(api_key, str) and api_key != "":
+            write_model_key(self.root, endpoint_id, api_key)
+        return {"ok": True}
+
+    def stop_model(self, payload: dict) -> dict:
+        return self._set_model_enabled(payload, False)
+
+    def enable_model(self, payload: dict) -> dict:
+        return self._set_model_enabled(payload, True)
+
+    def _set_model_enabled(self, payload: dict, enabled: bool) -> dict:
+        config = self._config()
+        overlay = load_overlay(self.root)
+        rows = set_endpoint_enabled(
+            self._materialize(config, overlay),
+            str(payload.get("id") or ""),
+            enabled,
+        )
+        overlay["endpoints"] = rows
+        save_overlay(self.root, overlay)
+        return {"ok": True}
+
+    def remove_model(self, payload: dict) -> dict:
+        config = self._config()
+        overlay = load_overlay(self.root)
+        endpoint_id = str(payload.get("id") or "")
+        rows = delete_endpoint(self._materialize(config, overlay), endpoint_id)
+        overlay["endpoints"] = rows
+        save_overlay(self.root, overlay)
+        write_model_key(self.root, endpoint_id, "")
+        return {"ok": True}
+
+    def move_model(self, payload: dict) -> dict:
+        config = self._config()
+        overlay = load_overlay(self.root)
+        rows = move_endpoint(
+            self._materialize(config, overlay),
+            str(payload.get("id") or ""),
+            str(payload.get("direction") or ""),
+        )
+        overlay["endpoints"] = rows
+        save_overlay(self.root, overlay)
+        return {"ok": True}
+
+    def save_shared_key(self, payload: dict) -> dict:
+        api_key = payload.get("api_key")
         if isinstance(api_key, str) and api_key != "":
             write_key(self.root, api_key)
         return {"ok": True}
 
-    def reveal_key(self) -> dict:
+    def save_limits(self, payload: dict) -> dict:
+        limits = clean_limits(payload)
+        overlay = load_overlay(self.root)
+        settings = dict(overlay.get("settings") or {})
+        settings.update(limits)
+        overlay["settings"] = settings
+        save_overlay(self.root, overlay)
+        return {"ok": True}
+
+    def reveal_model(self, payload: dict) -> dict:
         config = self._config()
+        endpoint_id = str(payload.get("id") or "")
+        own = read_model_keys(self.root).get(endpoint_id, "")
+        if own:
+            return {"ok": True, "api_key": own, "source": "own"}
         env_key = str(os.environ.get(config.api_key_env, "") or "").strip()
         if env_key:
             return {"ok": True, "api_key": env_key, "source": "env"}
         saved = read_key(self.root)
-        if not saved:
-            raise OverlayError("密钥未配置")
-        return {"ok": True, "api_key": saved, "source": "file"}
+        if saved:
+            return {"ok": True, "api_key": saved, "source": "file"}
+        raise OverlayError("密钥未配置")
 
     def save_prompts(self, payload: dict) -> dict:
         prompts = {}
@@ -196,8 +304,15 @@ def make_handler(app: AdminApp):
                 "/api/feeds": lambda: app.save_feed(payload),
                 "/api/feeds/update": lambda: app.save_feed_edit(payload),
                 "/api/feeds/disable": lambda: app.stop_feed(payload),
-                "/api/settings": lambda: app.save_settings(payload),
-                "/api/key/reveal": lambda: app.reveal_key(),
+                "/api/models": lambda: app.save_model(payload),
+                "/api/models/update": lambda: app.save_model_edit(payload),
+                "/api/models/disable": lambda: app.stop_model(payload),
+                "/api/models/enable": lambda: app.enable_model(payload),
+                "/api/models/delete": lambda: app.remove_model(payload),
+                "/api/models/move": lambda: app.move_model(payload),
+                "/api/models/reveal": lambda: app.reveal_model(payload),
+                "/api/limits": lambda: app.save_limits(payload),
+                "/api/shared-key": lambda: app.save_shared_key(payload),
                 "/api/prompts": lambda: app.save_prompts(payload),
                 "/api/poll": lambda: app.run_poll(),
             }

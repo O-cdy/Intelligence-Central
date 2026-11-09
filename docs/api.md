@@ -16,7 +16,7 @@ python -m news_board admin
 | 0 | 看板已写出。个别源失败也返回 0，失败记在 `poll_run_feeds` |
 | 2 | 配置无效、锁被占用，或看板与数据库没有写完 |
 
-`admin` 只监听 `127.0.0.1:8766`，提供本机控制台。端口被占用或配置无效时退出码 2。它不接受命令行参数。`poll` 不接受覆盖源地址、模型或密钥的命令行参数。运行参数先读 `config.yaml`，再套本机 `var/overlay.json`。密钥先看环境变量，空了再看 `var/api-key`。打开控制台时的状态接口不带密钥；点「显示」才读取当前生效的那一把。配置错误或无法取得轮询锁时退出码 2，不开始抓取。
+`admin` 只监听 `127.0.0.1:8766`，提供本机控制台。端口被占用或配置无效时退出码 2。它不接受命令行参数。`poll` 不接受覆盖源地址、模型或密钥的命令行参数。运行参数先读 `config.yaml`，再套本机 `var/overlay.json`。模型按控制台里的顺序尝试。每条可以使用自己的根路径和密钥；没填密钥时用环境变量，再没有就用 `var/api-key`。没填根路径时用 `NEWSBOARD_NEWAPI_BASE`，再没有就用出厂地址。打开控制台时的状态接口不带密钥；点某条的「显示」才读取这一条生效的密钥。配置错误或无法取得轮询锁时退出码 2，不开始抓取。
 
 调度每天北京时间 08:00 由操作系统执行这一条命令。手动执行同一条命令。
 
@@ -34,7 +34,7 @@ Authorization: Bearer {key}
 Content-Type: application/json
 ```
 
-`base` 和 `key` 的来源见 `config.md`。请求体里的 model、temperature、max_tokens 取自 `config.yaml` 的 `newapi`，模型按该名单顺序尝试。报文形状以本文为准。
+`base` 和 `key` 的来源见 `config.md`。请求体里的 temperature、max_tokens 取自出厂 `newapi`，控制台保存过参数则用保存的值。model 按模型订阅的顺序逐条尝试，每条请求发往它自己的根路径。报文形状以本文为准。
 
 超时和 HTTP 429 对当前模型重试，次数为 `newapi.retry_limit`，然后换下一个。HTTP 400、401、403、404、503，以及响应表明模型不存在时，不重试，直接换下一个。名单用尽则该条 `analyses.status` 为 `failed`。
 

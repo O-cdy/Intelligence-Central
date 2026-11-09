@@ -11,7 +11,15 @@ from pathlib import Path
 from . import analyze, extract, feeds, http, render, store
 from .analyze import compose_prompt
 from .config import Config, ConfigError, load_config
-from .overlay import OverlayError, apply_overlay, effective_prompts, load_overlay, read_key
+from .overlay import (
+    OverlayError,
+    apply_overlay,
+    effective_prompts,
+    endpoint_targets,
+    load_overlay,
+    read_key,
+    read_model_keys,
+)
 
 EXIT_OK = 0
 EXIT_ERROR = 2
@@ -94,12 +102,16 @@ def _body_text(config: Config, row, client, cache: dict, headers: dict, conn, no
     return summary[: config.max_chars]
 
 
-def _analyze_item(config, prompt, title, content, client, base, key):
+def _analyze_item(config, prompt, title, content, client, targets):
     messages = analyze.build_messages(prompt, title, content, config.max_chars)
     last_error = "no model"
-    endpoint = base.rstrip("/") + "/chat/completions"
-    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-    for model in config.models:
+    for target in targets:
+        model = target["model"]
+        endpoint = str(target["base_url"]).rstrip("/") + "/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {target['api_key']}",
+            "Content-Type": "application/json",
+        }
         attempts = config.retry_limit + 1
         for attempt in range(attempts):
             payload = analyze.build_payload(model, messages, config.temperature, config.max_tokens)
@@ -140,6 +152,7 @@ def execute(
     environ: dict,
     now: str,
     prompt_text: str | None = None,
+    targets: list[dict] | None = None,
 ) -> int:
     template_path = config.prompt_path.parent.parent / "templates" / "board.html"
     if not template_path.is_file():
@@ -151,8 +164,18 @@ def execute(
     else:
         prompt = prompt_text
     template = template_path.read_text(encoding="utf-8")
-    key = str(environ.get(config.api_key_env, "") or "").strip()
-    base = str(environ.get(config.base_url_env, "") or "").strip() or config.default_base_url
+    if targets is None:
+        key = str(environ.get(config.api_key_env, "") or "").strip()
+        base = str(environ.get(config.base_url_env, "") or "").strip() or config.default_base_url
+        targets = [
+            {"model": model, "base_url": base, "api_key": key, "enabled": True}
+            for model in config.models
+        ]
+    ready = [
+        item
+        for item in targets
+        if item.get("enabled", True) and str(item.get("api_key") or "").strip()
+    ]
     headers = {"User-Agent": config.user_agent}
     conn = store.connect(config.database)
     try:
@@ -180,7 +203,7 @@ def execute(
                     item_id = store.upsert_item(conn, item, now)
                     if store.analysis_status(conn, item_id) == "ok":
                         continue
-                    if not key:
+                    if not ready:
                         store.save_analysis(
                             conn,
                             item_id,
@@ -190,7 +213,7 @@ def execute(
                         continue
                     row = store.get_item(conn, item_id)
                     content = _body_text(config, row, client, cache, headers, conn, now)
-                    result = _analyze_item(config, prompt, row["title"], content, client, base, key)
+                    result = _analyze_item(config, prompt, row["title"], content, client, ready)
                     store.save_analysis(conn, item_id, result, now)
                 store.record_feed(conn, run_id, feed.id, "ok", "", len(items))
                 _log(config.logs, f"{now} {feed.id} ok {len(items)}", config.retention_days)
@@ -250,12 +273,14 @@ def main(
             saved_key = read_key(root)
             if saved_key:
                 settings[config.api_key_env] = saved_key
+        targets = endpoint_targets(config, overlay, settings, read_model_keys(root))
         return execute(
             config,
             client=_client(config),
             environ=settings,
             now=utc_now(),
             prompt_text=prompt_text,
+            targets=targets,
         )
     except Exception as exc:
         print(exc, file=sys.stderr)
