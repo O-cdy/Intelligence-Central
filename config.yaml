@@ -1,6 +1,7 @@
 # 可提交的运行配置。密钥不写在这里，见 .env.example。
 # 字段说明见 docs/config.md。
 
+# Asia/Shanghai 是北京时间使用的时区名。
 timezone: Asia/Shanghai
 
 paths:

@@ -18,7 +18,7 @@
 - 国家指受影响的国家。规则同上。
 - 模型走 Bluetti NewAPI。顺序、重试和 JSON 字段见 `api.md`。
 - 正文用普通 HTTP 和 HTML 解析取得。模型不负责把网页抓下来。
-- 展示时区用 Asia/Shanghai。库里存 UTC。
+- 展示时区是北京时间，配置写 `Asia/Shanghai`。库里存 UTC。
 
 第一阶段不带进来的部分：
 
