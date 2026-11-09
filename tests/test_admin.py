@@ -56,7 +56,7 @@ def test_feed_id_and_duplicate_url():
     assert changed[0]["url"] == "https://example.com/rss"
 
 
-def test_settings_payload_never_contains_the_key(tmp_path: Path):
+def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
     config = load_config(ROOT / "config.yaml")
     shown = public_settings(config, {"settings": {}, "prompts": {}}, True)
     assert shown["key_configured"] is True
@@ -97,11 +97,21 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path):
     assert state["settings"]["models"] == ["demo-model"]
     stored = (root / "var" / "api-key").read_text(encoding="utf-8").strip()
     assert stored == "local-key-should-not-leak"
+    monkeypatch.delenv("NEWSBOARD_NEWAPI_API_KEY", raising=False)
+    shown = app.reveal_key()
+    assert shown["source"] == "file"
+    assert shown["api_key"] == "local-key-should-not-leak"
+    monkeypatch.setenv("NEWSBOARD_NEWAPI_API_KEY", "env-key-for-test")
+    shown = app.reveal_key()
+    assert shown["source"] == "env"
+    assert shown["api_key"] == "env-key-for-test"
+    assert "env-key-for-test" not in json.dumps(app.state(), ensure_ascii=False)
 
 
 def test_admin_page_has_poll_button_and_no_external_script():
     page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
     assert "立即抓取" in page
+    assert 'id="toggle-key"' in page
     assert "src=" not in page
     text = compose_prompt({"translate": "译", "brief": "要点", "score": "评分"})
     assert "{title}" in text and "{content}" in text

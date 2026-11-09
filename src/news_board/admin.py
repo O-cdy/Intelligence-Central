@@ -130,6 +130,16 @@ class AdminApp:
             write_key(self.root, api_key)
         return {"ok": True}
 
+    def reveal_key(self) -> dict:
+        config = self._config()
+        env_key = str(os.environ.get(config.api_key_env, "") or "").strip()
+        if env_key:
+            return {"ok": True, "api_key": env_key, "source": "env"}
+        saved = read_key(self.root)
+        if not saved:
+            raise OverlayError("密钥未配置")
+        return {"ok": True, "api_key": saved, "source": "file"}
+
     def save_prompts(self, payload: dict) -> dict:
         prompts = {}
         for slot in SLOTS:
@@ -187,6 +197,7 @@ def make_handler(app: AdminApp):
                 "/api/feeds/update": lambda: app.save_feed_edit(payload),
                 "/api/feeds/disable": lambda: app.stop_feed(payload),
                 "/api/settings": lambda: app.save_settings(payload),
+                "/api/key/reveal": lambda: app.reveal_key(),
                 "/api/prompts": lambda: app.save_prompts(payload),
                 "/api/poll": lambda: app.run_poll(),
             }

@@ -46,7 +46,10 @@
     <label>max_tokens<input id="max-tokens" type="number"></label>
     <label>temperature<input id="temperature" type="number" step="0.1"></label>
     <label>重试次数<input id="retry" type="number"></label>
-    <label>API 密钥<input id="api-key" type="password" placeholder="留空表示不修改；输入空格后保存可清除"></label>
+    <div class="row">
+      <label>API 密钥<input id="api-key" type="password" autocomplete="off" placeholder="留空表示不修改；输入空格后保存可清除"></label>
+      <button type="button" id="toggle-key">显示</button>
+    </div>
     <button type="button" id="save-settings" class="primary">保存接口</button>
   </section>
   <section>
@@ -152,6 +155,33 @@ document.getElementById("discover").onclick = async () => {
       };
     });
   } catch (error) { show(error.message, true); }
+};
+let keyLoaded = false;
+document.getElementById("toggle-key").onclick = async () => {
+  const input = document.getElementById("api-key");
+  const button = document.getElementById("toggle-key");
+  if (input.type === "text") {
+    input.type = "password";
+    if (keyLoaded) {
+      input.value = "";
+      keyLoaded = false;
+    }
+    button.textContent = "显示";
+    return;
+  }
+  if (!input.value) {
+    try {
+      const data = await api("/api/key/reveal", {});
+      input.value = data.api_key;
+      keyLoaded = true;
+      show(data.source === "env" ? "正在显示环境变量中的密钥" : "正在显示控制台保存的密钥");
+    } catch (error) {
+      show(error.message, true);
+      return;
+    }
+  }
+  input.type = "text";
+  button.textContent = "隐藏";
 };
 document.getElementById("save-settings").onclick = async () => {
   try {
