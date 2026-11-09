@@ -7,9 +7,13 @@
 | 文档 | 内容 |
 |---|---|
 | [docs/prd.md](docs/prd.md) | 需求与验收 |
-| [docs/design.md](docs/design.md) | 实现 |
+| [docs/design.md](docs/design.md) | 链路 |
+| [docs/db.md](docs/db.md) | 数据库 |
+| [docs/api.md](docs/api.md) | 命令与报文 |
+| [docs/ui.md](docs/ui.md) | 界面 |
+| [docs/test](docs/test/README.md) | 测试计划、用例、报告 |
 | [docs/adr](docs/adr/README.md) | 已定取舍 |
-| [docs/development.md](docs/development.md) | 安装、测试与维护 |
+| [docs/development.md](docs/development.md) | 安装与维护 |
 | [CONSTITUTION.md](CONSTITUTION.md) | 不可违背的规则 |
 | [DEVLOG.md](DEVLOG.md) | 变更记录 |
 

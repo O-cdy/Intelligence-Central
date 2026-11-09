@@ -5,9 +5,13 @@
 | 问题 | 只写在 |
 |---|---|
 | 为谁做、做什么、不做什么、怎样算完成 | `docs/prd.md` |
-| 链路、数据、分层、失败时怎样处理 | `docs/design.md` |
+| 链路、分层、失败时怎样继续 | `docs/design.md` |
+| 表、字段、去重键 | `docs/db.md` |
+| 命令、NewAPI 报文、模型 JSON | `docs/api.md` |
+| 看板的版面、分组、筛选和空状态 | `docs/ui.md` |
+| 测什么、用例、某一次测得怎样 | `docs/test/` |
 | 已经选定、不再反复讨论的取舍 | `docs/adr/` |
-| 如何安装、测试和改这个仓库 | `docs/development.md` |
+| 如何安装、测试命令和改这个仓库 | `docs/development.md` |
 | 某一次实际改了什么 | `DEVLOG.md` |
 
 1. README 只负责把人带到上表里的文档和命令，不复制需求或架构。DEVLOG 不写第二份说明。

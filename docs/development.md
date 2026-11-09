@@ -29,7 +29,11 @@ feeds.yaml          源清单，实现轮询时加入
 templates/          看板模板，实现渲染时加入
 var/                数据库、看板和日志
 docs/prd.md         需求
-docs/design.md      实现
+docs/design.md      链路
+docs/db.md          数据库
+docs/api.md         命令与报文
+docs/ui.md          界面
+docs/test/          计划、用例、报告
 docs/adr/           已定取舍
 docs/development.md 本文
 ```
@@ -41,7 +45,11 @@ docs/development.md 本文
 | 你改了什么 | 同时改 |
 |---|---|
 | 读者能看到的范围、验收、明确不做的事 | `docs/prd.md` |
-| 链路、字段、失败行为、目录职责 | `docs/design.md` |
+| 链路、失败时怎样继续、目录职责 | `docs/design.md` |
+| 表、字段、去重 | `docs/db.md` |
+| 命令、报文、模型 JSON | `docs/api.md` |
+| 版面、分组、筛选、空状态 | `docs/ui.md` |
+| 测试范围、用例、某一次结果 | `docs/test/` 中对应文件。新报告不改旧结论 |
 | 一项不再讨论的技术取舍 | `docs/adr/` 新增一条 |
 | 安装、测试或仓库约定 | 本文 |
 | 以上任何一项 | `DEVLOG.md` 顶部加一条，第一行写 UTC 时间 |
