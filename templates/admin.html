@@ -17,6 +17,7 @@
   label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:13px; }
   input, textarea { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; color:var(--text); background:#fff; }
   textarea { min-height:180px; resize:vertical; }
+  #new-sub-models, .model textarea { min-height:72px; }
   button { border:1px solid var(--line); background:#fff; border-radius:8px; height:34px; padding:0 12px; cursor:pointer; color:var(--text); }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   button.warn { color:var(--warn); border-color:#fdba74; background:#fff7ed; }
@@ -56,7 +57,6 @@
   <header class="top">
     <div>
       <h1>新闻看板控制台</h1>
-      <p class="muted">只在本机使用。保存源或提示词不会重跑已经解析成功的新闻。</p>
     </div>
     <div>
       <button type="button" id="poll" class="primary">立即抓取</button>
@@ -80,26 +80,19 @@
   </section>
   <section>
     <div class="section-head"><h2>模型</h2><span id="model-count" class="muted"></span></div>
-    <p class="muted">每条模型可以有自己的接口和密钥。没填密钥时用共用密钥。上面的顺序就是抓取时的尝试顺序。</p>
     <div class="composer stack">
       <div class="grid">
-        <label>名称<input id="new-model-name" placeholder="可留空，默认用模型 ID"></label>
-        <label>模型 ID<input id="new-model-id" placeholder="例如 gpt-4o-mini"></label>
-        <label>接口根路径<input id="new-model-base" placeholder="https://example.com/v1"></label>
-        <label>密钥<input id="new-model-key" type="password" autocomplete="off" placeholder="可留空，使用共用密钥"></label>
+        <label>名称<input id="new-sub-name"></label>
+        <label>接口根路径<input id="new-sub-base" placeholder="https://example.com/v1"></label>
+        <label>密钥<input id="new-sub-key" type="password" autocomplete="off"></label>
       </div>
+      <label>模型<textarea id="new-sub-models" placeholder="一行一个"></textarea></label>
       <div class="actions">
         <button type="button" id="toggle-new-key">显示</button>
-        <button type="button" id="add-model" class="primary">添加模型</button>
+        <button type="button" id="add-model" class="primary">添加订阅</button>
       </div>
     </div>
     <div id="models"></div>
-    <p id="shared-key-state" class="muted"></p>
-    <div class="row">
-      <label class="grow">共用密钥<input id="shared-key" type="password" autocomplete="off" placeholder="留空表示不修改；输入空格后保存可清除"></label>
-      <button type="button" id="toggle-shared">显示</button>
-      <button type="button" id="save-shared">保存共用密钥</button>
-    </div>
     <div class="grid">
       <label>超时秒数<input id="timeout" type="number"></label>
       <label>max_tokens<input id="max-tokens" type="number"></label>
@@ -297,20 +290,12 @@ function fillLimits(limits) {
   document.getElementById("temperature").value = limits.temperature;
   document.getElementById("retry").value = limits.retry_limit;
 }
-const keyLabels = {own: "独立密钥", shared: "共用密钥", missing: "未配置密钥"};
-let sharedKey = "missing";
 function renderModels() {
   const root = document.getElementById("models");
   root.replaceChildren();
   document.getElementById("model-count").textContent = models.length + " 条";
-  const sharedText = {
-    env: "共用密钥来自环境变量。没单独填写的模型会用它。",
-    file: "已保存一把共用密钥。没单独填写的模型会用它。",
-    missing: "还没有共用密钥。可以在下面保存一把，或给每条模型单独填写。"
-  };
-  document.getElementById("shared-key-state").textContent = sharedText[sharedKey] || sharedText.missing;
   if (!models.length) {
-    root.append(el("p", "muted", "还没有模型。"));
+    root.append(el("p", "muted", "还没有订阅。"));
     return;
   }
   models.forEach((item, index) => {
@@ -326,11 +311,11 @@ function modelRow(item, index) {
   title.append(
     el("strong", "", item.name),
     el("span", item.enabled ? "pill on" : "pill off", item.enabled ? "启用中" : "已停用"),
-    el("span", item.key_state === "missing" ? "pill off" : "pill on", keyLabels[item.key_state] || "")
+    el("span", item.key_configured ? "pill on" : "pill off", item.key_configured ? "已配置" : "未配置")
   );
   const address = el("div", "feed-url muted", item.base_url);
   address.title = item.base_url;
-  main.append(title, el("div", "muted", item.model), address);
+  main.append(title, el("div", "muted", item.models.join("、")), address);
   const actions = el("div", "actions");
   if (index > 0) actions.append(button("上移", "", () => moveModel(item.id, "up")));
   if (index < models.length - 1) actions.append(button("下移", "", () => moveModel(item.id, "down")));
@@ -354,14 +339,14 @@ function modelEditor(item) {
   const row = el("div", "model editor");
   const name = document.createElement("input");
   name.value = item.name;
-  const model = document.createElement("input");
-  model.value = item.model;
   const base = document.createElement("input");
   base.value = item.base_url;
   const secret = document.createElement("input");
   secret.type = "password";
   secret.autocomplete = "off";
   secret.placeholder = "留空表示不修改；输入空格后保存可清除";
+  const modelInput = document.createElement("textarea");
+  modelInput.value = item.models.join("\n");
   let loaded = false;
   const toggle = button("显示", "", async () => {
     if (secret.type === "text") {
@@ -378,8 +363,6 @@ function modelEditor(item) {
         const data = await api("/api/models/reveal", {id: item.id});
         secret.value = data.api_key;
         loaded = true;
-        const labels = {own: "正在显示这条模型自己的密钥", env: "正在显示环境变量中的共用密钥", file: "正在显示共用密钥"};
-        note(notes.settings, labels[data.source] || "正在显示密钥");
       } catch (error) {
         note(notes.settings, error.message, true);
         return;
@@ -395,18 +378,18 @@ function modelEditor(item) {
   check.prepend(enabled);
   const actions = el("div", "actions");
   actions.append(
-    button("保存", "primary", () => saveModelEdit(item.id, name.value, model.value, base.value, enabled.checked, secret.value)),
+    button("保存", "primary", () => saveModelEdit(item.id, name.value, modelInput.value, base.value, enabled.checked, secret.value)),
     button("取消", "", () => {
       editingModel = "";
       renderModels();
     })
   );
-  row.append(field("名称", name), field("模型 ID", model), field("接口根路径", base), field("密钥", secret), toggle, check, actions);
+  row.append(field("名称", name), field("接口根路径", base), field("密钥", secret), toggle, field("模型", modelInput), check, actions);
   return row;
 }
 function modelConfirm(item) {
   const row = el("div", "model confirm");
-  row.append(el("p", "", "删除「" + item.name + "」后，抓取不再尝试它。已经解析的新闻仍保留。"));
+  row.append(el("p", "", "删除「" + item.name + "」？"));
   const actions = el("div", "actions");
   actions.append(
     button("确认删除", "warn", () => removeModel(item.id)),
@@ -425,9 +408,9 @@ async function refreshModels() {
 }
 async function saveModelEdit(id, name, model, base, enabled, apiKey) {
   try {
-    await api("/api/models/update", {id, name, model, base_url: base, enabled, api_key: apiKey});
+    await api("/api/models/update", {id, name, models: model, base_url: base, enabled, api_key: apiKey});
     editingModel = "";
-    note(notes.settings, "模型已保存");
+    note(notes.settings, "已保存");
     await refreshModels();
   } catch (error) {
     note(notes.settings, error.message, true);
@@ -454,7 +437,7 @@ async function removeModel(id) {
   try {
     await api("/api/models/delete", {id});
     confirmingModel = "";
-    note(notes.settings, "模型已删除");
+    note(notes.settings, "已删除");
     await refreshModels();
   } catch (error) {
     note(notes.settings, error.message, true);
@@ -488,7 +471,7 @@ function showPreview(box, item) {
         await api("/api/feeds", {name: name.value, url: item.url});
         document.getElementById("discover-url").value = "";
         clearDiscover();
-        note(notes.feed, "源已保存。要写入看板，再点立即抓取。");
+        note(notes.feed, "源已保存");
         await refreshFeeds();
       } catch (error) {
         note(notes.feed, error.message, true);
@@ -559,51 +542,8 @@ document.getElementById("prompt-tabs").addEventListener("click", event => {
     node.hidden = key !== slot;
   });
 });
-let sharedLoaded = false;
-document.getElementById("toggle-shared").onclick = async () => {
-  const input = document.getElementById("shared-key");
-  const toggle = document.getElementById("toggle-shared");
-  if (input.type === "text") {
-    input.type = "password";
-    if (sharedLoaded) {
-      input.value = "";
-      sharedLoaded = false;
-    }
-    toggle.textContent = "显示";
-    return;
-  }
-  if (!input.value) {
-    try {
-      const data = await api("/api/models/reveal", {id: ""});
-      input.value = data.api_key;
-      sharedLoaded = true;
-      note(notes.settings, data.source === "env" ? "正在显示环境变量中的共用密钥" : "正在显示已保存的共用密钥");
-    } catch (error) {
-      note(notes.settings, error.message, true);
-      return;
-    }
-  }
-  input.type = "text";
-  toggle.textContent = "隐藏";
-};
-document.getElementById("save-shared").onclick = async () => {
-  try {
-    await api("/api/shared-key", {api_key: document.getElementById("shared-key").value});
-    document.getElementById("shared-key").value = "";
-    document.getElementById("shared-key").type = "password";
-    document.getElementById("toggle-shared").textContent = "显示";
-    sharedLoaded = false;
-    const data = await readState();
-    sharedKey = data.shared_key;
-    models = data.models;
-    renderModels();
-    note(notes.settings, "共用密钥已保存");
-  } catch (error) {
-    note(notes.settings, error.message, true);
-  }
-};
 document.getElementById("toggle-new-key").onclick = () => {
-  const input = document.getElementById("new-model-key");
+  const input = document.getElementById("new-sub-key");
   const toggle = document.getElementById("toggle-new-key");
   const showing = input.type === "text";
   input.type = showing ? "password" : "text";
@@ -614,18 +554,18 @@ document.getElementById("add-model").onclick = async () => {
   save.disabled = true;
   try {
     await api("/api/models", {
-      name: document.getElementById("new-model-name").value,
-      model: document.getElementById("new-model-id").value,
-      base_url: document.getElementById("new-model-base").value,
-      api_key: document.getElementById("new-model-key").value
+      name: document.getElementById("new-sub-name").value,
+      base_url: document.getElementById("new-sub-base").value,
+      models: document.getElementById("new-sub-models").value,
+      api_key: document.getElementById("new-sub-key").value
     });
-    document.getElementById("new-model-name").value = "";
-    document.getElementById("new-model-id").value = "";
-    document.getElementById("new-model-base").value = "";
-    document.getElementById("new-model-key").value = "";
-    document.getElementById("new-model-key").type = "password";
+    document.getElementById("new-sub-name").value = "";
+    document.getElementById("new-sub-base").value = "";
+    document.getElementById("new-sub-models").value = "";
+    document.getElementById("new-sub-key").value = "";
+    document.getElementById("new-sub-key").type = "password";
     document.getElementById("toggle-new-key").textContent = "显示";
-    note(notes.settings, "模型已添加");
+    note(notes.settings, "已添加");
     await refreshModels();
   } catch (error) {
     note(notes.settings, error.message, true);
@@ -658,7 +598,7 @@ document.getElementById("save-prompts").onclick = async () => {
       brief: document.getElementById("prompt-brief").value,
       score: document.getElementById("prompt-score").value
     });
-    note(notes.prompt, "提示词已保存。已成功的文章不会自动重算。");
+    note(notes.prompt, "提示词已保存");
   } catch (error) {
     note(notes.prompt, error.message, true);
   }
@@ -679,7 +619,6 @@ document.getElementById("poll").onclick = async () => {
 readState().then(data => {
   feeds = data.feeds;
   models = data.models;
-  sharedKey = data.shared_key;
   renderFeeds();
   renderModels();
   fillLimits(data.limits);

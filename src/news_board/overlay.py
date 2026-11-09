@@ -6,6 +6,7 @@ import json
 import re
 from dataclasses import replace
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .config import Config, FeedConfig
 from .feeds import canonicalize, propose_feed_id
@@ -256,24 +257,61 @@ def clean_base_url(url: str) -> str:
     return canonicalize(text).rstrip("/")
 
 
-def _endpoint(model: str, base_url: str, existing: set[str], name: str, enabled: bool) -> dict:
-    clean_model = model.strip()
-    if not clean_model:
-        raise OverlayError("模型 ID 不能为空")
-    clean_name = name.strip() or clean_model
+def model_list(value) -> list[str]:
+    if isinstance(value, str):
+        items = value.splitlines()
+    elif isinstance(value, list):
+        items = value
+    else:
+        items = []
+    models: list[str] = []
+    for item in items:
+        text = str(item or "").strip()
+        if text and text not in models:
+            models.append(text)
+    if not models:
+        raise OverlayError("至少填写一个模型")
+    return models
+
+
+def _subscription(
+    name: str,
+    base_url: str,
+    models,
+    existing: set[str],
+    enabled: bool = True,
+    fixed_id: str = "",
+) -> dict:
+    base = clean_base_url(base_url)
+    clean_name = name.strip() or (urlsplit(base).hostname or "接口")
+    sub_id = fixed_id or _model_slug(clean_name, existing)
     return {
-        "id": _model_slug(clean_model, existing),
+        "id": sub_id,
         "name": clean_name,
-        "model": clean_model,
-        "base_url": clean_base_url(base_url),
+        "base_url": base,
+        "models": model_list(models),
         "enabled": bool(enabled),
+    }
+
+
+def _normalize_subscription(row: dict) -> dict:
+    if isinstance(row.get("models"), list):
+        models = model_list(row["models"])
+    else:
+        models = model_list([row.get("model", "")])
+    return {
+        "id": row["id"],
+        "name": str(row.get("name") or models[0]),
+        "base_url": str(row.get("base_url") or ""),
+        "models": models,
+        "enabled": bool(row.get("enabled", True)),
     }
 
 
 def endpoint_rows(config: Config, overlay: dict) -> list[dict]:
     saved = overlay.get("endpoints")
     if isinstance(saved, list):
-        return [dict(item) for item in saved]
+        return [_normalize_subscription(item) for item in saved]
     settings = overlay.get("settings") or {}
     stored_models = settings.get("models")
     if isinstance(stored_models, list):
@@ -281,41 +319,32 @@ def endpoint_rows(config: Config, overlay: dict) -> list[dict]:
     else:
         models = list(config.models)
     base = str(settings.get("base_url") or config.default_base_url)
-    rows = []
-    existing: set[str] = set()
-    for model in models:
-        if not isinstance(model, str) or not model.strip():
-            continue
-        row = _endpoint(model, base, existing, model, True)
-        existing.add(row["id"])
-        rows.append(row)
-    return rows
+    host = urlsplit(base).hostname or "接口"
+    return [_subscription(host, base, models, set(), True, "default")]
 
 
-def add_endpoint(rows: list[dict], *, name: str, model: str, base_url: str) -> list[dict]:
+def add_endpoint(rows: list[dict], *, name: str, base_url: str, models) -> list[dict]:
     existing = {row["id"] for row in rows}
-    row = _endpoint(model, base_url, existing, name, True)
-    for current in rows:
-        if current["model"] == row["model"] and current["base_url"] == row["base_url"]:
-            raise OverlayError("这个接口上的模型已经存在")
+    row = _subscription(name, base_url, models, existing, True)
     return [*rows, row]
 
 
 def update_endpoint(
-    rows: list[dict], *, endpoint_id: str, name: str, model: str, base_url: str, enabled: bool
+    rows: list[dict],
+    *,
+    endpoint_id: str,
+    name: str,
+    base_url: str,
+    models,
+    enabled: bool,
 ) -> list[dict]:
-    clean_model = model.strip()
-    if not clean_model:
-        raise OverlayError("模型 ID 不能为空")
-    clean_name = name.strip() or clean_model
     base = clean_base_url(base_url)
+    clean_models = model_list(models)
+    clean_name = name.strip() or (urlsplit(base).hostname or "接口")
     found = False
     updated = []
     for row in rows:
         if row["id"] != endpoint_id:
-            same = row["model"] == clean_model and row["base_url"] == base
-            if same:
-                raise OverlayError("这个接口上的模型已经存在")
             updated.append(row)
             continue
         found = True
@@ -323,13 +352,13 @@ def update_endpoint(
             {
                 "id": endpoint_id,
                 "name": clean_name,
-                "model": clean_model,
                 "base_url": base,
+                "models": clean_models,
                 "enabled": bool(enabled),
             }
         )
     if not found:
-        raise OverlayError("找不到这个模型")
+        raise OverlayError("找不到这个订阅")
     return updated
 
 
@@ -343,21 +372,21 @@ def set_endpoint_enabled(rows: list[dict], endpoint_id: str, enabled: bool) -> l
         found = True
         updated.append({**row, "enabled": enabled})
     if not found:
-        raise OverlayError("找不到这个模型")
+        raise OverlayError("找不到这个订阅")
     return updated
 
 
 def delete_endpoint(rows: list[dict], endpoint_id: str) -> list[dict]:
     updated = [row for row in rows if row["id"] != endpoint_id]
     if len(updated) == len(rows):
-        raise OverlayError("找不到这个模型")
+        raise OverlayError("找不到这个订阅")
     return updated
 
 
 def move_endpoint(rows: list[dict], endpoint_id: str, direction: str) -> list[dict]:
     index = next((pos for pos, row in enumerate(rows) if row["id"] == endpoint_id), -1)
     if index < 0:
-        raise OverlayError("找不到这个模型")
+        raise OverlayError("找不到这个订阅")
     swap = index - 1 if direction == "up" else index + 1
     if swap < 0 or swap >= len(rows):
         return rows
@@ -366,45 +395,38 @@ def move_endpoint(rows: list[dict], endpoint_id: str, direction: str) -> list[di
     return updated
 
 
-def public_endpoints(rows: list[dict], own_keys: dict[str, str], shared: bool) -> list[dict]:
+def public_endpoints(rows: list[dict], own_keys: dict[str, str]) -> list[dict]:
     shown = []
     for row in rows:
-        if own_keys.get(row["id"]):
-            key_state = "own"
-        elif shared:
-            key_state = "shared"
-        else:
-            key_state = "missing"
         shown.append(
             {
                 "id": row["id"],
                 "name": row["name"],
-                "model": row["model"],
                 "base_url": row["base_url"],
+                "models": list(row["models"]),
                 "enabled": bool(row["enabled"]),
-                "key_state": key_state,
+                "key_configured": bool(own_keys.get(row["id"])),
             }
         )
     return shown
 
 
-def endpoint_targets(
-    config: Config, overlay: dict, environ: dict, own_keys: dict[str, str]
-) -> list[dict]:
-    shared = str(environ.get(config.api_key_env, "") or "").strip()
-    env_base = str(environ.get(config.base_url_env, "") or "").strip()
+def endpoint_targets(config: Config, overlay: dict, own_keys: dict[str, str]) -> list[dict]:
     targets = []
     for row in endpoint_rows(config, overlay):
         if not row["enabled"]:
             continue
-        base = row["base_url"] or env_base or config.default_base_url
-        targets.append(
-            {
-                "id": row["id"],
-                "model": row["model"],
-                "base_url": base,
-                "api_key": own_keys.get(row["id"]) or shared,
-                "enabled": True,
-            }
-        )
+        key = own_keys.get(row["id"], "")
+        if not key:
+            continue
+        for model in row["models"]:
+            targets.append(
+                {
+                    "id": row["id"],
+                    "model": model,
+                    "base_url": row["base_url"],
+                    "api_key": key,
+                    "enabled": True,
+                }
+            )
     return targets

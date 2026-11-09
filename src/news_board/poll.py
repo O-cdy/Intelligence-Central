@@ -17,7 +17,6 @@ from .overlay import (
     effective_prompts,
     endpoint_targets,
     load_overlay,
-    read_key,
     read_model_keys,
 )
 
@@ -269,11 +268,7 @@ def main(
         return EXIT_ERROR
     try:
         settings = dict(os.environ if environ is None else environ)
-        if not str(settings.get(config.api_key_env, "")).strip():
-            saved_key = read_key(root)
-            if saved_key:
-                settings[config.api_key_env] = saved_key
-        targets = endpoint_targets(config, overlay, settings, read_model_keys(root))
+        targets = endpoint_targets(config, overlay, read_model_keys(root))
         return execute(
             config,
             client=_client(config),

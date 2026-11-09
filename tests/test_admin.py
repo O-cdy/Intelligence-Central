@@ -60,13 +60,13 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
         {
             "id": "one",
             "name": "甲",
-            "model": "model-a",
+            "models": ["model-a", "model-a2"],
             "base_url": "https://a.example/v1",
             "enabled": True,
         }
     ]
-    shown = public_endpoints(rows, {"one": "hidden"}, False)
-    assert shown[0]["key_state"] == "own"
+    shown = public_endpoints(rows, {"one": "hidden"})
+    assert shown[0]["key_configured"] is True
     assert "api_key" not in shown[0]
     root = tmp_path
     (root / "templates").mkdir()
@@ -90,16 +90,16 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
     app.save_model(
         {
             "name": "甲",
-            "model": "model-a",
             "base_url": "https://a.example/v1",
+            "models": "model-a\nmodel-a2",
             "api_key": "key-a-secret",
         }
     )
     app.save_model(
         {
             "name": "乙",
-            "model": "model-b",
             "base_url": "https://b.example/v1",
+            "models": ["model-b"],
             "api_key": "key-b-secret",
         }
     )
@@ -107,25 +107,27 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
     blob = json.dumps(state, ensure_ascii=False)
     assert "key-a-secret" not in blob
     assert "key-b-secret" not in blob
-    by_model = {item["model"]: item for item in state["models"]}
-    assert by_model["model-a"]["base_url"] == "https://a.example/v1"
-    assert by_model["model-b"]["base_url"] == "https://b.example/v1"
-    assert by_model["model-a"]["key_state"] == "own"
-    shown = app.reveal_model({"id": by_model["model-a"]["id"]})
-    assert shown["source"] == "own"
+    by_name = {item["name"]: item for item in state["models"]}
+    assert by_name["甲"]["models"] == ["model-a", "model-a2"]
+    assert by_name["甲"]["base_url"] == "https://a.example/v1"
+    assert by_name["乙"]["base_url"] == "https://b.example/v1"
+    assert by_name["甲"]["key_configured"] is True
+    shown = app.reveal_model({"id": by_name["甲"]["id"]})
     assert shown["api_key"] == "key-a-secret"
-    other = app.reveal_model({"id": by_model["model-b"]["id"]})
+    other = app.reveal_model({"id": by_name["乙"]["id"]})
     assert other["api_key"] == "key-b-secret"
     monkeypatch.setenv("NEWSBOARD_NEWAPI_API_KEY", "env-key-for-test")
-    assert app.reveal_model({"id": by_model["model-a"]["id"]})["source"] == "own"
     assert "env-key-for-test" not in json.dumps(app.state(), ensure_ascii=False)
+    with pytest.raises(OverlayError):
+        app.reveal_model({"id": "default"})
 
 
 def test_admin_page_has_poll_button_and_no_external_script():
     page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
     assert "立即抓取" in page
-    assert "添加模型" in page
-    assert "共用密钥" in page
+    assert "添加订阅" in page
+    assert "共用密钥" not in page
+    assert "尝试顺序" not in page
     assert "确认删除" in page
     assert "确认停用" in page
     assert "重新启用" in page

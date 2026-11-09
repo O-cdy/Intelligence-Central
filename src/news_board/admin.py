@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -27,13 +26,11 @@ from .overlay import (
     move_endpoint,
     public_endpoints,
     public_limits,
-    read_key,
     read_model_keys,
     save_overlay,
     set_endpoint_enabled,
     update_endpoint,
     update_feed,
-    write_key,
     write_model_key,
 )
 from .poll import main as poll_main
@@ -70,21 +67,11 @@ class AdminApp:
         config = self._config()
         overlay = load_overlay(self.root)
         effective = apply_overlay(config, overlay)
-        env_key = str(os.environ.get(config.api_key_env, "") or "").strip()
-        file_key = bool(read_key(self.root))
-        shared = bool(file_key or env_key)
-        if env_key:
-            shared_key = "env"
-        elif file_key:
-            shared_key = "file"
-        else:
-            shared_key = "missing"
         rows = endpoint_rows(config, overlay)
         return {
             "ok": True,
             "feeds": feed_rows(config, overlay),
-            "models": public_endpoints(rows, read_model_keys(self.root), shared),
-            "shared_key": shared_key,
+            "models": public_endpoints(rows, read_model_keys(self.root)),
             "limits": public_limits(effective, overlay),
             "prompts": effective_prompts(self.root, overlay),
         }
@@ -150,8 +137,8 @@ class AdminApp:
         rows = add_endpoint(
             self._materialize(config, overlay),
             name=str(payload.get("name") or ""),
-            model=str(payload.get("model") or ""),
             base_url=str(payload.get("base_url") or ""),
+            models=payload.get("models"),
         )
         overlay["endpoints"] = rows
         save_overlay(self.root, overlay)
@@ -168,8 +155,8 @@ class AdminApp:
             self._materialize(config, overlay),
             endpoint_id=endpoint_id,
             name=str(payload.get("name") or ""),
-            model=str(payload.get("model") or ""),
             base_url=str(payload.get("base_url") or ""),
+            models=payload.get("models"),
             enabled=bool(payload.get("enabled")),
         )
         overlay["endpoints"] = rows
@@ -219,12 +206,6 @@ class AdminApp:
         save_overlay(self.root, overlay)
         return {"ok": True}
 
-    def save_shared_key(self, payload: dict) -> dict:
-        api_key = payload.get("api_key")
-        if isinstance(api_key, str) and api_key != "":
-            write_key(self.root, api_key)
-        return {"ok": True}
-
     def save_limits(self, payload: dict) -> dict:
         limits = clean_limits(payload)
         overlay = load_overlay(self.root)
@@ -235,18 +216,11 @@ class AdminApp:
         return {"ok": True}
 
     def reveal_model(self, payload: dict) -> dict:
-        config = self._config()
         endpoint_id = str(payload.get("id") or "")
         own = read_model_keys(self.root).get(endpoint_id, "")
-        if own:
-            return {"ok": True, "api_key": own, "source": "own"}
-        env_key = str(os.environ.get(config.api_key_env, "") or "").strip()
-        if env_key:
-            return {"ok": True, "api_key": env_key, "source": "env"}
-        saved = read_key(self.root)
-        if saved:
-            return {"ok": True, "api_key": saved, "source": "file"}
-        raise OverlayError("密钥未配置")
+        if not own:
+            raise OverlayError("密钥未配置")
+        return {"ok": True, "api_key": own}
 
     def save_prompts(self, payload: dict) -> dict:
         prompts = {}
@@ -312,7 +286,6 @@ def make_handler(app: AdminApp):
                 "/api/models/move": lambda: app.move_model(payload),
                 "/api/models/reveal": lambda: app.reveal_model(payload),
                 "/api/limits": lambda: app.save_limits(payload),
-                "/api/shared-key": lambda: app.save_shared_key(payload),
                 "/api/prompts": lambda: app.save_prompts(payload),
                 "/api/poll": lambda: app.run_poll(),
             }
