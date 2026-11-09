@@ -18,6 +18,11 @@
   input, textarea { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; color:var(--text); background:#fff; }
   textarea { min-height:180px; resize:vertical; }
   #sub-models { min-height:72px; }
+  #model-catalog:empty { display:none; }
+  #model-catalog { max-height:180px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:4px 10px; }
+  #model-catalog label { flex-direction:row; align-items:center; gap:8px; color:var(--text); font-size:14px; padding:4px 0; }
+  #model-catalog input { width:auto; }
+  dialog { max-height:calc(100% - 32px); overflow:auto; }
   dialog { border:0; border-radius:12px; padding:16px; width:min(560px, calc(100% - 32px)); color:var(--text); background:#fff; }
   dialog::backdrop { background:rgba(15,23,42,.45); }
   dialog h3 { margin:0; font-size:18px; }
@@ -99,7 +104,11 @@
       <label>名称<input id="sub-name"></label>
       <label>接口根路径<input id="sub-base" placeholder="https://example.com/v1"></label>
       <label>密钥<input id="sub-key" type="password" autocomplete="off"></label>
-      <div class="actions"><button type="button" id="sub-key-toggle">显示</button></div>
+      <div class="actions">
+        <button type="button" id="sub-key-toggle">显示</button>
+        <button type="button" id="list-models">获取可用模型</button>
+      </div>
+      <div id="model-catalog"></div>
       <label>模型<textarea id="sub-models" placeholder="一行一个"></textarea></label>
       <div class="grid">
         <label>超时秒数<input id="sub-timeout" type="number" min="1"></label>
@@ -357,7 +366,64 @@ function fillSubscription(item) {
   document.getElementById("sub-enabled-wrap").hidden = !item;
   document.getElementById("sub-enabled").checked = item ? !!item.enabled : true;
   document.getElementById("sub-save").textContent = item ? "保存" : "添加";
+  document.getElementById("model-catalog").replaceChildren();
   note(document.getElementById("dialog-note"), "");
+}
+function modelLines() {
+  const seen = [];
+  document.getElementById("sub-models").value.split("\n").forEach(line => {
+    const text = line.trim();
+    if (text && !seen.includes(text)) seen.push(text);
+  });
+  return seen;
+}
+function writeModelLines(lines) {
+  document.getElementById("sub-models").value = lines.join("\n");
+}
+function syncCatalog() {
+  const chosen = new Set(modelLines());
+  document.querySelectorAll("#model-catalog input").forEach(input => {
+    input.checked = chosen.has(input.value);
+  });
+}
+function renderCatalog(ids) {
+  const box = document.getElementById("model-catalog");
+  box.replaceChildren();
+  const chosen = new Set(modelLines());
+  ids.forEach(id => {
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = id;
+    input.checked = chosen.has(id);
+    input.addEventListener("change", () => {
+      const lines = modelLines().filter(line => line !== id);
+      if (input.checked) lines.push(id);
+      writeModelLines(lines);
+    });
+    const label = document.createElement("label");
+    label.append(input, document.createTextNode(id));
+    box.append(label);
+  });
+}
+async function listAvailableModels() {
+  const button = document.getElementById("list-models");
+  button.disabled = true;
+  button.textContent = "获取中";
+  note(document.getElementById("dialog-note"), "");
+  try {
+    const data = await api("/api/models/list", {
+      id: dialogId,
+      base_url: document.getElementById("sub-base").value,
+      api_key: document.getElementById("sub-key").value
+    });
+    renderCatalog(data.models);
+  } catch (error) {
+    document.getElementById("model-catalog").replaceChildren();
+    note(document.getElementById("dialog-note"), error.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "获取可用模型";
+  }
 }
 function openSubscription(item) {
   confirmingModel = "";
@@ -546,6 +612,8 @@ document.getElementById("prompt-tabs").addEventListener("click", event => {
   });
 });
 document.getElementById("new-model").onclick = () => openSubscription(null);
+document.getElementById("list-models").onclick = listAvailableModels;
+document.getElementById("sub-models").addEventListener("input", syncCatalog);
 document.getElementById("sub-cancel").onclick = () => document.getElementById("sub-dialog").close();
 document.getElementById("sub-save").onclick = saveSubscription;
 document.getElementById("sub-form").addEventListener("submit", event => {

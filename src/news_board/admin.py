@@ -15,6 +15,7 @@ from .overlay import (
     OverlayError,
     add_endpoint,
     add_feed,
+    clean_base_url,
     delete_endpoint,
     disable_feed,
     effective_prompts,
@@ -36,6 +37,29 @@ from .poll import main as poll_main
 
 HOST = "127.0.0.1"
 PORT = 8766
+
+
+def model_ids_from_body(body: bytes) -> list[str]:
+    try:
+        payload = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise OverlayError("没有读到模型列表") from exc
+    rows = payload.get("data") if isinstance(payload, dict) else payload
+    if not isinstance(rows, list):
+        raise OverlayError("没有读到模型列表")
+    models: list[str] = []
+    for row in rows:
+        if isinstance(row, str):
+            text = row.strip()
+        elif isinstance(row, dict):
+            text = str(row.get("id") or "").strip()
+        else:
+            text = ""
+        if text and text not in models:
+            models.append(text)
+    if not models:
+        raise OverlayError("没有读到模型列表")
+    return models
 
 
 class AdminApp:
@@ -206,6 +230,25 @@ class AdminApp:
         save_overlay(self.root, overlay)
         return {"ok": True}
 
+    def list_models(self, payload: dict) -> dict:
+        base = clean_base_url(str(payload.get("base_url") or ""))
+        api_key = payload.get("api_key")
+        typed = api_key.strip() if isinstance(api_key, str) else ""
+        if not typed:
+            typed = read_model_keys(self.root).get(str(payload.get("id") or ""), "")
+        if not typed:
+            raise OverlayError("先填写密钥")
+        config = self._config()
+        status, body = self.client(
+            "GET",
+            base + "/models",
+            timeout=config.timeout_seconds,
+            headers={"Authorization": f"Bearer {typed}", "Accept": "application/json"},
+        )
+        if status != 200:
+            raise OverlayError(f"HTTP {status}")
+        return {"ok": True, "models": model_ids_from_body(body)}
+
     def reveal_model(self, payload: dict) -> dict:
         endpoint_id = str(payload.get("id") or "")
         own = read_model_keys(self.root).get(endpoint_id, "")
@@ -276,6 +319,7 @@ def make_handler(app: AdminApp):
                 "/api/models/delete": lambda: app.remove_model(payload),
                 "/api/models/move": lambda: app.move_model(payload),
                 "/api/models/reveal": lambda: app.reveal_model(payload),
+                "/api/models/list": lambda: app.list_models(payload),
                 "/api/prompts": lambda: app.save_prompts(payload),
                 "/api/poll": lambda: app.run_poll(),
             }

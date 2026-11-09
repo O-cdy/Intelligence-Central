@@ -17,6 +17,7 @@ from news_board.overlay import (
     load_overlay,
     public_endpoints,
     read_model_keys,
+    write_model_key,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -154,10 +155,56 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
         app.reveal_model({"id": "default"})
 
 
+def test_list_models_uses_the_typed_or_saved_key(tmp_path: Path):
+    root = tmp_path
+    (root / "templates").mkdir()
+    (root / "prompts").mkdir()
+    shutil.copy(ROOT / "config.yaml", root / "config.yaml")
+    shutil.copy(ROOT / "templates" / "admin.html", root / "templates" / "admin.html")
+    seen = {}
+
+    def client(method, url, *, timeout, headers, data=None):
+        seen["method"] = method
+        seen["url"] = url
+        seen["auth"] = headers.get("Authorization")
+        assert timeout > 0
+        assert data is None
+        if "missing" in url:
+            return 401, b"{}"
+        body = {
+            "data": [
+                {"id": "gpt-4o-mini"},
+                {"id": "gpt-4o-mini"},
+                {"id": "  "},
+                "deepseek-ai/DeepSeek-V4-Flash",
+                {"name": "skip"},
+            ]
+        }
+        return 200, json.dumps(body).encode()
+
+    app = AdminApp(root, client=client)
+    found = app.list_models({"base_url": "https://a.example/v1/", "api_key": "typed-secret"})
+    assert found["models"] == ["gpt-4o-mini", "deepseek-ai/DeepSeek-V4-Flash"]
+    assert seen["method"] == "GET"
+    assert seen["url"] == "https://a.example/v1/models"
+    assert seen["auth"] == "Bearer typed-secret"
+    assert "typed-secret" not in json.dumps(found)
+    with pytest.raises(OverlayError, match="先填写密钥"):
+        app.list_models({"base_url": "https://a.example/v1", "api_key": ""})
+    write_model_key(root, "kept", "saved-secret")
+    again = app.list_models({"id": "kept", "base_url": "https://a.example/v1", "api_key": ""})
+    assert again["models"][0] == "gpt-4o-mini"
+    assert seen["auth"] == "Bearer saved-secret"
+    assert "saved-secret" not in json.dumps(again)
+    with pytest.raises(OverlayError, match="HTTP 401"):
+        app.list_models({"base_url": "https://missing.example/v1", "api_key": "typed-secret"})
+
+
 def test_admin_page_has_poll_button_and_no_external_script():
     page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
     assert "立即抓取" in page
     assert "新建" in page
+    assert "获取可用模型" in page
     assert "超时秒数" in page
     assert "保存参数" not in page
     assert "添加订阅" not in page
