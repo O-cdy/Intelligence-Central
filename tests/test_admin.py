@@ -112,6 +112,9 @@ def test_admin_page_has_poll_button_and_no_external_script():
     page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
     assert "立即抓取" in page
     assert 'id="toggle-key"' in page
+    assert "确认停用" in page
+    assert "重新启用" in page
+    assert 'id="save-new"' not in page
     assert "src=" not in page
     text = compose_prompt({"translate": "译", "brief": "要点", "score": "评分"})
     assert "{title}" in text and "{content}" in text
