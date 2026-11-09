@@ -199,15 +199,6 @@ def apply_overlay(config: Config, overlay: dict) -> Config:
                 for feed in overlay["feeds"]
             ),
         )
-    settings = overlay.get("settings") or {}
-    for key, field in (
-        ("timeout_seconds", "model_timeout_seconds"),
-        ("max_tokens", "max_tokens"),
-        ("temperature", "temperature"),
-        ("retry_limit", "retry_limit"),
-    ):
-        if key in settings:
-            current = replace(current, **{field: settings[key]})
     return current
 
 
@@ -219,6 +210,17 @@ def public_limits(config: Config, overlay: dict) -> dict:
         "temperature": settings.get("temperature", config.temperature),
         "retry_limit": settings.get("retry_limit", config.retry_limit),
     }
+
+
+def limits_from_payload(payload: dict, fallback: dict) -> dict:
+    keys = ("timeout_seconds", "max_tokens", "temperature", "retry_limit")
+    if all(payload.get(key) in (None, "") for key in keys):
+        return clean_limits(fallback)
+    merged = dict(fallback)
+    for key in keys:
+        if payload.get(key) not in (None, ""):
+            merged[key] = payload[key]
+    return clean_limits(merged)
 
 
 def clean_limits(payload: dict) -> dict:
@@ -294,24 +296,27 @@ def _subscription(
     }
 
 
-def _normalize_subscription(row: dict) -> dict:
+def _normalize_subscription(row: dict, fallback: dict) -> dict:
     if isinstance(row.get("models"), list):
         models = model_list(row["models"])
     else:
         models = model_list([row.get("model", "")])
+    limits = limits_from_payload(row, fallback)
     return {
         "id": row["id"],
         "name": str(row.get("name") or models[0]),
         "base_url": str(row.get("base_url") or ""),
         "models": models,
         "enabled": bool(row.get("enabled", True)),
+        **limits,
     }
 
 
 def endpoint_rows(config: Config, overlay: dict) -> list[dict]:
+    fallback = public_limits(config, overlay)
     saved = overlay.get("endpoints")
     if isinstance(saved, list):
-        return [_normalize_subscription(item) for item in saved]
+        return [_normalize_subscription(item, fallback) for item in saved]
     settings = overlay.get("settings") or {}
     stored_models = settings.get("models")
     if isinstance(stored_models, list):
@@ -320,12 +325,14 @@ def endpoint_rows(config: Config, overlay: dict) -> list[dict]:
         models = list(config.models)
     base = str(settings.get("base_url") or config.default_base_url)
     host = urlsplit(base).hostname or "接口"
-    return [_subscription(host, base, models, set(), True, "default")]
+    factory = _subscription(host, base, models, set(), True, "default")
+    return [_normalize_subscription(factory, fallback)]
 
 
-def add_endpoint(rows: list[dict], *, name: str, base_url: str, models) -> list[dict]:
+def add_endpoint(rows: list[dict], *, name: str, base_url: str, models, limits: dict) -> list[dict]:
     existing = {row["id"] for row in rows}
     row = _subscription(name, base_url, models, existing, True)
+    row.update(limits)
     return [*rows, row]
 
 
@@ -337,6 +344,7 @@ def update_endpoint(
     base_url: str,
     models,
     enabled: bool,
+    limits: dict,
 ) -> list[dict]:
     base = clean_base_url(base_url)
     clean_models = model_list(models)
@@ -355,6 +363,7 @@ def update_endpoint(
                 "base_url": base,
                 "models": clean_models,
                 "enabled": bool(enabled),
+                **limits,
             }
         )
     if not found:
@@ -406,6 +415,10 @@ def public_endpoints(rows: list[dict], own_keys: dict[str, str]) -> list[dict]:
                 "models": list(row["models"]),
                 "enabled": bool(row["enabled"]),
                 "key_configured": bool(own_keys.get(row["id"])),
+                "timeout_seconds": row.get("timeout_seconds"),
+                "max_tokens": row.get("max_tokens"),
+                "temperature": row.get("temperature"),
+                "retry_limit": row.get("retry_limit"),
             }
         )
     return shown
@@ -427,6 +440,10 @@ def endpoint_targets(config: Config, overlay: dict, own_keys: dict[str, str]) ->
                     "base_url": row["base_url"],
                     "api_key": key,
                     "enabled": True,
+                    "timeout_seconds": row["timeout_seconds"],
+                    "max_tokens": row["max_tokens"],
+                    "temperature": row["temperature"],
+                    "retry_limit": row["retry_limit"],
                 }
             )
     return targets

@@ -6,9 +6,18 @@ import pytest
 
 from news_board.admin import AdminApp
 from news_board.analyze import compose_prompt
+from news_board.config import load_config
 from news_board.discover import inspect_bytes
 from news_board.feeds import parse_rss, propose_feed_id
-from news_board.overlay import OverlayError, add_feed, disable_feed, public_endpoints
+from news_board.overlay import (
+    OverlayError,
+    add_feed,
+    disable_feed,
+    endpoint_targets,
+    load_overlay,
+    public_endpoints,
+    read_model_keys,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -93,6 +102,10 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
             "base_url": "https://a.example/v1",
             "models": "model-a\nmodel-a2",
             "api_key": "key-a-secret",
+            "timeout_seconds": 45,
+            "max_tokens": 400,
+            "temperature": 0.2,
+            "retry_limit": 2,
         }
     )
     app.save_model(
@@ -101,6 +114,10 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
             "base_url": "https://b.example/v1",
             "models": ["model-b"],
             "api_key": "key-b-secret",
+            "timeout_seconds": 90,
+            "max_tokens": 200,
+            "temperature": 0,
+            "retry_limit": 0,
         }
     )
     state = app.state()
@@ -112,6 +129,21 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
     assert by_name["甲"]["base_url"] == "https://a.example/v1"
     assert by_name["乙"]["base_url"] == "https://b.example/v1"
     assert by_name["甲"]["key_configured"] is True
+    assert by_name["甲"]["timeout_seconds"] == 45
+    assert by_name["甲"]["max_tokens"] == 400
+    assert by_name["乙"]["timeout_seconds"] == 90
+    assert by_name["乙"]["retry_limit"] == 0
+    factory = next(item for item in state["models"] if item["id"] == "default")
+    assert factory["timeout_seconds"] == 60
+    assert factory["max_tokens"] == 800
+    targets = endpoint_targets(
+        load_config(root / "config.yaml"), load_overlay(root), read_model_keys(root)
+    )
+    by_model = {item["model"]: item for item in targets}
+    assert by_model["model-a"]["timeout_seconds"] == 45
+    assert by_model["model-a"]["temperature"] == 0.2
+    assert by_model["model-b"]["retry_limit"] == 0
+    assert "default" not in {item["id"] for item in targets}
     shown = app.reveal_model({"id": by_name["甲"]["id"]})
     assert shown["api_key"] == "key-a-secret"
     other = app.reveal_model({"id": by_name["乙"]["id"]})
@@ -125,7 +157,10 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
 def test_admin_page_has_poll_button_and_no_external_script():
     page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
     assert "立即抓取" in page
-    assert "添加订阅" in page
+    assert "新建" in page
+    assert "超时秒数" in page
+    assert "保存参数" not in page
+    assert "添加订阅" not in page
     assert "共用密钥" not in page
     assert "尝试顺序" not in page
     assert "确认删除" in page

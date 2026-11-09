@@ -34,9 +34,9 @@ Authorization: Bearer {key}
 Content-Type: application/json
 ```
 
-`base` 和 `key` 来自对应的模型订阅，见 `config.md`。请求体里的 temperature、max_tokens 取自出厂 `newapi`，控制台保存过参数则用保存的值。报文形状以本文为准。
+`base`、`key`、temperature、max_tokens、超时和重试次数都来自当前这条模型订阅，见 `config.md`。还没单独保存过的订阅使用出厂 `newapi` 数值。报文形状以本文为准。
 
-超时和 HTTP 429 对当前模型重试，次数为 `newapi.retry_limit`，然后换下一个。HTTP 400、401、403、404、503，以及响应表明模型不存在时，不重试，直接换下一个。名单用尽则该条 `analyses.status` 为 `failed`。
+超时和 HTTP 429 对当前模型重试，次数是该订阅自己的重试次数，然后换下一个。HTTP 400、401、403、404、503，以及响应表明模型不存在时，不重试，直接换下一个。名单用尽则该条 `analyses.status` 为 `failed`。
 
 `poll` 把翻译、要点速览和评分三段合成一条 system 消息。出厂文本在 `prompts/translate.md`、`prompts/brief.md`、`prompts/score.md`。本机 `var/overlay.json` 里有对应段落时用那段。字段名单和 `{title}`、`{content}` 由程序补上，不随三段正文删掉。直接调用解析且没有传入合成文本时，仍读 `prompts/analyze.md`。正文不存在时改为 RSS 摘要。送入长度不超过 `extract.max_chars`。提示词不写入日志和数据库。
 

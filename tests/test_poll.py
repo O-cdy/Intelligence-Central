@@ -155,6 +155,44 @@ def test_same_canonical_url_from_two_feeds_is_one_item(tmp_path: Path):
     assert len(net.posts) == 1
 
 
+def test_subscription_limits_are_sent_with_that_request(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, envelope(MODEL))
+    calls = []
+
+    def client(method, url, *, timeout, headers, data=None):
+        calls.append((method, timeout, data))
+        return net(method, url, timeout=timeout, headers=headers, data=data)
+
+    execute(
+        config,
+        client=client,
+        environ={},
+        now="2026-11-09T01:00:00Z",
+        targets=[
+            {
+                "model": "custom-model",
+                "base_url": "https://models.example/v1",
+                "api_key": "secret",
+                "enabled": True,
+                "timeout_seconds": 12,
+                "max_tokens": 123,
+                "temperature": 0.4,
+                "retry_limit": 0,
+            }
+        ],
+    )
+    posts = [item for item in calls if item[0] == "POST"]
+    assert len(posts) == 1
+    assert posts[0][1] == 12
+    body = json.loads(posts[0][2])
+    assert body["model"] == "custom-model"
+    assert body["max_tokens"] == 123
+    assert body["temperature"] == 0.4
+
+
 def test_bad_config_and_held_lock_exit_before_work(tmp_path: Path):
     (tmp_path / "config.yaml").write_text("extra: 1\n", encoding="utf-8")
     assert main(["poll"], cwd=tmp_path, environ={}) == 2

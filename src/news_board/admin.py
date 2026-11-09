@@ -15,13 +15,12 @@ from .overlay import (
     OverlayError,
     add_endpoint,
     add_feed,
-    apply_overlay,
-    clean_limits,
     delete_endpoint,
     disable_feed,
     effective_prompts,
     endpoint_rows,
     feed_rows,
+    limits_from_payload,
     load_overlay,
     move_endpoint,
     public_endpoints,
@@ -66,13 +65,12 @@ class AdminApp:
     def state(self) -> dict:
         config = self._config()
         overlay = load_overlay(self.root)
-        effective = apply_overlay(config, overlay)
         rows = endpoint_rows(config, overlay)
         return {
             "ok": True,
             "feeds": feed_rows(config, overlay),
             "models": public_endpoints(rows, read_model_keys(self.root)),
-            "limits": public_limits(effective, overlay),
+            "defaults": public_limits(config, overlay),
             "prompts": effective_prompts(self.root, overlay),
         }
 
@@ -139,6 +137,7 @@ class AdminApp:
             name=str(payload.get("name") or ""),
             base_url=str(payload.get("base_url") or ""),
             models=payload.get("models"),
+            limits=limits_from_payload(payload, public_limits(config, overlay)),
         )
         overlay["endpoints"] = rows
         save_overlay(self.root, overlay)
@@ -158,6 +157,7 @@ class AdminApp:
             base_url=str(payload.get("base_url") or ""),
             models=payload.get("models"),
             enabled=bool(payload.get("enabled")),
+            limits=limits_from_payload(payload, public_limits(config, overlay)),
         )
         overlay["endpoints"] = rows
         save_overlay(self.root, overlay)
@@ -203,15 +203,6 @@ class AdminApp:
             str(payload.get("direction") or ""),
         )
         overlay["endpoints"] = rows
-        save_overlay(self.root, overlay)
-        return {"ok": True}
-
-    def save_limits(self, payload: dict) -> dict:
-        limits = clean_limits(payload)
-        overlay = load_overlay(self.root)
-        settings = dict(overlay.get("settings") or {})
-        settings.update(limits)
-        overlay["settings"] = settings
         save_overlay(self.root, overlay)
         return {"ok": True}
 
@@ -285,7 +276,6 @@ def make_handler(app: AdminApp):
                 "/api/models/delete": lambda: app.remove_model(payload),
                 "/api/models/move": lambda: app.move_model(payload),
                 "/api/models/reveal": lambda: app.reveal_model(payload),
-                "/api/limits": lambda: app.save_limits(payload),
                 "/api/prompts": lambda: app.save_prompts(payload),
                 "/api/poll": lambda: app.run_poll(),
             }

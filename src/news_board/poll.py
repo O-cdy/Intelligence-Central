@@ -111,15 +111,18 @@ def _analyze_item(config, prompt, title, content, client, targets):
             "Authorization": f"Bearer {target['api_key']}",
             "Content-Type": "application/json",
         }
-        attempts = config.retry_limit + 1
+        attempts = int(target.get("retry_limit", config.retry_limit)) + 1
+        temperature = float(target.get("temperature", config.temperature))
+        max_tokens = int(target.get("max_tokens", config.max_tokens))
+        model_timeout = int(target.get("timeout_seconds", config.model_timeout_seconds))
         for attempt in range(attempts):
-            payload = analyze.build_payload(model, messages, config.temperature, config.max_tokens)
+            payload = analyze.build_payload(model, messages, temperature, max_tokens)
             data = json.dumps(payload).encode()
             try:
                 status, body = client(
                     "POST",
                     endpoint,
-                    timeout=config.model_timeout_seconds,
+                    timeout=model_timeout,
                     headers=headers,
                     data=data,
                 )
