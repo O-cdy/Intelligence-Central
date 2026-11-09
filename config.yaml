@@ -37,6 +37,8 @@ newapi:
 board:
   recent_days: 7
   page_size: 10
+  attribute_filters:
+    - news_type
 
 log:
   retention_days: 14

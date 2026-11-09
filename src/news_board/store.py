@@ -1,0 +1,272 @@
+"""SQLite reads and writes. Does not parse RSS, HTML, or model text."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS schema_meta (
+    version INTEGER PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS feeds (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    url TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS items (
+    id INTEGER PRIMARY KEY,
+    canonical_url TEXT NOT NULL UNIQUE,
+    source_url TEXT NOT NULL,
+    feed_id TEXT NOT NULL REFERENCES feeds(id),
+    title TEXT NOT NULL,
+    summary TEXT,
+    published_at TEXT,
+    body_status TEXT NOT NULL,
+    body_text TEXT,
+    first_seen_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_items_feed_published ON items(feed_id, published_at);
+CREATE TABLE IF NOT EXISTS analyses (
+    item_id INTEGER PRIMARY KEY REFERENCES items(id),
+    status TEXT NOT NULL,
+    country_code TEXT,
+    title_zh TEXT,
+    summary_zh TEXT,
+    score INTEGER,
+    reason TEXT,
+    storage_positive INTEGER,
+    attributes TEXT NOT NULL DEFAULT '{}',
+    model TEXT,
+    error TEXT,
+    analyzed_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS poll_runs (
+    id INTEGER PRIMARY KEY,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    status TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS poll_run_feeds (
+    run_id INTEGER NOT NULL REFERENCES poll_runs(id),
+    feed_id TEXT NOT NULL REFERENCES feeds(id),
+    status TEXT NOT NULL,
+    error TEXT,
+    item_count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (run_id, feed_id)
+);
+"""
+
+
+def connect(path: Path) -> sqlite3.Connection:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def init_db(conn: sqlite3.Connection) -> None:
+    conn.executescript(SCHEMA)
+    row = conn.execute("SELECT version FROM schema_meta").fetchone()
+    if row is None:
+        conn.execute("INSERT INTO schema_meta(version) VALUES (1)")
+    elif row["version"] != 1:
+        raise RuntimeError(f"unsupported schema version: {row['version']}")
+    conn.commit()
+
+
+def sync_feeds(conn: sqlite3.Connection, feeds: list[dict]) -> None:
+    ids = []
+    for feed in feeds:
+        conn.execute(
+            """
+            INSERT INTO feeds(id, name, url, enabled) VALUES (?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name, url = excluded.url, enabled = excluded.enabled
+            """,
+            (feed["id"], feed["name"], feed["url"], 1 if feed["enabled"] else 0),
+        )
+        ids.append(feed["id"])
+    if ids:
+        marks = ",".join("?" for _ in ids)
+        conn.execute(f"UPDATE feeds SET enabled = 0 WHERE id NOT IN ({marks})", ids)
+    else:
+        conn.execute("UPDATE feeds SET enabled = 0")
+    conn.commit()
+
+
+def upsert_item(conn: sqlite3.Connection, item: dict, now: str) -> int:
+    row = conn.execute(
+        "SELECT id FROM items WHERE canonical_url = ?",
+        (item["canonical_url"],),
+    ).fetchone()
+    if row:
+        conn.execute(
+            """
+            UPDATE items
+            SET source_url = ?, feed_id = ?, title = ?, summary = ?,
+                published_at = COALESCE(?, published_at), updated_at = ?
+            WHERE id = ?
+            """,
+            (
+                item["source_url"],
+                item["feed_id"],
+                item["title"],
+                item.get("summary") or "",
+                item.get("published_at"),
+                now,
+                row["id"],
+            ),
+        )
+        conn.commit()
+        return row["id"]
+    cur = conn.execute(
+        """
+        INSERT INTO items(
+            canonical_url, source_url, feed_id, title, summary, published_at,
+            body_status, body_text, first_seen_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'missing', NULL, ?, ?)
+        """,
+        (
+            item["canonical_url"],
+            item["source_url"],
+            item["feed_id"],
+            item["title"],
+            item.get("summary") or "",
+            item.get("published_at"),
+            now,
+            now,
+        ),
+    )
+    conn.commit()
+    return int(cur.lastrowid)
+
+
+def save_body(conn: sqlite3.Connection, item_id: int, status: str, text: str, now: str) -> None:
+    conn.execute(
+        "UPDATE items SET body_status = ?, body_text = ?, updated_at = ? WHERE id = ?",
+        (status, text, now, item_id),
+    )
+    conn.commit()
+
+
+def get_item(conn: sqlite3.Connection, item_id: int) -> sqlite3.Row:
+    return conn.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
+
+
+def analysis_status(conn: sqlite3.Connection, item_id: int) -> str | None:
+    row = conn.execute("SELECT status FROM analyses WHERE item_id = ?", (item_id,)).fetchone()
+    return None if row is None else row["status"]
+
+
+def _flag(value):
+    if value is None:
+        return None
+    return int(bool(value))
+
+
+def save_analysis(conn: sqlite3.Connection, item_id: int, result: dict, now: str) -> bool:
+    current = analysis_status(conn, item_id)
+    if current == "ok":
+        return False
+    attributes = result.get("attributes") if isinstance(result.get("attributes"), dict) else {}
+    payload = (
+        result.get("status"),
+        result.get("country_code"),
+        result.get("title_zh"),
+        result.get("summary_zh"),
+        result.get("score"),
+        result.get("reason"),
+        _flag(result.get("storage_positive")),
+        json.dumps(attributes, ensure_ascii=False),
+        result.get("model"),
+        result.get("error"),
+        now,
+        item_id,
+    )
+    conn.execute(
+        """
+        INSERT INTO analyses(
+            status, country_code, title_zh, summary_zh, score, reason,
+            storage_positive, attributes, model, error, analyzed_at, item_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(item_id) DO UPDATE SET
+            status = excluded.status,
+            country_code = excluded.country_code,
+            title_zh = excluded.title_zh,
+            summary_zh = excluded.summary_zh,
+            score = excluded.score,
+            reason = excluded.reason,
+            storage_positive = excluded.storage_positive,
+            attributes = excluded.attributes,
+            model = excluded.model,
+            error = excluded.error,
+            analyzed_at = excluded.analyzed_at
+        """,
+        payload,
+    )
+    conn.commit()
+    return True
+
+
+def start_run(conn: sqlite3.Connection, now: str) -> int:
+    cur = conn.execute(
+        "INSERT INTO poll_runs(started_at, status) VALUES (?, 'running')",
+        (now,),
+    )
+    conn.commit()
+    return int(cur.lastrowid)
+
+
+def finish_run(conn: sqlite3.Connection, run_id: int, status: str, now: str) -> None:
+    conn.execute(
+        "UPDATE poll_runs SET status = ?, finished_at = ? WHERE id = ?",
+        (status, now, run_id),
+    )
+    conn.commit()
+
+
+def record_feed(
+    conn: sqlite3.Connection,
+    run_id: int,
+    feed_id: str,
+    status: str,
+    error: str,
+    count: int,
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO poll_run_feeds(run_id, feed_id, status, error, item_count)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (run_id, feed_id, status, error, count),
+    )
+    conn.commit()
+
+
+def list_board_records(conn: sqlite3.Connection) -> list[dict]:
+    rows = conn.execute(
+        """
+        SELECT items.*, feeds.name AS source_name, analyses.status, analyses.country_code,
+               analyses.title_zh, analyses.summary_zh, analyses.score, analyses.reason,
+               analyses.storage_positive, analyses.attributes, analyses.error
+        FROM items
+        JOIN feeds ON feeds.id = items.feed_id
+        LEFT JOIN analyses ON analyses.item_id = items.id
+        ORDER BY COALESCE(items.published_at, items.first_seen_at) DESC, items.id DESC
+        """
+    ).fetchall()
+    records = []
+    for row in rows:
+        record = dict(row)
+        raw = record.get("attributes") or "{}"
+        try:
+            record["attributes"] = json.loads(raw) if isinstance(raw, str) else {}
+        except json.JSONDecodeError:
+            record["attributes"] = {}
+        records.append(record)
+    return records

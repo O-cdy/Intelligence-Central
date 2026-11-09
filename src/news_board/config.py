@@ -1,0 +1,202 @@
+"""Read config.yaml. Does not fetch pages or open the database."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+TOP_KEYS = {"timezone", "paths", "poll", "http", "extract", "newapi", "board", "log", "feeds"}
+PATH_KEYS = {"database", "board", "logs", "lock"}
+POLL_KEYS = {"max_items_per_feed"}
+HTTP_KEYS = {"timeout_seconds", "user_agent", "proxy"}
+EXTRACT_KEYS = {"min_chars", "max_chars"}
+NEWAPI_KEYS = {
+    "base_url_env",
+    "api_key_env",
+    "default_base_url",
+    "models",
+    "timeout_seconds",
+    "max_tokens",
+    "temperature",
+    "retry_limit",
+}
+BOARD_KEYS = {"recent_days", "page_size", "attribute_filters"}
+LOG_KEYS = {"retention_days"}
+FEED_KEYS = {"id", "name", "url", "enabled"}
+
+
+class ConfigError(Exception):
+    """The config file is missing, unknown, or internally inconsistent."""
+
+
+@dataclass(frozen=True)
+class FeedConfig:
+    id: str
+    name: str
+    url: str
+    enabled: bool
+
+
+@dataclass(frozen=True)
+class Config:
+    timezone: str
+    database: Path
+    board: Path
+    logs: Path
+    lock: Path
+    max_items_per_feed: int
+    timeout_seconds: int
+    user_agent: str
+    proxy: str
+    min_chars: int
+    max_chars: int
+    base_url_env: str
+    api_key_env: str
+    default_base_url: str
+    models: tuple[str, ...]
+    model_timeout_seconds: int
+    max_tokens: int
+    temperature: float
+    retry_limit: int
+    recent_days: int
+    page_size: int
+    attribute_filters: tuple[str, ...]
+    retention_days: int
+    feeds: tuple[FeedConfig, ...]
+    prompt_path: Path
+
+
+def _mapping(value, label: str) -> dict:
+    if not isinstance(value, dict):
+        raise ConfigError(f"{label} must be a mapping")
+    return value
+
+
+def _unknown(data: dict, allowed: set[str], label: str) -> None:
+    extra = sorted(set(data) - allowed)
+    if extra:
+        raise ConfigError(f"unknown {label} field: {extra[0]}")
+
+
+def _require(data: dict, key: str, label: str):
+    if key not in data:
+        raise ConfigError(f"missing {label} field: {key}")
+    return data[key]
+
+
+def _text(value, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError(f"{label} must be a non-empty string")
+    return value
+
+
+def _int(value, label: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ConfigError(f"{label} must be an integer")
+    return value
+
+
+def load_config(path: Path) -> Config:
+    path = Path(path)
+    if not path.is_file():
+        raise ConfigError(f"config file not found: {path}")
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data = _mapping(raw, "config")
+    _unknown(data, TOP_KEYS, "config")
+    root = path.parent
+
+    paths = _mapping(_require(data, "paths", "config"), "paths")
+    _unknown(paths, PATH_KEYS, "paths")
+    poll = _mapping(_require(data, "poll", "config"), "poll")
+    _unknown(poll, POLL_KEYS, "poll")
+    http = _mapping(_require(data, "http", "config"), "http")
+    _unknown(http, HTTP_KEYS, "http")
+    extract = _mapping(_require(data, "extract", "config"), "extract")
+    _unknown(extract, EXTRACT_KEYS, "extract")
+    newapi = _mapping(_require(data, "newapi", "config"), "newapi")
+    _unknown(newapi, NEWAPI_KEYS, "newapi")
+    board = _mapping(_require(data, "board", "config"), "board")
+    _unknown(board, BOARD_KEYS, "board")
+    log = _mapping(_require(data, "log", "config"), "log")
+    _unknown(log, LOG_KEYS, "log")
+    feeds_raw = _require(data, "feeds", "config")
+    if not isinstance(feeds_raw, list) or not feeds_raw:
+        raise ConfigError("feeds must be a non-empty list")
+
+    models = _require(newapi, "models", "newapi")
+    models_ok = (
+        isinstance(models, list)
+        and bool(models)
+        and all(isinstance(item, str) and item for item in models)
+    )
+    if not models_ok:
+        raise ConfigError("newapi.models must be a non-empty list of strings")
+    filters = _require(board, "attribute_filters", "board")
+    if not isinstance(filters, list) or not all(isinstance(item, str) and item for item in filters):
+        raise ConfigError("board.attribute_filters must be a list of strings")
+
+    seen: set[str] = set()
+    feeds: list[FeedConfig] = []
+    for index, item in enumerate(feeds_raw):
+        feed = _mapping(item, f"feeds[{index}]")
+        _unknown(feed, FEED_KEYS, "feed")
+        feed_id = _text(_require(feed, "id", "feed"), "feed.id")
+        if feed_id in seen:
+            raise ConfigError(f"duplicate feed id: {feed_id}")
+        seen.add(feed_id)
+        enabled = _require(feed, "enabled", "feed")
+        if not isinstance(enabled, bool):
+            raise ConfigError("feed.enabled must be a boolean")
+        feeds.append(
+            FeedConfig(
+                id=feed_id,
+                name=_text(_require(feed, "name", "feed"), "feed.name"),
+                url=_text(_require(feed, "url", "feed"), "feed.url"),
+                enabled=enabled,
+            )
+        )
+
+    def rel(key: str) -> Path:
+        value = _text(_require(paths, key, "paths"), f"paths.{key}")
+        target = Path(value)
+        return target if target.is_absolute() else root / target
+
+    proxy = http.get("proxy", "")
+    if not isinstance(proxy, str):
+        raise ConfigError("http.proxy must be a string")
+
+    return Config(
+        timezone=_text(_require(data, "timezone", "config"), "timezone"),
+        database=rel("database"),
+        board=rel("board"),
+        logs=rel("logs"),
+        lock=rel("lock"),
+        max_items_per_feed=_int(
+            _require(poll, "max_items_per_feed", "poll"), "poll.max_items_per_feed"
+        ),
+        timeout_seconds=_int(_require(http, "timeout_seconds", "http"), "http.timeout_seconds"),
+        user_agent=_text(_require(http, "user_agent", "http"), "http.user_agent"),
+        proxy=proxy,
+        min_chars=_int(_require(extract, "min_chars", "extract"), "extract.min_chars"),
+        max_chars=_int(_require(extract, "max_chars", "extract"), "extract.max_chars"),
+        base_url_env=_text(_require(newapi, "base_url_env", "newapi"), "newapi.base_url_env"),
+        api_key_env=_text(_require(newapi, "api_key_env", "newapi"), "newapi.api_key_env"),
+        default_base_url=_text(
+            _require(newapi, "default_base_url", "newapi"), "newapi.default_base_url"
+        ),
+        models=tuple(models),
+        model_timeout_seconds=_int(
+            _require(newapi, "timeout_seconds", "newapi"), "newapi.timeout_seconds"
+        ),
+        max_tokens=_int(_require(newapi, "max_tokens", "newapi"), "newapi.max_tokens"),
+        temperature=float(_require(newapi, "temperature", "newapi")),
+        retry_limit=_int(_require(newapi, "retry_limit", "newapi"), "newapi.retry_limit"),
+        recent_days=_int(_require(board, "recent_days", "board"), "board.recent_days"),
+        page_size=_int(_require(board, "page_size", "board"), "board.page_size"),
+        attribute_filters=tuple(filters),
+        retention_days=_int(_require(log, "retention_days", "log"), "log.retention_days"),
+        feeds=tuple(feeds),
+        prompt_path=root / "prompts" / "analyze.md",
+    )

@@ -1,0 +1,100 @@
+"""Turn already-loaded records into a board snapshot and HTML."""
+
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from .geo import lookup
+
+KNOWN_ATTRIBUTE_KEYS = ("news_type", "province", "city", "district")
+
+
+def shanghai_date(value: datetime, timezone: str) -> str:
+    return value.astimezone(ZoneInfo(timezone)).date().isoformat()
+
+
+def in_default_range(published_date: str | None, today: str, recent_days: int) -> bool:
+    if not published_date:
+        return False
+    start = date.fromisoformat(today) - timedelta(days=max(recent_days, 1) - 1)
+    current = date.fromisoformat(published_date)
+    return start <= current <= date.fromisoformat(today)
+
+
+def _attributes(raw) -> dict:
+    if not isinstance(raw, dict):
+        return {}
+    return {str(key): value for key, value in raw.items()}
+
+
+def to_snapshot_item(record: dict, timezone: str) -> dict:
+    published_at = record.get("published_at") or None
+    published_date = None
+    if published_at:
+        moment = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+        published_date = shanghai_date(moment, timezone)
+    place = lookup(record.get("country_code"))
+    status = record.get("status") or "unconfigured"
+    title_zh = record.get("title_zh")
+    title = title_zh if status == "ok" and title_zh else record.get("title") or ""
+    summary = record.get("summary_zh") if status == "ok" and record.get("summary_zh") else ""
+    return {
+        "title": title,
+        "summary": summary,
+        "country_code": record.get("country_code") or "",
+        "continent": place["continent"],
+        "country_name": place["country_name"],
+        "lat": place["lat"],
+        "lon": place["lon"],
+        "score": record.get("score"),
+        "storage_positive": bool(record.get("storage_positive")),
+        "source_name": record.get("source_name") or "",
+        "feed_id": record.get("feed_id") or "",
+        "published_at": published_at or "",
+        "published_date": published_date or "",
+        "source_url": record.get("source_url") or "",
+        "status": status,
+        "body_status": record.get("body_status") or "missing",
+        "attributes": _attributes(record.get("attributes")),
+        "first_seen_at": record.get("first_seen_at") or "",
+    }
+
+
+def build_snapshot(
+    records: list[dict],
+    *,
+    generated_at: str,
+    timezone: str,
+    recent_days: int,
+    page_size: int,
+    attribute_filters: list[str],
+    failed_feeds: list[dict] | None = None,
+) -> dict:
+    today = shanghai_date(datetime.fromisoformat(generated_at.replace("Z", "+00:00")), timezone)
+    return {
+        "generated_at": generated_at,
+        "today": today,
+        "recent_days": recent_days,
+        "page_size": page_size,
+        "attribute_filters": list(attribute_filters),
+        "known_attribute_keys": list(KNOWN_ATTRIBUTE_KEYS),
+        "failed_feeds": failed_feeds or [],
+        "items": [to_snapshot_item(record, timezone) for record in records],
+    }
+
+
+def render_html(snapshot: dict, template: str) -> str:
+    payload = json.dumps(snapshot, ensure_ascii=False).replace("<", "\\u003c")
+    if "__BOARD_DATA__" not in template:
+        raise ValueError("board template is missing __BOARD_DATA__")
+    return template.replace("__BOARD_DATA__", payload)
+
+
+def write_board(snapshot: dict, template: str, board_path: Path, data_path: Path) -> None:
+    board_path.parent.mkdir(parents=True, exist_ok=True)
+    data_path.parent.mkdir(parents=True, exist_ok=True)
+    data_path.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
+    board_path.write_text(render_html(snapshot, template), encoding="utf-8")

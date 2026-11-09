@@ -1,0 +1,64 @@
+from datetime import datetime, timedelta, timezone
+
+from news_board.render import build_snapshot, in_default_range, to_snapshot_item
+
+
+def test_country_code_becomes_continent_and_chinese_name():
+    item = to_snapshot_item(
+        {"country_code": "US", "status": "ok", "title_zh": "风暴", "title": "Storm"},
+        "Asia/Shanghai",
+    )
+    assert item["continent"] == "北美洲"
+    assert item["country_name"] == "美国"
+
+
+def test_missing_country_stays_unresolved():
+    item = to_snapshot_item(
+        {"country_code": "", "status": "failed", "title": "RSS title"},
+        "Asia/Shanghai",
+    )
+    assert item["continent"] == "未解析"
+    assert item["country_name"] == "未解析"
+    assert item["title"] == "RSS title"
+
+
+def test_attributes_pass_through_without_becoming_columns():
+    item = to_snapshot_item(
+        {
+            "status": "ok",
+            "title_zh": "洪水",
+            "attributes": {"news_type": "预警", "affected": 12, "extra": True},
+        },
+        "Asia/Shanghai",
+    )
+    assert item["attributes"] == {"news_type": "预警", "affected": 12, "extra": True}
+    assert "news_type" not in item
+
+
+def test_default_range_hides_old_and_undated_items_but_keeps_them_in_the_snapshot():
+    now = datetime(2026, 11, 9, 2, 0, tzinfo=timezone.utc)
+    today = "2026-11-09"
+    old = (now - timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    records = [
+        {
+            "title": "today",
+            "published_at": "2026-11-09T01:00:00Z",
+            "status": "ok",
+            "title_zh": "今天",
+        },
+        {"title": "old", "published_at": old, "status": "ok", "title_zh": "八天前"},
+        {"title": "undated", "status": "ok", "title_zh": "无日期"},
+    ]
+    snapshot = build_snapshot(
+        records,
+        generated_at="2026-11-09T02:00:00Z",
+        timezone="Asia/Shanghai",
+        recent_days=7,
+        page_size=10,
+        attribute_filters=["news_type"],
+    )
+    titles = {item["title"]: item["published_date"] for item in snapshot["items"]}
+    assert set(titles) == {"今天", "八天前", "无日期"}
+    assert in_default_range(titles["今天"], today, 7)
+    assert not in_default_range(titles["八天前"], today, 7)
+    assert not in_default_range("", today, 7)

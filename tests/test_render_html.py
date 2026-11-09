@@ -1,0 +1,60 @@
+from pathlib import Path
+
+from news_board.render import build_snapshot, render_html
+
+ROOT = Path(__file__).parents[1]
+TEMPLATE = (ROOT / "templates" / "board.html").read_text(encoding="utf-8")
+
+
+def snapshot():
+    return build_snapshot(
+        [
+            {
+                "title": "Storm hits",
+                "title_zh": "风暴来袭",
+                "summary_zh": "多地停电。",
+                "country_code": "US",
+                "score": 4,
+                "storage_positive": 1,
+                "source_name": "Fox Weather",
+                "published_at": "2026-11-09T01:00:00Z",
+                "source_url": "https://example.com/storm",
+                "status": "ok",
+                "body_status": "ok",
+                "attributes": {"news_type": "灾害"},
+            },
+            {
+                "title": "Old item",
+                "title_zh": "八天前的新闻",
+                "published_at": "2026-11-01T01:00:00Z",
+                "status": "ok",
+                "source_name": "France 24",
+                "source_url": "https://example.com/old",
+            },
+        ],
+        generated_at="2026-11-09T02:00:00Z",
+        timezone="Asia/Shanghai",
+        recent_days=7,
+        page_size=10,
+        attribute_filters=["news_type"],
+        failed_feeds=[{"id": "ercc", "name": "ERCC", "error": "HTTP 500"}],
+    )
+
+
+def test_board_contains_map_list_and_no_external_assets():
+    html = render_html(snapshot(), TEMPLATE)
+    assert 'id="world-map"' in html
+    assert "风暴来袭" in html
+    assert "八天前的新闻" in html
+    assert "上一页" in html
+    assert "下一页" in html
+    assert 'src="http' not in html
+    assert "fonts.googleapis.com" not in html
+    assert "unpkg.com" not in html
+    assert "__BOARD_DATA__" not in html
+
+
+def test_storage_label_is_present_only_as_data_for_positive_items():
+    html = render_html(snapshot(), TEMPLATE)
+    assert "利好储能" in html
+    assert '"storage_positive": true' in html

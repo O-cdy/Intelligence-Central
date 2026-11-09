@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灾害与极端天气新闻</title>
+<style>
+  :root { --bg:#f3f5f8; --card:#fff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0; --accent:#2563eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Segoe UI","Microsoft YaHei",sans-serif; }
+  header, main, footer { width:min(1280px, calc(100% - 32px)); margin:0 auto; }
+  header { padding:20px 0 8px; }
+  h1 { margin:0; font-size:22px; }
+  .sub { color:var(--muted); margin-top:4px; }
+  .filters { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; align-items:end; }
+  label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:12px; }
+  select, input[type=date] { height:34px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--text); padding:0 8px; }
+  .chips { display:flex; gap:6px; }
+  button { border:1px solid var(--line); background:#fff; border-radius:8px; height:34px; padding:0 12px; cursor:pointer; color:var(--text); }
+  button.active, button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .check { flex-direction:row; align-items:center; height:34px; gap:6px; }
+  main { display:grid; grid-template-columns: 360px 1fr; gap:16px; align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .stat b { display:block; font-size:22px; }
+  .stat span { color:var(--muted); font-size:12px; }
+  svg { width:100%; height:auto; background:#e8eef6; border-radius:10px; }
+  .dot { cursor:pointer; }
+  .rank { margin-top:12px; }
+  .rank button { width:100%; display:flex; justify-content:space-between; margin-top:6px; }
+  .item { border-bottom:1px solid var(--line); padding:12px 0; }
+  .item h2 { margin:0 0 6px; font-size:16px; }
+  .item h2 a { color:inherit; text-decoration:none; }
+  .meta { color:var(--muted); font-size:12px; display:flex; gap:10px; flex-wrap:wrap; }
+  .badge { background:#dbeafe; color:#1d4ed8; border-radius:999px; padding:1px 8px; }
+  .warn { color:#b45309; }
+  .pager { display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:12px; }
+  footer { color:var(--muted); font-size:12px; padding:16px 0 28px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>灾害与极端天气新闻</h1>
+  <div class="sub" id="updated"></div>
+  <div class="filters" id="filters"></div>
+</header>
+<main>
+  <section class="card">
+    <div class="stats">
+      <div class="stat"><b id="count">0</b><span>当前条数</span></div>
+      <div class="stat"><b id="storage">0%</b><span>利好储能</span></div>
+    </div>
+    <svg id="world-map" viewBox="0 0 360 180" role="img" aria-label="世界地图"></svg>
+    <div class="rank" id="ranking"></div>
+  </section>
+  <section class="card">
+    <div id="list"></div>
+    <div class="pager" id="pager"></div>
+  </section>
+</main>
+<footer id="footer"></footer>
+<script id="board-data" type="application/json">__BOARD_DATA__</script>
+<script>
+const snapshot = JSON.parse(document.getElementById("board-data").textContent);
+const CONTINENTS = ["亚洲", "欧洲", "非洲", "北美洲", "南美洲", "大洋洲", "未解析"];
+const state = {
+  continent: "",
+  country: "",
+  range: "recent",
+  start: "",
+  end: "",
+  attributes: {},
+  storage: false,
+  high: false,
+  undated: false,
+  page: 1
+};
+
+function readHash() {
+  const params = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+  state.continent = params.get("continent") || "";
+  state.country = params.get("country") || "";
+  state.range = params.get("range") || "recent";
+  state.start = params.get("start") || "";
+  state.end = params.get("end") || "";
+  state.storage = params.get("storage") === "1";
+  state.high = params.get("high") === "1";
+  state.undated = params.get("undated") === "1";
+  state.page = Number(params.get("page") || "1") || 1;
+  state.attributes = {};
+  (snapshot.attribute_filters || []).forEach(key => {
+    state.attributes[key] = params.get("attr_" + key) || "";
+  });
+}
+
+function writeHash() {
+  const params = new URLSearchParams();
+  if (state.continent) params.set("continent", state.continent);
+  if (state.country) params.set("country", state.country);
+  if (state.range !== "recent") params.set("range", state.range);
+  if (state.start) params.set("start", state.start);
+  if (state.end) params.set("end", state.end);
+  if (state.storage) params.set("storage", "1");
+  if (state.high) params.set("high", "1");
+  if (state.undated) params.set("undated", "1");
+  if (state.page > 1) params.set("page", String(state.page));
+  Object.keys(state.attributes).forEach(key => {
+    if (state.attributes[key]) params.set("attr_" + key, state.attributes[key]);
+  });
+  const next = params.toString();
+  if ((location.hash || "").replace(/^#/, "") !== next) {
+    try { history.replaceState(null, "", next ? "#" + next : location.pathname + location.search); }
+    catch (error) { location.hash = next; }
+  }
+}
+
+function unresolved(item) {
+  return !item.country_code || item.country_code === "UN" || item.continent === "未解析";
+}
+
+function visible(item) {
+  if (state.continent && item.continent !== state.continent) return false;
+  if (state.country === "UNRESOLVED" && !unresolved(item)) return false;
+  if (state.country && state.country !== "UNRESOLVED" && item.country_code !== state.country) return false;
+  if (state.storage && !item.storage_positive) return false;
+  if (state.high && !(Number(item.score) >= 3)) return false;
+  for (const key of Object.keys(state.attributes)) {
+    if (state.attributes[key] && String((item.attributes || {})[key] || "") !== state.attributes[key]) return false;
+  }
+  if (!item.published_date) return state.undated;
+  if (state.range === "all" && !state.start && !state.end) return true;
+  const day = item.published_date;
+  if (state.start && day < state.start) return false;
+  if (state.end && day > state.end) return false;
+  if (state.range === "today") return day === snapshot.today;
+  if (state.range === "recent") {
+    const start = shift(snapshot.today, -(snapshot.recent_days - 1));
+    return day >= start && day <= snapshot.today;
+  }
+  return true;
+}
+
+function shift(iso, days) {
+  const date = new Date(iso + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function options(values, selected, allLabel) {
+  const unique = [...new Set(values.filter(Boolean))].sort();
+  return [`<option value="">${allLabel}</option>`].concat(unique.map(value => {
+    const label = value;
+    return `<option value="${escapeAttr(value)}"${value === selected ? " selected" : ""}>${escapeHtml(label)}</option>`;
+  })).join("");
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
+}
+function escapeAttr(value) { return escapeHtml(value); }
+
+function drawFilters() {
+  const items = snapshot.items;
+  const continents = [`<option value="">全部大洲</option>`].concat(CONTINENTS.map(name =>
+    `<option value="${escapeAttr(name)}"${name === state.continent ? " selected" : ""}>${escapeHtml(name)}</option>`
+  )).join("");
+  const countryPool = items.filter(item => item.country_code && (!state.continent || item.continent === state.continent));
+  const countryOptions = [`<option value="">全部国家</option>`].concat(
+    [...new Map(countryPool.map(item => [item.country_code, item.country_name])).entries()]
+      .sort((a, b) => a[1].localeCompare(b[1], "zh"))
+      .map(([code, name]) => `<option value="${escapeAttr(code)}"${code === state.country ? " selected" : ""}>${escapeHtml(name)}</option>`),
+    `<option value="UNRESOLVED"${state.country === "UNRESOLVED" ? " selected" : ""}>未解析</option>`
+  ).join("");
+  const attributeHtml = (snapshot.attribute_filters || []).map(key => {
+    const values = items.map(item => (item.attributes || {})[key]).filter(Boolean).map(String);
+    const current = state.attributes[key] || "";
+    return `<label>${escapeHtml(key)}<select data-attr="${escapeAttr(key)}">${options(values, current, "全部")}</select></label>`;
+  }).join("");
+  document.getElementById("filters").innerHTML = `
+    <label>大洲<select id="continent">${continents}</select></label>
+    <label>国家<select id="country">${countryOptions}</select></label>
+    <label>开始<input id="start" type="date" value="${escapeAttr(state.start)}"></label>
+    <label>结束<input id="end" type="date" value="${escapeAttr(state.end)}"></label>
+    <div class="chips">
+      <button type="button" data-range="today" class="${state.range === "today" ? "active" : ""}">今日</button>
+      <button type="button" data-range="recent" class="${state.range === "recent" ? "active" : ""}">近${snapshot.recent_days}日</button>
+      <button type="button" data-range="all" class="${state.range === "all" ? "active" : ""}">全部</button>
+    </div>
+    ${attributeHtml}
+    <label class="check"><input id="storage" type="checkbox" ${state.storage ? "checked" : ""}>只看利好储能</label>
+    <label class="check"><input id="high" type="checkbox" ${state.high ? "checked" : ""}>只看高分</label>
+    <label class="check"><input id="undated" type="checkbox" ${state.undated ? "checked" : ""}>包含未注明日期</label>`;
+  document.getElementById("continent").onchange = (event) => { state.continent = event.target.value; state.page = 1; render(); };
+  document.getElementById("country").onchange = (event) => { state.country = event.target.value; state.page = 1; render(); };
+  document.getElementById("start").onchange = (event) => { state.start = event.target.value; state.range = "custom"; state.page = 1; render(); };
+  document.getElementById("end").onchange = (event) => { state.end = event.target.value; state.range = "custom"; state.page = 1; render(); };
+  document.querySelectorAll("[data-range]").forEach(button => button.onclick = () => {
+    state.range = button.dataset.range; state.start = ""; state.end = ""; state.page = 1; render();
+  });
+  document.querySelectorAll("[data-attr]").forEach(select => select.onchange = () => {
+    state.attributes[select.dataset.attr] = select.value; state.page = 1; render();
+  });
+  document.getElementById("storage").onchange = (event) => { state.storage = event.target.checked; state.page = 1; render(); };
+  document.getElementById("high").onchange = (event) => { state.high = event.target.checked; state.page = 1; render(); };
+  document.getElementById("undated").onchange = (event) => { state.undated = event.target.checked; state.page = 1; render(); };
+}
+
+function project(lat, lon) {
+  return [((Number(lon) + 180) / 360) * 360, ((90 - Number(lat)) / 180) * 180];
+}
+
+function drawMap(items) {
+  const counts = new Map();
+  items.forEach(item => {
+    if (item.lat == null || item.lon == null) return;
+    const key = item.country_code;
+    const row = counts.get(key) || { item, count: 0 };
+    row.count += 1;
+    counts.set(key, row);
+  });
+  const dots = [...counts.values()].map(row => {
+    const [x, y] = project(row.item.lat, row.item.lon);
+    const radius = Math.min(10, 3 + row.count);
+    return `<circle class="dot" data-country="${escapeAttr(row.item.country_code)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${radius}" fill="#2563eb" fill-opacity="0.75"><title>${escapeHtml(row.item.country_name)} ${row.count}</title></circle>`;
+  }).join("");
+  document.getElementById("world-map").innerHTML = `
+    <rect width="360" height="180" fill="#dbe7f3"></rect>
+    <ellipse cx="180" cy="90" rx="168" ry="78" fill="#f8fbff" stroke="#cbd5e1"></ellipse>
+    ${dots}`;
+  document.querySelectorAll(".dot").forEach(dot => dot.onclick = () => {
+    state.country = dot.dataset.country; state.page = 1; render();
+  });
+}
+
+function drawRanking(items) {
+  const counts = new Map();
+  items.forEach(item => {
+    if (!item.country_code) return;
+    const row = counts.get(item.country_code) || { name: item.country_name, code: item.country_code, count: 0 };
+    row.count += 1;
+    counts.set(item.country_code, row);
+  });
+  const rows = [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 10);
+  document.getElementById("ranking").innerHTML = `<strong>国家排行</strong>` + rows.map(row =>
+    `<button type="button" data-country="${escapeAttr(row.code)}"><span>${escapeHtml(row.name)}</span><span>${row.count}</span></button>`
+  ).join("");
+  document.querySelectorAll("#ranking button").forEach(button => button.onclick = () => {
+    state.country = button.dataset.country; state.page = 1; render();
+  });
+}
+
+function knownAttributeText(item) {
+  const labels = { news_type: "新闻类型", province: "省", city: "市", district: "区" };
+  return (snapshot.known_attribute_keys || []).map(key => {
+    const value = (item.attributes || {})[key];
+    return value ? `${labels[key] || key}：${value}` : "";
+  }).filter(Boolean);
+}
+
+function otherAttributeText(item) {
+  const known = new Set(snapshot.known_attribute_keys || []);
+  return Object.entries(item.attributes || {}).filter(([key, value]) => !known.has(key) && value !== "" && value != null)
+    .map(([key, value]) => `${key}：${value}`);
+}
+
+function drawList(items) {
+  const size = snapshot.page_size || 10;
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  state.page = Math.min(state.page, pages);
+  const slice = items.slice((state.page - 1) * size, state.page * size);
+  document.getElementById("list").innerHTML = slice.map(item => {
+    const bits = [item.source_name, item.published_date || "未注明日期", item.country_name].filter(Boolean);
+    if (item.score != null) bits.push(item.score + " 分");
+    const badges = [];
+    if (item.storage_positive) badges.push(`<span class="badge">利好储能</span>`);
+    if (item.status !== "ok") badges.push(`<span class="warn">未解析</span>`);
+    if (item.body_status === "partial") badges.push(`<span class="warn">正文未取到</span>`);
+    const known = knownAttributeText(item).map(escapeHtml).join(" · ");
+    const other = otherAttributeText(item).map(escapeHtml).join(" · ");
+    const knownHtml = known ? `<div class="meta">${known}</div>` : "";
+    const otherHtml = other ? `<div class="meta">其他属性 ${other}</div>` : "";
+    const summary = item.summary ? escapeHtml(item.summary) : (item.status === "ok" ? "" : "这条还没有中文摘要");
+    const title = `<a href="${escapeAttr(item.source_url)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a>`;
+    return `<article class="item"><h2>${title}</h2><div class="meta">${bits.map(escapeHtml).join(" · ")} ${badges.join(" ")}</div><p>${summary}</p>${knownHtml}${otherHtml}</article>`;
+  }).join("") || `<p class="sub">当前筛选下没有新闻</p>`;
+  document.getElementById("pager").innerHTML = `
+    <button type="button" id="prev" ${state.page <= 1 ? "disabled" : ""}>上一页</button>
+    <span>${state.page} / ${pages}</span>
+    <button type="button" id="next" ${state.page >= pages ? "disabled" : ""}>下一页</button>`;
+  document.getElementById("prev").onclick = () => { state.page -= 1; render(); };
+  document.getElementById("next").onclick = () => { state.page += 1; render(); };
+}
+
+function render() {
+  writeHash();
+  const items = snapshot.items.filter(visible);
+  const storageCount = items.filter(item => item.storage_positive).length;
+  document.getElementById("count").textContent = String(items.length);
+  document.getElementById("storage").textContent = items.length ? Math.round(storageCount * 100 / items.length) + "%" : "0%";
+  document.getElementById("updated").textContent = "最近更新 " + snapshot.generated_at;
+  drawFilters();
+  drawMap(items);
+  drawRanking(items);
+  drawList(items);
+  const failed = (snapshot.failed_feeds || []).map(feed => `${feed.name || feed.id}：${feed.error || "失败"}`);
+  document.getElementById("footer").textContent = failed.length ? "本轮失败来源：" + failed.join("；") : "";
+}
+
+readHash();
+render();
+</script>
+</body>
+</html>

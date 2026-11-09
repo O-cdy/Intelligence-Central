@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "Internal board for disaster and extreme-weather news"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "PyYAML>=6",
+    "tzdata>=2024.1",
+]
 
 [project.optional-dependencies]
 dev = [

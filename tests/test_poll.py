@@ -1,0 +1,166 @@
+import json
+from dataclasses import replace
+from pathlib import Path
+
+from news_board import http
+from news_board.config import load_config
+from news_board.poll import execute, main
+from news_board.store import connect
+
+ROOT = Path(__file__).parents[1]
+ARTICLE = "https://example.com/storm"
+FEED_A = "https://feeds.example/a"
+FEED_B = "https://feeds.example/b"
+MODEL = {
+    "country_code": "US",
+    "title_zh": "风暴造成停电",
+    "summary_zh": "德克萨斯多地停电。",
+    "score": 4,
+    "reason": "停电",
+    "storage_positive": True,
+}
+
+
+def rss(link: str, title: str = "Storm hits Texas") -> bytes:
+    return f"""<?xml version="1.0"?>
+<rss><channel><item>
+<title>{title}</title>
+<link>{link}</link>
+<pubDate>Mon, 09 Nov 2026 01:00:00 GMT</pubDate>
+<description>Heavy rain and outages</description>
+</item></channel></rss>""".encode()
+
+
+def article() -> bytes:
+    text = "洪水导致大面积停电。" * 40
+    return f"<html><body><article>{text}</article></body></html>".encode()
+
+
+def envelope(payload: dict) -> bytes:
+    return json.dumps({"choices": [{"message": {"content": json.dumps(payload)}}]}).encode()
+
+
+class FakeNet:
+    def __init__(self, pages: dict, model: bytes | None = None, fail: set[str] | None = None):
+        self.pages = pages
+        self.model = model
+        self.fail = fail or set()
+        self.gets: list[str] = []
+        self.posts: list[bytes] = []
+
+    def __call__(self, method, url, *, timeout, headers, data=None):
+        if url in self.fail:
+            raise http.HttpFailure("HTTP 500")
+        if method == "GET":
+            self.gets.append(url)
+            return self.pages[url]
+        self.posts.append(data or b"")
+        return 200, self.model or b"{}"
+
+
+def board_config(tmp_path: Path):
+    loaded = load_config(ROOT / "config.yaml")
+    return replace(
+        loaded,
+        database=tmp_path / "board.sqlite",
+        board=tmp_path / "board.html",
+        logs=tmp_path / "logs",
+        lock=tmp_path / "poll.lock",
+        prompt_path=ROOT / "prompts" / "analyze.md",
+        feeds=tuple(feed for feed in loaded.feeds[:2]),
+    )
+
+
+def test_failed_feed_still_writes_the_board(tmp_path: Path):
+    config = board_config(tmp_path)
+    feeds = (
+        replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True),
+        replace(config.feeds[1], id="b", name="源B", url=FEED_B, enabled=True),
+    )
+    config = replace(config, feeds=feeds)
+    net = FakeNet(
+        {FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())},
+        envelope(MODEL),
+        fail={FEED_B},
+    )
+    code = execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    assert code == 0
+    snapshot = json.loads((tmp_path / "board-data.json").read_text(encoding="utf-8"))
+    assert snapshot["failed_feeds"][0]["id"] == "b"
+    assert "风暴造成停电" in (tmp_path / "board.html").read_text(encoding="utf-8")
+    assert net.gets.count(FEED_A) == 1
+    assert net.gets.count(ARTICLE) == 1
+
+
+def test_missing_key_keeps_the_rss_title_and_second_run_refreshes_time(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, envelope(MODEL))
+    execute(config, client=net, environ={}, now="2026-11-09T01:00:00Z")
+    html = (tmp_path / "board.html").read_text(encoding="utf-8")
+    assert "Storm hits Texas" in html
+    assert ARTICLE in html
+    assert net.posts == []
+    execute(config, client=net, environ={}, now="2026-11-09T02:00:00Z")
+    snapshot = json.loads((tmp_path / "board-data.json").read_text(encoding="utf-8"))
+    assert snapshot["generated_at"] == "2026-11-09T02:00:00Z"
+    assert net.posts == []
+    conn = connect(config.database)
+    count = conn.execute("SELECT COUNT(*) AS n FROM items").fetchone()["n"]
+    assert count == 1
+
+
+def test_successful_analysis_is_not_sent_again(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, envelope(MODEL))
+    env = {"NEWSBOARD_NEWAPI_API_KEY": "test"}
+    execute(config, client=net, environ=env, now="2026-11-09T01:00:00Z")
+    assert len(net.posts) == 1
+    execute(config, client=net, environ=env, now="2026-11-09T02:00:00Z")
+    assert len(net.posts) == 1
+    conn = connect(config.database)
+    status = conn.execute("SELECT status FROM analyses").fetchone()["status"]
+    assert status == "ok"
+
+
+def test_same_canonical_url_from_two_feeds_is_one_item(tmp_path: Path):
+    config = board_config(tmp_path)
+    feeds = (
+        replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True),
+        replace(config.feeds[1], id="b", name="源B", url=FEED_B, enabled=True),
+    )
+    config = replace(config, feeds=feeds)
+    pages = {
+        FEED_A: (200, rss(ARTICLE)),
+        FEED_B: (200, rss(ARTICLE + "?utm_source=b")),
+        ARTICLE: (200, article()),
+    }
+    net = FakeNet(pages, envelope(MODEL))
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    conn = connect(config.database)
+    assert conn.execute("SELECT COUNT(*) AS n FROM items").fetchone()["n"] == 1
+    assert len(net.posts) == 1
+
+
+def test_bad_config_and_held_lock_exit_before_work(tmp_path: Path):
+    (tmp_path / "config.yaml").write_text("extra: 1\n", encoding="utf-8")
+    assert main(["poll"], cwd=tmp_path, environ={}) == 2
+    assert not (tmp_path / "board.sqlite").exists()
+
+    text = (ROOT / "config.yaml").read_text(encoding="utf-8").replace("var/", "")
+    (tmp_path / "config.yaml").write_text(text, encoding="utf-8")
+    (tmp_path / "poll.lock").write_text("held", encoding="utf-8")
+    assert main(["poll"], cwd=tmp_path, environ={}) == 2

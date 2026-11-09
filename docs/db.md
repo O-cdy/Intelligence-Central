@@ -69,6 +69,7 @@
 | score | INTEGER | 可空 | 1 到 5。仅 `ok` 时必填 |
 | reason | TEXT | 可空 | 简短中文理由 |
 | storage_positive | INTEGER | 可空 | 是否利好储能。仅 `ok` 时必填 |
+| attributes | TEXT | 非空，默认 `{}` | 一层 JSON 对象。新闻类型、省、市、区以及其他以后新增的标签都写在这里，不单独建列 |
 | model | TEXT | 可空 | 实际返回结果的模型 id |
 | error | TEXT | 可空 | 失败原因。`ok` 时为空 |
 | analyzed_at | TEXT | 非空 | 最近一次尝试的时间 |
