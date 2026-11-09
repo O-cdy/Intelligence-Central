@@ -29,6 +29,10 @@
 
 先去掉脚本和样式，再优先取 `article`、`main`、`[itemprop=articleBody]` 的文字，否则取 `body`。短于 `extract.min_chars` 视为没取到正文，改用 RSS 摘要，并把 `body_status` 标成 `partial`。送给模型的文本不超过 `extract.max_chars`。第一阶段不为单个站点增加提取器。
 
+## 看板
+
+`board.recent_days` 是打开页面时的默认日期长度，含今天。`board.page_size` 是列表每页条数。页面里仍然带上库中全部条目，日期筛选只改变可见范围。版面见 `ui.md`。
+
 ## 模型
 
 名单、超时、`max_tokens`、`temperature` 和重试次数读 `newapi`。密钥为空时不请求模型。接口根路径先看 `NEWSBOARD_NEWAPI_BASE`，空则用 `default_base_url`。报文形状和哪些错误要重试，见 `api.md`。评分用词以 `prompts/analyze.md` 为准，程序只负责把标题和正文填进去。

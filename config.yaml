@@ -36,6 +36,7 @@ newapi:
 
 board:
   recent_days: 7
+  page_size: 10
 
 log:
   retention_days: 14

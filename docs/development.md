@@ -52,7 +52,8 @@ docs/development.md 本文
 | 路径、上限、模型名单、源清单 | `config.yaml`，字段说明只改 `docs/config.md` |
 | 评分用词 | `prompts/analyze.md` |
 | 命令退出码、报文形状、JSON 字段 | `docs/api.md` |
-| 版面、分组、筛选、空状态 | `docs/ui.md` |
+| 版面、筛选、地图、列表 | `docs/ui.md` |
+| 实现顺序 | `docs/plans/` 新增或更新对应计划，不把顺序写进需求 |
 | 测试范围、用例、某一次结果 | `docs/test/` 中对应文件。新报告不改旧结论 |
 | 一项不再讨论的技术取舍 | `docs/adr/` 新增一条 |
 | 安装、测试或仓库约定 | 本文 |

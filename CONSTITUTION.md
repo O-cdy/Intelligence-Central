@@ -10,6 +10,7 @@
 | 命令、NewAPI 报文、模型 JSON | `docs/api.md` |
 | 可修改的路径、上限、模型名单和源 | `docs/config.md` 与 `config.yaml` |
 | 交给模型的评分用词 | `prompts/analyze.md` |
+| 第一阶段的实现顺序 | `docs/plans/` |
 | 看板的版面、分组、筛选和空状态 | `docs/ui.md` |
 | 测什么、用例、某一次测得怎样 | `docs/test/` |
 | 已经选定、不再反复讨论的取舍 | `docs/adr/` |
