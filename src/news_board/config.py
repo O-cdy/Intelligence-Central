@@ -22,7 +22,8 @@ NEWAPI_KEYS = {
     "temperature",
     "retry_limit",
 }
-BOARD_KEYS = {"recent_days", "page_size", "attribute_filters"}
+BOARD_KEYS = {"title", "recent_days", "page_size", "attribute_filters", "flag"}
+FLAG_KEYS = {"enabled", "label"}
 LOG_KEYS = {"retention_days"}
 FEED_KEYS = {"id", "name", "url", "enabled"}
 
@@ -60,9 +61,12 @@ class Config:
     max_tokens: int
     temperature: float
     retry_limit: int
+    title: str
     recent_days: int
     page_size: int
     attribute_filters: tuple[str, ...]
+    flag_enabled: bool
+    flag_label: str
     retention_days: int
     feeds: tuple[FeedConfig, ...]
     prompt_path: Path
@@ -136,6 +140,16 @@ def load_config(path: Path) -> Config:
     filters = _require(board, "attribute_filters", "board")
     if not isinstance(filters, list) or not all(isinstance(item, str) and item for item in filters):
         raise ConfigError("board.attribute_filters must be a list of strings")
+    flag = _mapping(_require(board, "flag", "board"), "board.flag")
+    _unknown(flag, FLAG_KEYS, "board.flag")
+    flag_enabled = _require(flag, "enabled", "board.flag")
+    if not isinstance(flag_enabled, bool):
+        raise ConfigError("board.flag.enabled must be a boolean")
+    flag_label = flag.get("label", "")
+    if not isinstance(flag_label, str):
+        raise ConfigError("board.flag.label must be a string")
+    if flag_enabled and not flag_label.strip():
+        raise ConfigError("board.flag.label is required when the flag is enabled")
 
     seen: set[str] = set()
     feeds: list[FeedConfig] = []
@@ -193,9 +207,12 @@ def load_config(path: Path) -> Config:
         max_tokens=_int(_require(newapi, "max_tokens", "newapi"), "newapi.max_tokens"),
         temperature=float(_require(newapi, "temperature", "newapi")),
         retry_limit=_int(_require(newapi, "retry_limit", "newapi"), "newapi.retry_limit"),
+        title=_text(_require(board, "title", "board"), "board.title"),
         recent_days=_int(_require(board, "recent_days", "board"), "board.recent_days"),
         page_size=_int(_require(board, "page_size", "board"), "board.page_size"),
         attribute_filters=tuple(filters),
+        flag_enabled=flag_enabled,
+        flag_label=flag_label.strip(),
         retention_days=_int(_require(log, "retention_days", "log"), "log.retention_days"),
         feeds=tuple(feeds),
         prompt_path=root / "prompts" / "analyze.md",

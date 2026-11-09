@@ -65,10 +65,10 @@
 | status | TEXT | 非空 | `ok`、`failed`、`unconfigured` |
 | country_code | TEXT | 可空 | 两位国家代码或 `UN`。仅 `ok` 时必填 |
 | title_zh | TEXT | 可空 | 中文标题。仅 `ok` 时必填 |
-| summary_zh | TEXT | 可空 | 中文摘要。仅 `ok` 时必填 |
+| summary_zh | TEXT | 可空 | 中文要点速览。仅 `ok` 时必填 |
 | score | INTEGER | 可空 | 1 到 5。仅 `ok` 时必填 |
 | reason | TEXT | 可空 | 简短中文理由 |
-| storage_positive | INTEGER | 可空 | 是否利好储能。仅 `ok` 时必填 |
+| storage_positive | INTEGER | 可空 | 提示词要求的布尔标记。仅 `ok` 时必填。看板上的名称来自配置 |
 | attributes | TEXT | 非空，默认 `{}` | 一层 JSON 对象。新闻类型、省、市、区以及其他以后新增的标签都写在这里，不单独建列 |
 | model | TEXT | 可空 | 实际返回结果的模型 id |
 | error | TEXT | 可空 | 失败原因。`ok` 时为空 |

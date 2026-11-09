@@ -189,6 +189,8 @@ def execute(config: Config, *, client, environ: dict, now: str) -> int:
             records,
             generated_at=now,
             timezone=config.timezone,
+            title=config.title,
+            flag_label=config.flag_label if config.flag_enabled else "",
             recent_days=config.recent_days,
             page_size=config.page_size,
             attribute_filters=list(config.attribute_filters),

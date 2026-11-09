@@ -1,7 +1,7 @@
 [project]
 name = "news-board"
 version = "0.1.0"
-description = "Internal board for disaster and extreme-weather news"
+description = "Internal board for turning RSS into a local news daily"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

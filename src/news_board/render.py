@@ -33,17 +33,20 @@ def _attributes(raw) -> dict:
 def to_snapshot_item(record: dict, timezone: str) -> dict:
     published_at = record.get("published_at") or None
     published_date = None
+    published_time = ""
     if published_at:
         moment = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
-        published_date = shanghai_date(moment, timezone)
+        local = moment.astimezone(ZoneInfo(timezone))
+        published_date = local.date().isoformat()
+        published_time = local.strftime("%H:%M")
     place = lookup(record.get("country_code"))
     status = record.get("status") or "unconfigured"
-    title_zh = record.get("title_zh")
-    title = title_zh if status == "ok" and title_zh else record.get("title") or ""
-    summary = record.get("summary_zh") if status == "ok" and record.get("summary_zh") else ""
+    translated = status == "ok"
     return {
-        "title": title,
-        "summary": summary,
+        "title": record.get("title") or "",
+        "title_zh": record.get("title_zh") or "" if translated else "",
+        "summary": record.get("summary") or "",
+        "summary_zh": record.get("summary_zh") or "" if translated else "",
         "country_code": record.get("country_code") or "",
         "continent": place["continent"],
         "country_name": place["country_name"],
@@ -55,6 +58,7 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
         "feed_id": record.get("feed_id") or "",
         "published_at": published_at or "",
         "published_date": published_date or "",
+        "published_time": published_time,
         "source_url": record.get("source_url") or "",
         "status": status,
         "body_status": record.get("body_status") or "missing",
@@ -68,6 +72,8 @@ def build_snapshot(
     *,
     generated_at: str,
     timezone: str,
+    title: str,
+    flag_label: str,
     recent_days: int,
     page_size: int,
     attribute_filters: list[str],
@@ -75,6 +81,8 @@ def build_snapshot(
 ) -> dict:
     today = shanghai_date(datetime.fromisoformat(generated_at.replace("Z", "+00:00")), timezone)
     return {
+        "title": title,
+        "flag_label": flag_label,
         "generated_at": generated_at,
         "today": today,
         "recent_days": recent_days,

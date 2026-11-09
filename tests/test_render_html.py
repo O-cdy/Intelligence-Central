@@ -12,6 +12,7 @@ def snapshot():
             {
                 "title": "Storm hits",
                 "title_zh": "风暴来袭",
+                "summary": "Heavy rain",
                 "summary_zh": "多地停电。",
                 "country_code": "US",
                 "score": 4,
@@ -26,14 +27,16 @@ def snapshot():
             {
                 "title": "Old item",
                 "title_zh": "八天前的新闻",
-                "published_at": "2026-11-01T01:00:00Z",
                 "status": "ok",
+                "published_at": "2026-11-01T01:00:00Z",
                 "source_name": "France 24",
                 "source_url": "https://example.com/old",
             },
         ],
         generated_at="2026-11-09T02:00:00Z",
         timezone="Asia/Shanghai",
+        title="新闻日报",
+        flag_label="利好储能",
         recent_days=7,
         page_size=10,
         attribute_filters=["news_type"],
@@ -45,7 +48,12 @@ def test_board_contains_map_list_and_no_external_assets():
     html = render_html(snapshot(), TEMPLATE)
     assert 'id="world-map"' in html
     assert "风暴来袭" in html
+    assert "Storm hits" in html
     assert "八天前的新闻" in html
+    assert 'class="day"' in html
+    assert "查看原文" in html
+    assert "译文" in html
+    assert "新闻日报" in html
     assert "上一页" in html
     assert "下一页" in html
     assert 'src="http' not in html
@@ -58,3 +66,11 @@ def test_storage_label_is_present_only_as_data_for_positive_items():
     html = render_html(snapshot(), TEMPLATE)
     assert "利好储能" in html
     assert '"storage_positive": true' in html
+    assert "灾害与极端天气新闻" not in TEMPLATE
+
+
+def test_flag_label_can_be_turned_off():
+    data = snapshot()
+    data["flag_label"] = ""
+    html = render_html(data, TEMPLATE)
+    assert "利好储能" not in html

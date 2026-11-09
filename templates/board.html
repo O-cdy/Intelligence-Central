@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>灾害与极端天气新闻</title>
+<title>新闻看板</title>
 <style>
   :root { --bg:#f3f5f8; --card:#fff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0; --accent:#2563eb; }
   * { box-sizing: border-box; }
@@ -28,9 +28,14 @@
   .dot { cursor:pointer; }
   .rank { margin-top:12px; }
   .rank button { width:100%; display:flex; justify-content:space-between; margin-top:6px; }
-  .item { border-bottom:1px solid var(--line); padding:12px 0; }
-  .item h2 { margin:0 0 6px; font-size:16px; }
-  .item h2 a { color:inherit; text-decoration:none; }
+  .day { margin:18px 0 8px; font-size:15px; }
+  .item { border:1px solid var(--line); border-radius:12px; padding:14px; margin-top:10px; }
+  .item h2 { margin:8px 0; font-size:18px; }
+  .card-top, .card-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .time { color:var(--muted); min-width:44px; }
+  .score { margin-left:auto; color:var(--muted); }
+  .brief { margin:0 0 8px; }
+  a.cta { color:var(--accent); text-decoration:none; }
   .meta { color:var(--muted); font-size:12px; display:flex; gap:10px; flex-wrap:wrap; }
   .badge { background:#dbeafe; color:#1d4ed8; border-radius:999px; padding:1px 8px; }
   .warn { color:#b45309; }
@@ -41,7 +46,7 @@
 </head>
 <body>
 <header>
-  <h1>灾害与极端天气新闻</h1>
+  <h1 id="board-title"></h1>
   <div class="sub" id="updated"></div>
   <div class="filters" id="filters"></div>
 </header>
@@ -49,7 +54,7 @@
   <section class="card">
     <div class="stats">
       <div class="stat"><b id="count">0</b><span>当前条数</span></div>
-      <div class="stat"><b id="storage">0%</b><span>利好储能</span></div>
+      <div class="stat" id="flag-stat"><b id="flag-count">0%</b><span id="flag-label"></span></div>
     </div>
     <svg id="world-map" viewBox="0 0 360 180" role="img" aria-label="世界地图"></svg>
     <div class="rank" id="ranking"></div>
@@ -72,6 +77,7 @@ const state = {
   end: "",
   attributes: {},
   storage: false,
+  lang: "zh",
   high: false,
   undated: false,
   page: 1
@@ -85,6 +91,7 @@ function readHash() {
   state.start = params.get("start") || "";
   state.end = params.get("end") || "";
   state.storage = params.get("storage") === "1";
+  state.lang = params.get("lang") === "src" ? "src" : "zh";
   state.high = params.get("high") === "1";
   state.undated = params.get("undated") === "1";
   state.page = Number(params.get("page") || "1") || 1;
@@ -102,6 +109,7 @@ function writeHash() {
   if (state.start) params.set("start", state.start);
   if (state.end) params.set("end", state.end);
   if (state.storage) params.set("storage", "1");
+  if (state.lang === "src") params.set("lang", "src");
   if (state.high) params.set("high", "1");
   if (state.undated) params.set("undated", "1");
   if (state.page > 1) params.set("page", String(state.page));
@@ -123,7 +131,7 @@ function visible(item) {
   if (state.continent && item.continent !== state.continent) return false;
   if (state.country === "UNRESOLVED" && !unresolved(item)) return false;
   if (state.country && state.country !== "UNRESOLVED" && item.country_code !== state.country) return false;
-  if (state.storage && !item.storage_positive) return false;
+  if (snapshot.flag_label && state.storage && !item.storage_positive) return false;
   if (state.high && !(Number(item.score) >= 3)) return false;
   for (const key of Object.keys(state.attributes)) {
     if (state.attributes[key] && String((item.attributes || {})[key] || "") !== state.attributes[key]) return false;
@@ -188,7 +196,11 @@ function drawFilters() {
       <button type="button" data-range="all" class="${state.range === "all" ? "active" : ""}">全部</button>
     </div>
     ${attributeHtml}
-    <label class="check"><input id="storage" type="checkbox" ${state.storage ? "checked" : ""}>只看利好储能</label>
+    <div class="chips">
+      <button type="button" data-lang="zh" class="${state.lang === "zh" ? "active" : ""}">译文</button>
+      <button type="button" data-lang="src" class="${state.lang === "src" ? "active" : ""}">原文</button>
+    </div>
+    ${snapshot.flag_label ? `<label class="check"><input id="storage" type="checkbox" ${state.storage ? "checked" : ""}>只看${escapeHtml(snapshot.flag_label)}</label>` : ""}
     <label class="check"><input id="high" type="checkbox" ${state.high ? "checked" : ""}>只看高分</label>
     <label class="check"><input id="undated" type="checkbox" ${state.undated ? "checked" : ""}>包含未注明日期</label>`;
   document.getElementById("continent").onchange = (event) => { state.continent = event.target.value; state.page = 1; render(); };
@@ -198,10 +210,14 @@ function drawFilters() {
   document.querySelectorAll("[data-range]").forEach(button => button.onclick = () => {
     state.range = button.dataset.range; state.start = ""; state.end = ""; state.page = 1; render();
   });
+  document.querySelectorAll("[data-lang]").forEach(button => button.onclick = () => {
+    state.lang = button.dataset.lang; render();
+  });
   document.querySelectorAll("[data-attr]").forEach(select => select.onchange = () => {
     state.attributes[select.dataset.attr] = select.value; state.page = 1; render();
   });
-  document.getElementById("storage").onchange = (event) => { state.storage = event.target.checked; state.page = 1; render(); };
+  const storage = document.getElementById("storage");
+  if (storage) storage.onchange = (event) => { state.storage = event.target.checked; state.page = 1; render(); };
   document.getElementById("high").onchange = (event) => { state.high = event.target.checked; state.page = 1; render(); };
   document.getElementById("undated").onchange = (event) => { state.undated = event.target.checked; state.page = 1; render(); };
 }
@@ -264,26 +280,41 @@ function otherAttributeText(item) {
     .map(([key, value]) => `${key}：${value}`);
 }
 
+function cardTitle(item) {
+  if (state.lang === "src") return item.title || item.title_zh || "";
+  return item.title_zh || item.title || "";
+}
+
+function cardBrief(item) {
+  if (state.lang === "src") return item.summary || "";
+  if (item.summary_zh) return item.summary_zh;
+  return item.status === "ok" ? "" : "这条还没有中文要点";
+}
+
 function drawList(items) {
   const size = snapshot.page_size || 10;
   const pages = Math.max(1, Math.ceil(items.length / size));
   state.page = Math.min(state.page, pages);
   const slice = items.slice((state.page - 1) * size, state.page * size);
-  document.getElementById("list").innerHTML = slice.map(item => {
-    const bits = [item.source_name, item.published_date || "未注明日期", item.country_name].filter(Boolean);
-    if (item.score != null) bits.push(item.score + " 分");
+  let lastDay = "";
+  const html = slice.map(item => {
+    const day = item.published_date || "未注明日期";
+    const heading = day === lastDay ? "" : `<h3 class="day">${escapeHtml(day)}</h3>`;
+    lastDay = day;
     const badges = [];
-    if (item.storage_positive) badges.push(`<span class="badge">利好储能</span>`);
+    if (snapshot.flag_label && item.storage_positive) badges.push(`<span class="badge">${escapeHtml(snapshot.flag_label)}</span>`);
     if (item.status !== "ok") badges.push(`<span class="warn">未解析</span>`);
     if (item.body_status === "partial") badges.push(`<span class="warn">正文未取到</span>`);
     const known = knownAttributeText(item).map(escapeHtml).join(" · ");
     const other = otherAttributeText(item).map(escapeHtml).join(" · ");
     const knownHtml = known ? `<div class="meta">${known}</div>` : "";
     const otherHtml = other ? `<div class="meta">其他属性 ${other}</div>` : "";
-    const summary = item.summary ? escapeHtml(item.summary) : (item.status === "ok" ? "" : "这条还没有中文摘要");
-    const title = `<a href="${escapeAttr(item.source_url)}" target="_blank" rel="noopener">${escapeHtml(item.title)}</a>`;
-    return `<article class="item"><h2>${title}</h2><div class="meta">${bits.map(escapeHtml).join(" · ")} ${badges.join(" ")}</div><p>${summary}</p>${knownHtml}${otherHtml}</article>`;
-  }).join("") || `<p class="sub">当前筛选下没有新闻</p>`;
+    const link = item.source_url
+      ? `<a class="cta" href="${escapeAttr(item.source_url)}" target="_blank" rel="noopener">查看原文</a>`
+      : "";
+    return `${heading}<article class="item"><div class="card-top"><span class="time">${escapeHtml(item.published_time || "")}</span><span>${escapeHtml(item.source_name || "")}</span><span class="score">${item.score == null ? "" : escapeHtml(item.score + " 分")}</span></div><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p><div class="meta">${escapeHtml(item.country_name || "")} ${badges.join(" ")}</div>${knownHtml}${otherHtml}<div class="card-actions">${link}</div></article>`;
+  }).join("");
+  document.getElementById("list").innerHTML = html || `<p class="sub">当前筛选下没有新闻</p>`;
   document.getElementById("pager").innerHTML = `
     <button type="button" id="prev" ${state.page <= 1 ? "disabled" : ""}>上一页</button>
     <span>${state.page} / ${pages}</span>
@@ -296,8 +327,12 @@ function render() {
   writeHash();
   const items = snapshot.items.filter(visible);
   const storageCount = items.filter(item => item.storage_positive).length;
+  document.getElementById("board-title").textContent = snapshot.title || "";
+  document.title = snapshot.title || "新闻看板";
   document.getElementById("count").textContent = String(items.length);
-  document.getElementById("storage").textContent = items.length ? Math.round(storageCount * 100 / items.length) + "%" : "0%";
+  document.getElementById("flag-stat").hidden = !snapshot.flag_label;
+  document.getElementById("flag-label").textContent = snapshot.flag_label || "";
+  document.getElementById("flag-count").textContent = items.length ? Math.round(storageCount * 100 / items.length) + "%" : "0%";
   document.getElementById("updated").textContent = "最近更新 " + snapshot.generated_at;
   drawFilters();
   drawMap(items);

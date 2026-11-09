@@ -10,6 +10,8 @@ def test_country_code_becomes_continent_and_chinese_name():
     )
     assert item["continent"] == "北美洲"
     assert item["country_name"] == "美国"
+    assert item["title"] == "Storm"
+    assert item["title_zh"] == "风暴"
 
 
 def test_missing_country_stays_unresolved():
@@ -20,6 +22,8 @@ def test_missing_country_stays_unresolved():
     assert item["continent"] == "未解析"
     assert item["country_name"] == "未解析"
     assert item["title"] == "RSS title"
+    assert item["title_zh"] == ""
+    assert item["summary_zh"] == ""
 
 
 def test_attributes_pass_through_without_becoming_columns():
@@ -53,11 +57,15 @@ def test_default_range_hides_old_and_undated_items_but_keeps_them_in_the_snapsho
         records,
         generated_at="2026-11-09T02:00:00Z",
         timezone="Asia/Shanghai",
+        title="新闻日报",
+        flag_label="利好储能",
         recent_days=7,
         page_size=10,
         attribute_filters=["news_type"],
     )
-    titles = {item["title"]: item["published_date"] for item in snapshot["items"]}
+    titles = {item["title_zh"]: item["published_date"] for item in snapshot["items"]}
+    assert snapshot["title"] == "新闻日报"
+    assert snapshot["flag_label"] == "利好储能"
     assert set(titles) == {"今天", "八天前", "无日期"}
     assert in_default_range(titles["今天"], today, 7)
     assert not in_default_range(titles["八天前"], today, 7)

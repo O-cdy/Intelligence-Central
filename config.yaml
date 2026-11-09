@@ -35,10 +35,14 @@ newapi:
   retry_limit: 1
 
 board:
+  title: 新闻日报
   recent_days: 7
   page_size: 10
   attribute_filters:
     - news_type
+  flag:
+    enabled: true
+    label: 利好储能
 
 log:
   retention_days: 14
