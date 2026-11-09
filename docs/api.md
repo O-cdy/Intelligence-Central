@@ -13,51 +13,31 @@ python -m news_board poll
 | 退出码 | 含义 |
 |---|---|
 | 0 | 看板已写出。个别源失败也返回 0，失败记在 `poll_run_feeds` |
-| 2 | 看板或数据库没有写完 |
+| 2 | 配置无效、锁被占用，或看板与数据库没有写完 |
 
-没有其他子命令。不接受覆盖源地址、模型或密钥的命令行参数。密钥只来自环境变量。
+没有其他子命令。不接受覆盖源地址、模型或密钥的命令行参数。运行参数来自 `config.yaml`，密钥来自环境变量。配置错误或无法取得轮询锁时退出码 2，不开始抓取。
 
-调度每天 08:00（Asia/Shanghai）执行这一条命令。手动执行同一条命令。
+调度每天 08:00（Asia/Shanghai）由操作系统执行这一条命令。手动执行同一条命令。
 
 ## 环境
 
-| 变量 | 默认 | 含义 |
-|---|---|---|
-| `NEWSBOARD_NEWAPI_BASE` | `https://agi-newapi.bluetti.com/v1` | 兼容 OpenAI 的接口根路径，不含末尾斜杠 |
-| `NEWSBOARD_NEWAPI_API_KEY` | 空 | Bearer 密钥。为空时不发起模型请求 |
-
-密钥为空时，新条目仍入库，对应 `analyses.status` 写 `unconfigured`，命令继续渲染看板。
+变量名和默认接口根路径见 `config.md`。密钥为空时不发起模型请求，新条目仍入库，`analyses.status` 为 `unconfigured`，命令继续渲染看板。
 
 ## NewAPI
 
 只使用聊天补全。
 
 ```text
-POST {NEWSBOARD_NEWAPI_BASE}/chat/completions
-Authorization: Bearer {NEWSBOARD_NEWAPI_API_KEY}
+POST {base}/chat/completions
+Authorization: Bearer {key}
 Content-Type: application/json
 ```
 
-请求体：
+`base` 和 `key` 的来源见 `config.md`。请求体里的 model、temperature、max_tokens 取自 `config.yaml` 的 `newapi`，模型按该名单顺序尝试。报文形状以本文为准。
 
-| 字段 | 值 |
-|---|---|
-| model | 按顺序尝试，见下表 |
-| temperature | 0 |
-| max_tokens | 800 |
-| messages | 一条 system，一条 user |
+超时和 HTTP 429 对当前模型重试，次数为 `newapi.retry_limit`，然后换下一个。HTTP 400、401、403、404、503，以及响应表明模型不存在时，不重试，直接换下一个。名单用尽则该条 `analyses.status` 为 `failed`。
 
-模型顺序：
-
-| 顺序 | model |
-|---|---|
-| 1 | `Qwen/Qwen2.5-7B-Instruct` |
-| 2 | `deepseek-ai/DeepSeek-V4-Flash` |
-| 3 | `gpt-4o-mini` |
-
-超时 60 秒。超时和 HTTP 429 对当前模型再试 1 次，然后换下一个。HTTP 400、401、403、404、503，以及响应表明模型不存在时，不重试，直接换下一个。三个模型都失败，则该条 `analyses.status` 为 `failed`。
-
-system 消息要求只返回 JSON，字段与下一节相同。user 消息包含 RSS 标题，以及正文；正文不存在时改为 RSS 摘要。送入的正文最长约 6000 个字符，超出部分截断。提示词不写入日志和数据库。
+system 消息使用 `prompts/analyze.md`。user 消息只提供标题和正文，不改提示词里的评分规则。正文不存在时改为 RSS 摘要。送入长度不超过 `extract.max_chars`。提示词不写入日志和数据库。
 
 响应只读取 `choices[0].message.content`。从中解析一个 JSON 对象。前后若有多余文字，先取出第一个完整对象；取不出或校验失败，按坏 JSON 处理。
 

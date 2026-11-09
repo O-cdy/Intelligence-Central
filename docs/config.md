@@ -1,0 +1,34 @@
+# 配置说明
+
+日期：2026-11-09
+
+程序只读仓库根目录的 `config.yaml`，再读环境变量里的密钥。不从命令行接收源地址、模型或路径。字段以本文为准，当前取值在 `config.yaml`。
+
+## 两处配置
+
+| 内容 | 放在 |
+|---|---|
+| 源、路径、条数上限、超时、模型名单、时区 | `config.yaml`，可提交 |
+| API 密钥，以及可选的接口根路径覆盖 | 环境变量，见 `.env.example`，不提交 `.env` |
+
+`config.yaml` 里不写密钥。程序不读取 `.env` 文件，变量要由终端或计划任务注入。未知字段视为配置错误，命令退出码 2，不开始抓取。缺文件同样退出码 2。
+
+调度时刻不在这个文件里。每天 08:00（Asia/Shanghai）由操作系统执行 `python -m news_board poll`。要改频率，只改系统任务。
+
+## 源怎样进数据库
+
+`feeds` 是期望清单。每次轮询按 `id` 写入或更新 `feeds` 表的名称、地址和是否启用。从清单里去掉的 id 只把 `enabled` 设为 0，不删除已有新闻。已成功的解析不因源地址变更而重算。
+
+同一规范链接再次出现时，可以更新 RSS 标题和摘要，不覆盖 `analyses.status` 为 `ok` 的行。
+
+## 网络
+
+`http.proxy` 为空时直连。只使用这一个代理地址，不为每个域名单独记代理。每个 URL 在一次运行里只请求一次。
+
+## 正文
+
+先去掉脚本和样式，再优先取 `article`、`main`、`[itemprop=articleBody]` 的文字，否则取 `body`。短于 `extract.min_chars` 视为没取到正文，改用 RSS 摘要，并把 `body_status` 标成 `partial`。送给模型的文本不超过 `extract.max_chars`。第一阶段不为单个站点增加提取器。
+
+## 模型
+
+名单、超时、`max_tokens`、`temperature` 和重试次数读 `newapi`。密钥为空时不请求模型。接口根路径先看 `NEWSBOARD_NEWAPI_BASE`，空则用 `default_base_url`。报文形状和哪些错误要重试，见 `api.md`。评分用词以 `prompts/analyze.md` 为准，程序只负责把标题和正文填进去。

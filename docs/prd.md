@@ -48,7 +48,7 @@
 | FR-7 | 成功分析过的链接，再次轮询时跳过 |
 | FR-8 | 没有配置模型密钥时，仍然保存并展示 RSS 里已有的标题和链接 |
 
-第一阶段的源是：ERCC Echo Flash、France24 天气、The Local 天气、Fox Weather 新闻、Fox Weather 极端天气。地址以 `design.md` 的源表为准。
+第一阶段的源是：ERCC Echo Flash、France24 天气、The Local 天气、Fox Weather 新闻、Fox Weather 极端天气。地址以 `config.yaml` 为准。
 
 ## 验收
 

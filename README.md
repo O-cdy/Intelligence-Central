@@ -6,6 +6,7 @@
 
 | 文档 | 内容 |
 |---|---|
+| [docs/config.md](docs/config.md) | 配置 |
 | [docs/prd.md](docs/prd.md) | 需求与验收 |
 | [docs/design.md](docs/design.md) | 链路 |
 | [docs/db.md](docs/db.md) | 数据库 |

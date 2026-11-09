@@ -14,8 +14,8 @@
 
 继续使用的判断：
 
-- 新闻价值用 1 到 5 分表示。大面积停电提高储能相关判断。科普、日常天气预报、演练和旧闻压到 2 分及以下。冲突新闻按基础设施和停电影响打分。
-- 国家指受影响的国家，用 ISO 两位代码，判断不了记为 UN。媒体所在国不算受灾国。
+- 新闻价值用 1 到 5 分表示。完整用词在 `prompts/analyze.md`，程序不得另写一套评分说明。
+- 国家指受影响的国家。规则同上。
 - 模型走 Bluetti NewAPI。顺序、重试和 JSON 字段见 `api.md`。
 - 正文用普通 HTTP 和 HTML 解析取得。模型不负责把网页抓下来。
 - 展示时区用 Asia/Shanghai。库里存 UTC。
@@ -44,19 +44,11 @@
 
 ## 第一阶段范围
 
-只接主题已经收窄的文章 RSS。综合新闻源先不接。ANSA、NHK、NOS 这类源里有大量与灾害无关的稿件，接进来会把看板和 NewAPI 配额都占满。
-
-| 源 | 地址 |
-|---|---|
-| ERCC Echo Flash | `https://erccportal.jrc.ec.europa.eu/API/ERCC/EchoFlash/GetEchoFlashItemsRss` |
-| France24 天气 | `https://www.france24.com/en/tag/weather/rss` |
-| The Local 天气 | `https://feeds.thelocal.com/rss/de/weather` |
-| Fox Weather 新闻 | `https://www.foxweather.com/rss.xml?category=weather-news` |
-| Fox Weather 极端天气 | `https://www.foxweather.com/rss.xml?category=extreme-weather` |
+只接主题已经收窄的文章 RSS。综合新闻源先不接。源的 id、名称和地址只写在 `config.yaml`。
 
 AEMET 的全国预警 RSS 能打开，但条目指向 CAP 文件和压缩包，不是新闻文章。Meteoalarm 的旧 RSS 已停更。它们属于预警源，不走文章正文提取。网页列表和 NewsNow 仍然没有可替代的文章 RSS。这些都留在后面的阶段。
 
-每个源每次最多处理该源最新 30 条。更老的、已经滚出订阅窗口的稿件不再补抓。
+每个源每次处理的条数上限写在 `config.yaml` 的 `poll.max_items_per_feed`。更老的、已经滚出订阅窗口的稿件不再补抓。
 
 ## 看板
 
@@ -68,7 +60,7 @@ AEMET 的全国预警 RSS 能打开，但条目指向 CAP 文件和压缩包，�
 
 ```mermaid
 flowchart TD
-  tick[定时或手动执行 poll] --> load[读取 feeds.yaml]
+  tick[定时或手动执行 poll] --> load[读取 config.yaml]
   load --> run[记下一次运行]
   run --> rss[逐源抓取 RSS]
   rss --> item[规范化为标题、链接、时间、摘要]
@@ -90,7 +82,7 @@ SQLite 文件是 `var/board.sqlite`，是唯一事实来源。HTML 只是它的�
 
 ## NewAPI 的边界
 
-一篇新文章只调用一次。这一次同时得到受灾国家、中文标题、中文摘要、分数和储能判断。输入是 RSS 标题，加上正文；没有正文时用 RSS 摘要。报文、模型顺序和退出码见 `api.md`。
+一篇新文章只调用一次。这一次同时得到受灾国家、中文标题、中文摘要、分数和储能判断。输入是 RSS 标题，加上正文；没有正文时用 RSS 摘要。模型名单见 `config.yaml`，报文和退出码见 `api.md`。
 
 评分看事件本身。外国事件留在看板里，由筛选查看。没有密钥时仍保存 RSS 条目并渲染看板。
 
@@ -106,20 +98,38 @@ news_board/
   docs/api.md               命令与报文
   docs/ui.md                看板界面
   docs/test/                计划、用例、报告
-  feeds.yaml                源清单
+  docs/config.md            配置字段
+  config.yaml               源和运行参数
+  prompts/analyze.md        评分用词
   src/news_board/
-    poll.py                 编排：按顺序调用下面各层
-    feeds.py                RSS 抓取与条目规范化
-    extract.py              HTML 正文提取
-    analyze.py              NewAPI 调用与 JSON 校验
+    poll.py                 编排
+    config.py               读取配置
+    http.py                 唯一的网络访问
+    feeds.py                解析 RSS 字节
+    extract.py              从 HTML 字节提取正文
+    analyze.py              调用 NewAPI 并校验 JSON
     store.py                SQLite 读写
-    render.py               由数据库生成 HTML
+    render.py               生成 HTML
   templates/board.html      看板模板
   tests/                    与上面各层对应的测试
   var/                      数据库、生成的 HTML、日志，不进版本库
 ```
 
-`poll.py` 可以调用其余模块。`feeds.py` 不写数据库，`analyze.py` 不抓网页，`render.py` 不访问网络。
+`poll.py` 只做编排。其余模块不互相调用，网络访问只经过 `http.py`。
+
+| 模块 | 收到 | 返回 | 不做 |
+|---|---|---|---|
+| config | 配置文件路径 | 只读配置 | 不抓网页，不写库 |
+| http | 地址、超时、代理 | 状态码和字节 | 不解析 RSS 或文章 |
+| feeds | RSS 字节和源地址 | 条目列表 | 不访问网络，不写库 |
+| extract | HTML 字节 | 正文或空 | 不访问网络，不调用模型 |
+| analyze | 标题、正文或摘要 | 校验后的结果或失败 | 不抓网页，不写库 |
+| store | 已解析的配置和记录 | 读写结果 | 不访问网络，不调用模型 |
+| render | 库里的行 | HTML 文本 | 不访问网络，不调用模型 |
+
+第一阶段不把正文提取做成按站点注册的插件，也不把代理、模型和关键词做成一套策略框架。难抓的页面记为正文不完整，继续用 RSS 摘要。
+
+已成功解析的条目再次见到时，可以更新 RSS 标题和摘要，不重新调用模型。从配置里去掉的源只停用，不删除旧新闻。同一时刻只允许一次轮询，锁文件路径见配置。第二个进程退出码 2。
 
 ## 失败与重跑
 
