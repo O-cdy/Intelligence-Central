@@ -156,6 +156,9 @@ def execute(
     now: str,
     prompt_text: str | None = None,
     targets: list[dict] | None = None,
+    only_feed_ids: set[str] | None = None,
+    task_id: str = "",
+    trigger: str = "",
 ) -> int:
     template_path = config.prompt_path.parent.parent / "templates" / "board.html"
     if not template_path.is_file():
@@ -190,11 +193,13 @@ def execute(
                 for feed in config.feeds
             ],
         )
-        run_id = store.start_run(conn, now)
+        run_id = store.start_run(conn, now, task_id=task_id, trigger=trigger)
         failed = []
         cache: dict[str, tuple[int, bytes]] = {}
         for feed in config.feeds:
             if not feed.enabled:
+                continue
+            if only_feed_ids is not None and feed.id not in only_feed_ids:
                 continue
             try:
                 status, body = _get(client, cache, feed.url, config.timeout_seconds, headers)
@@ -284,6 +289,8 @@ def main(
             now=utc_now(),
             prompt_text=prompt_text,
             targets=targets,
+            task_id="",
+            trigger="manual",
         )
     except Exception as exc:
         print(exc, file=sys.stderr)

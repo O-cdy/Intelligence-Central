@@ -213,6 +213,39 @@ def test_unknown_source_type_fails_only_that_feed(tmp_path: Path):
     assert conn.execute("SELECT COUNT(*) AS n FROM items").fetchone()["n"] == 1
 
 
+def test_poll_can_limit_itself_to_selected_feeds(tmp_path: Path):
+    config = board_config(tmp_path)
+    feeds = (
+        replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True),
+        replace(config.feeds[1], id="b", name="源B", url=FEED_B, enabled=True),
+    )
+    config = replace(config, feeds=feeds)
+    net = FakeNet(
+        {FEED_A: (200, rss(ARTICLE)), FEED_B: (200, rss("https://example.com/other"))},
+        envelope(MODEL),
+    )
+    code = execute(
+        config,
+        client=net,
+        environ={},
+        now="2026-11-09T03:00:00Z",
+        only_feed_ids={"b"},
+        task_id="daily",
+        trigger="schedule",
+    )
+    assert code == 0
+    snapshot = json.loads((tmp_path / "board-data.json").read_text(encoding="utf-8"))
+    assert snapshot["failed_feeds"] == []
+    conn = connect(config.database)
+    items = conn.execute("SELECT feed_id FROM items ORDER BY feed_id").fetchall()
+    assert [row["feed_id"] for row in items] == ["b"]
+    run = conn.execute("SELECT task_id, trigger FROM poll_runs").fetchone()
+    assert run["task_id"] == "daily"
+    assert run["trigger"] == "schedule"
+    logged = conn.execute("SELECT feed_id FROM poll_run_feeds").fetchall()
+    assert [row["feed_id"] for row in logged] == ["b"]
+
+
 def test_bad_config_and_held_lock_exit_before_work(tmp_path: Path):
     (tmp_path / "config.yaml").write_text("extra: 1\n", encoding="utf-8")
     assert main(["poll"], cwd=tmp_path, environ={}) == 2
