@@ -442,6 +442,8 @@ def test_admin_page_has_poll_button_and_no_external_script():
     assert "本轮抓取" in overview
     assert "暂停" in page
     assert 'id="nav-collapse"' in page
+    assert 'class="nav-icon"' in page
+    assert "icon-collapse" in page
     assert "已不在订阅源里" in page
     text = compose_prompt({"translate": "译", "brief": "要点", "score": "评分"})
     assert "{title}" in text and "{content}" in text
