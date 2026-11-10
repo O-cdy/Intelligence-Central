@@ -19,14 +19,14 @@
   textarea { min-height:180px; resize:vertical; }
   #sub-models { min-height:72px; }
   #feed-probe-result:empty { display:none; }
-  #model-catalog:empty { display:none; }
-  #model-catalog { max-height:180px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:4px 10px; }
-  #model-catalog label { flex-direction:row; align-items:center; gap:8px; color:var(--text); font-size:14px; padding:4px 0; }
-  #model-catalog input { width:auto; }
+  #model-catalog:empty, #task-feeds:empty { display:none; }
+  #model-catalog, #task-feeds { max-height:180px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:4px 10px; }
+  #model-catalog label, #task-feeds label { flex-direction:row; align-items:center; gap:8px; color:var(--text); font-size:14px; padding:4px 0; }
+  #model-catalog input, #task-feeds input { width:auto; }
   dialog { max-height:calc(100% - 32px); overflow:auto; }
   dialog { border:0; border-radius:12px; padding:16px; width:min(560px, calc(100% - 32px)); color:var(--text); background:#fff; }
   dialog::backdrop { background:rgba(15,23,42,.45); }
-  dialog h3 { margin:0; font-size:18px; }
+  h3 { margin:0; font-size:18px; }
   dialog .grid { grid-template-columns:1fr 1fr; }
   button { border:1px solid var(--line); background:#fff; border-radius:8px; height:34px; padding:0 12px; cursor:pointer; color:var(--text); }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
@@ -102,6 +102,52 @@
   </dialog>
   <section>
     <div class="section-head">
+      <h2>任务</h2>
+      <div class="actions">
+        <span id="task-count" class="muted"></span>
+        <button type="button" id="new-task" class="primary">新建</button>
+      </div>
+    </div>
+    <p class="muted">定时随这个控制台进程运行。出厂有一条「每日轮询」。</p>
+    <label class="check"><input id="launch-at-login" type="checkbox">登录后自动运行</label>
+    <div id="tasks"></div>
+    <p id="task-note" class="note"></p>
+    <div class="section-head" style="margin-top:16px">
+      <h3>最近运行</h3>
+    </div>
+    <div id="runs"></div>
+  </section>
+  <dialog id="task-dialog">
+    <form id="task-form" class="stack">
+      <h3 id="task-dialog-title">新建任务</h3>
+      <label>名称<input id="task-name"></label>
+      <label>类型<select id="task-kind"></select></label>
+      <label>日程
+        <select id="task-freq">
+          <option value="daily">每天一次</option>
+          <option value="weekdays">每个工作日</option>
+          <option value="hourly">每小时一次</option>
+        </select>
+      </label>
+      <label id="task-time-wrap">时刻<input id="task-time" type="time" value="08:00"></label>
+      <label id="task-minute-wrap" hidden>分钟<input id="task-minute" type="number" min="0" max="59" step="1" value="0"></label>
+      <label>源范围
+        <select id="task-scope">
+          <option value="all_enabled">全部启用中的源</option>
+          <option value="selected">指定源</option>
+        </select>
+      </label>
+      <div id="task-feeds"></div>
+      <label class="check" id="task-enabled-wrap" hidden><input id="task-enabled" type="checkbox">启用</label>
+      <p id="task-dialog-note" class="note"></p>
+      <div class="actions">
+        <button type="button" id="task-cancel">取消</button>
+        <button type="button" id="task-save" class="primary">添加</button>
+      </div>
+    </form>
+  </dialog>
+  <section>
+    <div class="section-head">
       <h2>模型</h2>
       <div class="actions">
         <span id="model-count" class="muted"></span>
@@ -155,16 +201,23 @@
 const notes = {
   poll: document.getElementById("poll-note"),
   feed: document.getElementById("feed-note"),
+  task: document.getElementById("task-note"),
   settings: document.getElementById("settings-note"),
   prompt: document.getElementById("prompt-note")
 };
 let feeds = [];
 let sourceTypes = [{kind: "rss", label: "RSS / Atom"}];
 let models = [];
+let tasks = [];
+let jobTypes = [{kind: "poll", label: "轮询"}];
+let runs = [];
 let feedDialogId = "";
 let feedConfirm = "";
+let taskDialogId = "";
+let taskConfirm = "";
 let confirmingModel = "";
 let dialogId = "";
+let pollWatch = 0;
 let defaults = {timeout_seconds: 60, max_tokens: 800, temperature: 0, retry_limit: 1};
 let keyLoaded = false;
 const promptFields = {
@@ -393,11 +446,306 @@ async function readState() {
   if (!data.ok) throw new Error(data.error || "读取失败");
   return data;
 }
-async function refreshFeeds() {
-  const data = await readState();
-  feeds = data.feeds;
+function applyBoard(data) {
+  feeds = data.feeds || [];
   sourceTypes = data.source_types || sourceTypes;
+  models = data.models || [];
+  defaults = data.defaults || defaults;
+  tasks = data.tasks || [];
+  jobTypes = data.job_types || jobTypes;
+  runs = data.runs || [];
+  document.getElementById("launch-at-login").checked = !!data.launch_at_login;
   renderFeeds();
+  renderModels();
+  renderTasks();
+  renderRuns();
+}
+async function refreshFeeds() {
+  applyBoard(await readState());
+}
+function jobLabel(kind) {
+  const found = jobTypes.find(item => item.kind === kind);
+  return found ? found.label : (kind || "");
+}
+function scheduleText(schedule) {
+  const freq = schedule && schedule.freq;
+  if (freq === "daily") return "每天一次";
+  if (freq === "weekdays") return "每个工作日";
+  if (freq === "hourly") return "每小时一次";
+  return "";
+}
+function feedName(id) {
+  const found = feeds.find(item => item.id === id);
+  return found ? found.name : id;
+}
+function scopeText(scope) {
+  if (!scope || scope.mode !== "selected") return "全部启用中的源";
+  const names = (scope.feed_ids || []).map(id => feedName(id)).filter(Boolean);
+  return names.length ? names.join("、") : "指定源";
+}
+function triggerText(trigger) {
+  if (trigger === "manual") return "手动";
+  if (trigger === "schedule") return "定时";
+  return trigger || "";
+}
+function renderTasks() {
+  const root = document.getElementById("tasks");
+  root.replaceChildren();
+  document.getElementById("task-count").textContent = tasks.length + " 条";
+  if (!tasks.length) {
+    root.append(el("p", "muted", "还没有任务。"));
+    return;
+  }
+  tasks.forEach(task => {
+    if (taskConfirm === "stop:" + task.id || taskConfirm === "delete:" + task.id) root.append(taskConfirmRow(task));
+    else root.append(taskRow(task));
+  });
+}
+function taskRow(task) {
+  const row = el("div", "feed");
+  const main = el("div", "feed-main");
+  const title = el("div", "feed-title");
+  title.append(
+    el("strong", "", task.name),
+    el("span", "pill off", jobLabel(task.kind)),
+    el("span", task.enabled ? "pill on" : "pill off", task.enabled ? "启用中" : "已停用")
+  );
+  main.append(
+    title,
+    el("div", "muted", scheduleText(task.schedule) + " · " + scopeText(task.scope)),
+    el("div", "muted", "下次运行 " + (task.next_text || "") + " · 最近结果 " + (task.last_status ? task.last_status : "还没有"))
+  );
+  const actions = el("div", "actions");
+  actions.append(button("编辑", "", () => openTask(task)));
+  actions.append(button("立即运行", "", () => runTaskNow(task)));
+  if (task.enabled) actions.append(button("停用", "", () => { taskConfirm = "stop:" + task.id; renderTasks(); }));
+  else actions.append(button("重新启用", "", () => enableTask(task)));
+  actions.append(button("删除", "", () => { taskConfirm = "delete:" + task.id; renderTasks(); }));
+  row.append(main, actions);
+  return row;
+}
+function taskConfirmRow(task) {
+  const removing = taskConfirm === "delete:" + task.id;
+  const row = el("div", "feed confirm");
+  row.append(el("p", "", removing
+    ? "删除「" + task.name + "」？已经入库的新闻仍保留，这个计划不再运行。"
+    : "停用「" + task.name + "」后不再按这个计划抓取。已经入库的新闻仍保留。"));
+  const actions = el("div", "actions");
+  actions.append(
+    button(removing ? "确认删除" : "确认停用", "warn", () => removing ? removeTask(task.id) : disableTask(task.id)),
+    button("取消", "", () => { taskConfirm = ""; renderTasks(); })
+  );
+  row.append(actions);
+  return row;
+}
+function renderTaskFeeds(selectedIds) {
+  const box = document.getElementById("task-feeds");
+  box.replaceChildren();
+  const chosen = new Set(selectedIds || []);
+  feeds.forEach(feed => {
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = feed.id;
+    input.checked = chosen.has(feed.id);
+    const label = document.createElement("label");
+    label.className = "check";
+    label.append(input, document.createTextNode(feed.name));
+    box.append(label);
+  });
+}
+function syncTaskFields() {
+  const hourly = document.getElementById("task-freq").value === "hourly";
+  document.getElementById("task-time-wrap").hidden = hourly;
+  document.getElementById("task-minute-wrap").hidden = !hourly;
+  document.getElementById("task-feeds").hidden = document.getElementById("task-scope").value !== "selected";
+}
+function fillTask(task) {
+  taskDialogId = task ? task.id : "";
+  document.getElementById("task-dialog-title").textContent = task ? "编辑任务" : "新建任务";
+  const select = document.getElementById("task-kind");
+  select.replaceChildren();
+  jobTypes.forEach(item => {
+    const option = document.createElement("option");
+    option.value = item.kind;
+    option.textContent = item.label;
+    select.append(option);
+  });
+  select.value = task && task.kind ? task.kind : "poll";
+  document.getElementById("task-name").value = task ? task.name : "";
+  const schedule = task && task.schedule ? task.schedule : {freq: "daily", time: "08:00"};
+  document.getElementById("task-freq").value = schedule.freq || "daily";
+  document.getElementById("task-time").value = schedule.time || "08:00";
+  document.getElementById("task-minute").value = Number.isInteger(schedule.minute) ? schedule.minute : 0;
+  const scope = task && task.scope ? task.scope : {mode: "all_enabled", feed_ids: []};
+  document.getElementById("task-scope").value = scope.mode === "selected" ? "selected" : "all_enabled";
+  renderTaskFeeds(scope.feed_ids || []);
+  document.getElementById("task-enabled-wrap").hidden = !task;
+  document.getElementById("task-enabled").checked = task ? !!task.enabled : true;
+  document.getElementById("task-save").textContent = task ? "保存" : "添加";
+  note(document.getElementById("task-dialog-note"), "");
+  syncTaskFields();
+}
+function openTask(task) {
+  taskConfirm = "";
+  renderTasks();
+  fillTask(task);
+  document.getElementById("task-dialog").showModal();
+}
+function schedulePayload() {
+  const freq = document.getElementById("task-freq").value;
+  if (freq === "hourly") {
+    const raw = document.getElementById("task-minute").value.trim();
+    if (!/^\d{1,2}$/.test(raw)) throw new Error("日程无效");
+    const minute = Number(raw);
+    if (minute > 59) throw new Error("日程无效");
+    return {freq: "hourly", minute: minute};
+  }
+  if (freq !== "daily" && freq !== "weekdays") throw new Error("日程无效");
+  const raw = document.getElementById("task-time").value.trim();
+  const match = /^([01]\d|2[0-3]):([0-5]\d)/.exec(raw);
+  if (!match) throw new Error("日程无效");
+  return {freq: freq, time: match[1] + ":" + match[2]};
+}
+function scopePayload() {
+  const mode = document.getElementById("task-scope").value;
+  if (mode === "selected") {
+    const feedIds = [];
+    document.querySelectorAll("#task-feeds input").forEach(input => {
+      if (input.checked) feedIds.push(input.value);
+    });
+    return {mode: "selected", feed_ids: feedIds};
+  }
+  return {mode: "all_enabled", feed_ids: []};
+}
+async function saveTaskDialog() {
+  const save = document.getElementById("task-save");
+  save.disabled = true;
+  try {
+    const payload = {
+      name: document.getElementById("task-name").value,
+      kind: document.getElementById("task-kind").value || "poll",
+      schedule: schedulePayload(),
+      scope: scopePayload()
+    };
+    if (taskDialogId) {
+      payload.id = taskDialogId;
+      payload.enabled = document.getElementById("task-enabled").checked === true;
+      await api("/api/tasks/update", payload);
+    } else {
+      await api("/api/tasks", payload);
+    }
+    note(notes.task, "任务已保存");
+    document.getElementById("task-dialog").close();
+    await refreshTasks();
+  } catch (error) {
+    note(document.getElementById("task-dialog-note"), error.message, true);
+  } finally {
+    save.disabled = false;
+  }
+}
+async function refreshTasks() {
+  applyBoard(await readState());
+}
+async function disableTask(id) {
+  if (!id) return;
+  try {
+    await api("/api/tasks/disable", {id: id});
+    taskConfirm = "";
+    note(notes.task, "计划已停用，已经入库的新闻仍保留");
+    await refreshTasks();
+  } catch (error) {
+    note(notes.task, error.message, true);
+  }
+}
+async function removeTask(id) {
+  if (!id) return;
+  try {
+    await api("/api/tasks/delete", {id: id});
+    taskConfirm = "";
+    note(notes.task, "计划已删除，已经入库的新闻仍保留");
+    await refreshTasks();
+  } catch (error) {
+    note(notes.task, error.message, true);
+  }
+}
+async function enableTask(task) {
+  if (!task || !task.id) return;
+  try {
+    await api("/api/tasks/update", {
+      id: task.id,
+      name: task.name,
+      kind: task.kind || "poll",
+      schedule: task.schedule,
+      scope: task.scope,
+      enabled: true
+    });
+    note(notes.task, "任务已重新启用");
+    await refreshTasks();
+  } catch (error) {
+    note(notes.task, error.message, true);
+  }
+}
+async function runTaskNow(task) {
+  const id = task && task.id;
+  if (!id) return;
+  try {
+    const data = await api("/api/tasks/run", {id: id});
+    note(notes.task, data.message || "");
+  } catch (error) {
+    note(notes.task, error.message, true);
+  }
+}
+function renderRuns() {
+  const root = document.getElementById("runs");
+  root.replaceChildren();
+  if (!runs.length) {
+    root.append(el("p", "muted", "还没有运行记录"));
+    return;
+  }
+  runs.forEach(run => root.append(runRow(run)));
+}
+function runRow(run) {
+  const row = el("div", "feed");
+  const main = el("div", "feed-main");
+  const title = el("div", "feed-title");
+  title.append(el("strong", "", run.started_at || ""));
+  if (run.status) title.append(el("span", "pill off", run.status));
+  const trigger = triggerText(run.trigger);
+  if (trigger) title.append(el("span", "pill off", trigger));
+  main.append(title);
+  (run.feeds || []).forEach(feed => {
+    const parts = [feedName(feed.feed_id)];
+    if (feed.status) parts.push(feed.status);
+    if (feed.error) parts.push(feed.error);
+    if (feed.item_count != null) parts.push(String(feed.item_count));
+    main.append(el("div", "muted", parts.join(" · ")));
+  });
+  row.append(main);
+  return row;
+}
+function clearPollWatch() {
+  if (pollWatch) {
+    clearInterval(pollWatch);
+    pollWatch = 0;
+  }
+}
+function watchPoll() {
+  clearPollWatch();
+  const timer = setInterval(readPollWatch, 3000);
+  pollWatch = timer;
+  async function readPollWatch() {
+    try {
+      const data = await readState();
+      if (pollWatch !== timer) return;
+      const status = data.poll_status || {};
+      if (status.running) return;
+      clearPollWatch();
+      applyBoard(data);
+      note(notes.poll, status.message ? status.message : "抓取结束", !!status.message);
+    } catch (error) {
+      if (pollWatch === timer) note(notes.poll, error.message, true);
+    }
+  }
 }
 function renderModels() {
   const root = document.getElementById("models");
@@ -571,10 +919,7 @@ function modelConfirm(item) {
   return row;
 }
 async function refreshModels() {
-  const data = await readState();
-  models = data.models;
-  defaults = data.defaults;
-  renderModels();
+  applyBoard(await readState());
 }
 async function moveModel(id, direction) {
   try {
@@ -605,6 +950,34 @@ async function removeModel(id) {
 }
 
 document.getElementById("new-feed").onclick = () => openFeed(null);
+document.getElementById("new-task").onclick = () => openTask(null);
+document.getElementById("task-cancel").onclick = () => document.getElementById("task-dialog").close();
+document.getElementById("task-save").onclick = saveTaskDialog;
+document.getElementById("task-freq").addEventListener("change", syncTaskFields);
+document.getElementById("task-scope").addEventListener("change", syncTaskFields);
+document.getElementById("task-form").addEventListener("submit", event => {
+  event.preventDefault();
+  saveTaskDialog();
+});
+document.getElementById("task-dialog").addEventListener("click", event => {
+  if (event.target.id === "task-dialog") event.target.close();
+});
+document.getElementById("launch-at-login").addEventListener("change", async () => {
+  const input = document.getElementById("launch-at-login");
+  const enabled = input.checked === true;
+  try {
+    await api("/api/launch", {enabled: enabled});
+  } catch (error) {
+    input.checked = !enabled;
+    note(notes.task, error.message, true);
+    return;
+  }
+  try {
+    await refreshTasks();
+  } catch (error) {
+    note(notes.task, error.message, true);
+  }
+});
 document.getElementById("feed-cancel").onclick = () => document.getElementById("feed-dialog").close();
 document.getElementById("feed-save").onclick = saveFeedDialog;
 document.getElementById("feed-probe").onclick = probeFeed;
@@ -675,10 +1048,10 @@ document.getElementById("save-prompts").onclick = async () => {
 document.getElementById("poll").onclick = async () => {
   const poll = document.getElementById("poll");
   poll.disabled = true;
-  note(notes.poll, "正在抓取…");
   try {
-    const result = await api("/api/poll", {});
-    note(notes.poll, result.message || "抓取完成");
+    await api("/api/poll", {});
+    note(notes.poll, "已开始抓取");
+    watchPoll();
   } catch (error) {
     note(notes.poll, error.message, true);
   } finally {
@@ -686,12 +1059,7 @@ document.getElementById("poll").onclick = async () => {
   }
 };
 readState().then(data => {
-  feeds = data.feeds;
-  sourceTypes = data.source_types || sourceTypes;
-  models = data.models;
-  defaults = data.defaults;
-  renderFeeds();
-  renderModels();
+  applyBoard(data);
   document.getElementById("prompt-translate").value = data.prompts.translate;
   document.getElementById("prompt-brief").value = data.prompts.brief;
   document.getElementById("prompt-score").value = data.prompts.score;
