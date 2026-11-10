@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from .config import Config, FeedConfig
 from .feeds import canonicalize, propose_feed_id
+from .jobs import get_job
 
 SLOTS = ("translate", "brief", "score")
 
@@ -33,7 +34,13 @@ def model_keys_path(root: Path) -> Path:
 def load_overlay(root: Path) -> dict:
     path = overlay_path(root)
     if not path.is_file():
-        return {"feeds": None, "settings": {}, "prompts": {}, "endpoints": None}
+        return {
+            "feeds": None,
+            "settings": {},
+            "prompts": {},
+            "endpoints": None,
+            "tasks": None,
+        }
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise OverlayError("overlay file is invalid")
@@ -41,13 +48,22 @@ def load_overlay(root: Path) -> dict:
     settings = data.get("settings") or {}
     prompts = data.get("prompts") or {}
     endpoints = data.get("endpoints")
+    tasks = data.get("tasks")
     if feeds is not None and not isinstance(feeds, list):
         raise OverlayError("overlay feeds are invalid")
     if endpoints is not None and not isinstance(endpoints, list):
         raise OverlayError("overlay endpoints are invalid")
+    if tasks is not None and not isinstance(tasks, list):
+        raise OverlayError("overlay tasks are invalid")
     if not isinstance(settings, dict) or not isinstance(prompts, dict):
         raise OverlayError("overlay file is invalid")
-    return {"feeds": feeds, "settings": settings, "prompts": prompts, "endpoints": endpoints}
+    return {
+        "feeds": feeds,
+        "settings": settings,
+        "prompts": prompts,
+        "endpoints": endpoints,
+        "tasks": tasks,
+    }
 
 
 def save_overlay(root: Path, data: dict) -> None:
@@ -214,6 +230,182 @@ def delete_feed(feeds: list[dict], feed_id: str) -> list[dict]:
     return updated
 
 
+_CLOCK = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
+def _factory_task() -> dict:
+    return {
+        "id": "daily",
+        "name": "每日轮询",
+        "kind": "poll",
+        "enabled": True,
+        "schedule": {"freq": "daily", "time": "08:00"},
+        "scope": {"mode": "all_enabled", "feed_ids": []},
+    }
+
+
+def task_rows(config: Config, overlay: dict) -> list[dict]:
+    """Return saved plans, or the factory daily poll when none have been stored.
+
+    config is accepted so a later caller can read the timezone. The plan itself
+    does not store one. Reading does not write the overlay file.
+    """
+    saved = overlay.get("tasks")
+    if saved is None:
+        return [_factory_task()]
+    if not isinstance(saved, list):
+        raise OverlayError("overlay tasks are invalid")
+    return [_normalize_task(row) for row in saved]
+
+
+def _normalize_task(row: dict) -> dict:
+    kind = row.get("kind")
+    if not isinstance(kind, str) or not kind.strip():
+        kind = "poll"
+    enabled = True if "enabled" not in row else bool(row["enabled"])
+    schedule = row.get("schedule")
+    scope = row.get("scope")
+    if isinstance(schedule, dict):
+        schedule = dict(schedule)
+    if isinstance(scope, dict):
+        scope = dict(scope)
+        feed_ids = scope.get("feed_ids")
+        if isinstance(feed_ids, list):
+            scope["feed_ids"] = list(feed_ids)
+    return {
+        "id": row["id"],
+        "name": row.get("name", ""),
+        "kind": kind.strip() if isinstance(kind, str) else kind,
+        "enabled": enabled,
+        "schedule": schedule,
+        "scope": scope,
+    }
+
+
+def _clean_task_name(name: str) -> str:
+    if not isinstance(name, str) or not name.strip():
+        raise OverlayError("名称不能为空")
+    return name.strip()
+
+
+def _require_kind(kind: str) -> str:
+    if kind is None or kind == "":
+        kind = "poll"
+    get_job(kind)
+    return kind
+
+
+def _clean_schedule(schedule) -> dict:
+    if not isinstance(schedule, dict):
+        raise OverlayError("日程无效")
+    freq = schedule.get("freq")
+    if freq in {"daily", "weekdays"}:
+        clock = schedule.get("time")
+        if not isinstance(clock, str) or _CLOCK.fullmatch(clock) is None:
+            raise OverlayError("日程无效")
+        return {"freq": freq, "time": clock}
+    if freq == "hourly":
+        minute = schedule.get("minute", None)
+        if type(minute) is not int or minute < 0 or minute > 59:
+            raise OverlayError("日程无效")
+        return {"freq": "hourly", "minute": minute}
+    raise OverlayError("日程无效")
+
+
+def _clean_scope(scope) -> dict:
+    if not isinstance(scope, dict):
+        raise OverlayError("源范围无效")
+    mode = scope.get("mode")
+    if mode not in {"all_enabled", "selected"}:
+        raise OverlayError("源范围无效")
+    feed_ids = scope.get("feed_ids")
+    if not isinstance(feed_ids, list) or any(not isinstance(item, str) for item in feed_ids):
+        raise OverlayError("源范围无效")
+    return {"mode": mode, "feed_ids": list(feed_ids)}
+
+
+def _task_record(
+    task_id: str, name: str, kind: str, enabled: bool, schedule: dict, scope: dict
+) -> dict:
+    return {
+        "id": task_id,
+        "name": name,
+        "kind": kind,
+        "enabled": bool(enabled),
+        "schedule": schedule,
+        "scope": scope,
+    }
+
+
+def add_task(
+    tasks: list[dict],
+    *,
+    name: str,
+    schedule: dict,
+    scope: dict,
+    kind: str = "poll",
+) -> list[dict]:
+    clean_name = _clean_task_name(name)
+    clean_kind = _require_kind(kind)
+    clean_schedule = _clean_schedule(schedule)
+    clean_scope = _clean_scope(scope)
+    task_id = _model_slug(clean_name, {row["id"] for row in tasks}, "task")
+    return [
+        *tasks,
+        _task_record(task_id, clean_name, clean_kind, True, clean_schedule, clean_scope),
+    ]
+
+
+def update_task(
+    tasks: list[dict],
+    *,
+    task_id: str,
+    name: str,
+    schedule: dict,
+    scope: dict,
+    kind: str = "poll",
+    enabled: bool = True,
+) -> list[dict]:
+    clean_name = _clean_task_name(name)
+    clean_kind = _require_kind(kind)
+    clean_schedule = _clean_schedule(schedule)
+    clean_scope = _clean_scope(scope)
+    found = False
+    updated = []
+    for row in tasks:
+        if row["id"] != task_id:
+            updated.append(row)
+            continue
+        found = True
+        updated.append(
+            _task_record(task_id, clean_name, clean_kind, enabled, clean_schedule, clean_scope)
+        )
+    if not found:
+        raise OverlayError("找不到这个任务")
+    return updated
+
+
+def disable_task(tasks: list[dict], task_id: str) -> list[dict]:
+    found = False
+    updated = []
+    for row in tasks:
+        if row["id"] != task_id:
+            updated.append(row)
+            continue
+        found = True
+        updated.append({**row, "enabled": False})
+    if not found:
+        raise OverlayError("找不到这个任务")
+    return updated
+
+
+def delete_task(tasks: list[dict], task_id: str) -> list[dict]:
+    updated = [row for row in tasks if row["id"] != task_id]
+    if len(updated) == len(tasks):
+        raise OverlayError("找不到这个任务")
+    return updated
+
+
 def disable_feed(feeds: list[dict], feed_id: str) -> list[dict]:
     found = False
     updated = []
@@ -286,9 +478,9 @@ def clean_limits(payload: dict) -> dict:
     }
 
 
-def _model_slug(model: str, existing: set[str]) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "_", model.lower()).strip("_") or "model"
-    slug = slug[:40].strip("_") or "model"
+def _model_slug(model: str, existing: set[str], fallback: str = "model") -> str:
+    slug = re.sub(r"[^a-z0-9]+", "_", model.lower()).strip("_") or fallback
+    slug = slug[:40].strip("_") or fallback
     if slug not in existing:
         return slug
     number = 2
