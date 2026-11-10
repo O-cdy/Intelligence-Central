@@ -86,7 +86,7 @@
 | started_at | TEXT | 非空 | 开始时间 |
 | finished_at | TEXT | 可空 | 结束时间。中断时为空 |
 | status | TEXT | 非空 | `running`、`ok`、`partial`、`failed` |
-| task_id | TEXT | 非空，默认 `''` | 这次运行对应的计划。手动或第 1 版留下的记录为空 |
+| task_id | TEXT | 非空，默认 `''` | 按计划立刻跑时写下该计划的 id。页头立即抓取和命令行 `poll` 为空。第 1 版升级来的行也为空 |
 | trigger | TEXT | 非空，默认 `''` | 触发方式。定时是 `schedule`，立刻跑是 `manual`。第 1 版留下的记录为空 |
 
 `task_id` 和 `trigger` 都是 `TEXT NOT NULL DEFAULT ''`。`ok` 表示启用的源都抓取成功，且看板已写出。`partial` 表示至少一个源失败，但看板已写出。`failed` 表示数据库或看板没有写完。
