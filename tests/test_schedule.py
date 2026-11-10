@@ -4,6 +4,16 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+from tests.test_poll import (
+    ARTICLE,
+    FEED_A,
+    FEED_B,
+    MODEL,
+    FakeNet,
+    article,
+    envelope,
+    rss,
+)
 
 from news_board.config import load_config
 from news_board.jobs import PollJob, UnknownJob, get_job
@@ -18,8 +28,11 @@ from news_board.overlay import (
     save_overlay,
     task_rows,
     update_task,
+    write_model_key,
 )
 from news_board.schedule import slot_for
+from news_board.store import connect
+from news_board.tick import tick
 
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 ROOT = Path(__file__).resolve().parents[1]
@@ -248,3 +261,122 @@ def test_task_id_stays_while_name_schedule_and_enabled_change():
     with pytest.raises(OverlayError) as caught:
         disable_task(removed, "missing")
     assert str(caught.value) == "找不到这个任务"
+
+
+def _point_paths(text: str, root: Path) -> str:
+    targets = {
+        "database": root / "var" / "board.sqlite",
+        "board": root / "var" / "board.html",
+        "logs": root / "var" / "logs",
+        "lock": root / "var" / "poll.lock",
+    }
+    lines = []
+    for line in text.splitlines():
+        replaced = False
+        for key, target in targets.items():
+            prefix = f"  {key}: "
+            if line.startswith(prefix):
+                lines.append(f'{prefix}"{target.as_posix()}"')
+                replaced = True
+                break
+        if not replaced:
+            lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
+def _scheduled_root(root: Path) -> Path:
+    root.mkdir(parents=True)
+    text = (ROOT / "config.yaml").read_text(encoding="utf-8")
+    (root / "config.yaml").write_text(_point_paths(text, root), encoding="utf-8")
+    shutil.copytree(ROOT / "prompts", root / "prompts")
+    (root / "templates").mkdir()
+    shutil.copy(ROOT / "templates" / "board.html", root / "templates" / "board.html")
+    save_overlay(
+        root,
+        {
+            "feeds": [
+                {"id": "a", "name": "源A", "url": FEED_A, "enabled": True, "kind": "rss"},
+                {"id": "b", "name": "源B", "url": FEED_B, "enabled": True, "kind": "rss"},
+            ],
+            "settings": {},
+            "prompts": {},
+            "endpoints": None,
+            "tasks": None,
+        },
+    )
+    write_model_key(root, "default", "test-key")
+    return root
+
+
+def _rows(root: Path, table: str) -> list:
+    database = root / "var" / "board.sqlite"
+    if not database.is_file():
+        return []
+    conn = connect(database)
+    try:
+        found = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (table,),
+        ).fetchone()
+        if found is None:
+            return []
+        return list(conn.execute(f"SELECT * FROM {table}"))
+    finally:
+        conn.close()
+
+
+def test_tick_runs_a_due_plan_once(tmp_path: Path):
+    other = "https://example.com/flood"
+    root = _scheduled_root(tmp_path / "open")
+    net = FakeNet(
+        {
+            FEED_A: (200, rss(ARTICLE)),
+            FEED_B: (200, rss(other, title="Flood closes roads")),
+            ARTICLE: (200, article()),
+            other: (200, article()),
+        },
+        envelope(MODEL),
+    )
+    env = {"NEWSBOARD_NEWAPI_API_KEY": "test-key"}
+    early = tick(root, "2026-11-09T23:59:00Z", client=net, environ=env)
+    assert early == {"ok": True, "skipped": False}
+    assert _rows(root, "items") == []
+    assert net.gets == []
+    assert net.posts == []
+
+    due = tick(root, "2026-11-10T00:00:00Z", client=net, environ=env)
+    assert due == {"ok": True, "skipped": False}
+    assert len(_rows(root, "items")) == 2
+    fires = _rows(root, "task_fires")
+    assert [(row["task_id"], row["slot"], row["status"]) for row in fires] == [
+        ("daily", "2026-11-10", "ok")
+    ]
+    runs = _rows(root, "poll_runs")
+    assert [(row["task_id"], row["trigger"], row["started_at"], row["status"]) for row in runs] == [
+        ("daily", "schedule", "2026-11-10T00:00:00Z", "ok")
+    ]
+    posts = len(net.posts)
+    feed_gets = [url for url in net.gets if url in {FEED_A, FEED_B}]
+    assert posts == 2
+    assert feed_gets == [FEED_A, FEED_B]
+    assert not (root / "var" / "poll.lock").exists()
+
+    again = tick(root, "2026-11-10T00:00:00Z", client=net, environ=env)
+    assert again == {"ok": True, "skipped": False}
+    assert len(net.posts) == posts
+    assert [url for url in net.gets if url in {FEED_A, FEED_B}] == feed_gets
+    assert len(_rows(root, "items")) == 2
+
+    locked = _scheduled_root(tmp_path / "locked")
+    lock = load_config(locked / "config.yaml").lock
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text("busy\n", encoding="utf-8")
+    held_net = FakeNet(
+        {FEED_A: (200, rss(ARTICLE)), FEED_B: (200, rss(other))},
+        envelope(MODEL),
+    )
+    held = tick(locked, "2026-11-10T00:00:00Z", client=held_net, environ=env)
+    assert held == {"ok": True, "skipped": True}
+    assert _rows(locked, "task_fires") == []
+    assert held_net.gets == []
+    assert lock.is_file()
