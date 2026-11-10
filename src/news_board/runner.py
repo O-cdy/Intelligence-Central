@@ -13,9 +13,9 @@ Worker = Callable[[str, str], None]
 class Runner:
     """Busy flag for a poll or tick.
 
-    start claims the flag before it returns, then runs the worker on a daemon
-    thread. wait=True runs that same worker on the caller and does not return
-    until it finishes, so the scheduler can tick without overlapping itself.
+    start claims the flag before it returns, then runs the worker on a thread
+    kept here. That thread is not a daemon, so process exit can wait for it to
+    release the poll lock. wait=True runs the worker on the caller instead.
     """
 
     def __init__(self, worker: Worker) -> None:
@@ -23,6 +23,7 @@ class Runner:
         self._lock = threading.Lock()
         self._running = False
         self._message = ""
+        self.thread: threading.Thread | None = None
 
     def start(self, kind: str, task_id: str = "", *, wait: bool = False) -> None:
         with self._lock:
@@ -36,15 +37,21 @@ class Runner:
         thread = threading.Thread(
             target=self._finish,
             args=(kind, task_id, False),
-            daemon=True,
             name="news-board-run",
         )
+        self.thread = thread
         try:
             thread.start()
         except Exception:
+            self.thread = None
             with self._lock:
                 self._running = False
             raise
+
+    def join(self, timeout: float | None = None) -> None:
+        thread = self.thread
+        if thread is not None:
+            thread.join(timeout)
 
     def snapshot(self) -> dict:
         with self._lock:

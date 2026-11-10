@@ -538,6 +538,7 @@ def main(argv: list[str] | None = None, cwd: Path | None = None) -> int:
         stop.set()
         try:
             scheduler.join()
+            app.runner.join()
         finally:
             server.server_close()
     return 0

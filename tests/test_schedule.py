@@ -416,6 +416,44 @@ def test_runner_rejects_a_second_poll():
     assert runner.snapshot()["running"] is False
 
 
+def test_runner_join_waits_until_the_worker_finishes():
+    started = threading.Event()
+    release = threading.Event()
+    order = []
+
+    def worker(kind, task_id=""):
+        started.set()
+        release.wait(5)
+        order.append("finished")
+
+    runner = Runner(worker)
+    runner.start("poll")
+    assert started.wait(2)
+    worker_thread = runner.thread
+    assert worker_thread is not None
+    assert worker_thread.daemon is False
+    assert worker_thread.is_alive()
+    joined = threading.Event()
+
+    def wait_for_worker():
+        runner.join()
+        order.append("joined")
+        joined.set()
+
+    waiter = threading.Thread(target=wait_for_worker)
+    waiter.start()
+    try:
+        assert not joined.wait(0.2)
+        assert order == []
+        release.set()
+        assert joined.wait(2)
+        assert order == ["finished", "joined"]
+        assert not worker_thread.is_alive()
+    finally:
+        release.set()
+        waiter.join(2)
+
+
 def test_runner_clears_the_flag_when_the_worker_raises():
     def worker(kind, task_id=""):
         raise RuntimeError("broken")
