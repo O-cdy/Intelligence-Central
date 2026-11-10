@@ -9,7 +9,7 @@
 - 时间存 UTC，格式 `YYYY-MM-DDTHH:MM:SSZ`。页面上的北京时间由界面换算，不入库。配置里的 `Asia/Shanghai` 就是北京时间。
 - 布尔值用整数，0 为否，1 为是。
 - 主键为整数时由数据库自增。源的主键用稳定的文本 id。
-- 当前结构版本写入 `schema_meta.version`，第一版为 1。改字段时升高版本，并在本文留下变更，不静默改旧库。
+- 当前结构版本写入 `schema_meta.version`，现在是第 2 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`，然后变成第 2 版。旧运行记录仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
 
 ## schema_meta
 
@@ -86,8 +86,24 @@
 | started_at | TEXT | 非空 | 开始时间 |
 | finished_at | TEXT | 可空 | 结束时间。中断时为空 |
 | status | TEXT | 非空 | `running`、`ok`、`partial`、`failed` |
+| task_id | TEXT | 非空，默认 `''` | 这次运行对应的计划。手动或第 1 版留下的记录为空 |
+| trigger | TEXT | 非空，默认 `''` | 触发方式。定时是 `schedule`，立刻跑是 `manual`。第 1 版留下的记录为空 |
 
-`ok` 表示启用的源都抓取成功，且看板已写出。`partial` 表示至少一个源失败，但看板已写出。`failed` 表示数据库或看板没有写完。
+`task_id` 和 `trigger` 都是 `TEXT NOT NULL DEFAULT ''`。`ok` 表示启用的源都抓取成功，且看板已写出。`partial` 表示至少一个源失败，但看板已写出。`failed` 表示数据库或看板没有写完。
+
+## task_fires
+
+某一档定时是否已经跑过。手动立刻跑不占这一档。
+
+| 列 | 类型 | 约束 | 含义 |
+|---|---|---|---|
+| task_id | TEXT | 主键之一，非空 | 计划 |
+| slot | TEXT | 主键之一，非空 | 这一档 |
+| started_at | TEXT | 非空 | 开始时间 |
+| status | TEXT | 非空 | 这一档的结果 |
+| error | TEXT | 非空，默认 `''` | 失败原因 |
+
+主键是 `(task_id, slot)`。第 1 版的库打开时补上 `poll_runs` 的两列并建立这张表，版本改为 2。已经记下的运行记录还在。
 
 ## poll_run_feeds
 

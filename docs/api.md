@@ -2,7 +2,7 @@
 
 日期：2026-11-09
 
-第一阶段没有供看板调用的 HTTP 服务。打开 HTML 不需要联网。本文说明三份实际存在的约定：命令、NewAPI、模型返回的 JSON。报文以本文为准。调用时机见 `design.md`。
+第一阶段没有供看板调用的 HTTP 服务。打开 HTML 不需要联网。本文说明这些实际存在的约定：命令、本机控制台接口、NewAPI、模型返回的 JSON。报文以本文为准。调用时机见 `design.md`。
 
 ## 命令
 
@@ -18,7 +18,23 @@ python -m news_board admin
 
 `admin` 只监听 `127.0.0.1:8766`，提供本机控制台。端口被占用或配置无效时退出码 2。它不接受命令行参数。`poll` 不接受覆盖源地址、模型或密钥的命令行参数。运行参数先读 `config.yaml`，再套本机 `var/overlay.json`。抓取按订阅的先后，再按该订阅里的模型先后，向该订阅自己的根路径发请求。没有密钥的订阅不参与。打开控制台时的状态接口不带密钥；点「显示」才读取该订阅的密钥。配置错误或无法取得轮询锁时退出码 2，不开始抓取。
 
-调度每天北京时间 08:00 由操作系统执行这一条命令。手动执行同一条命令。
+默认时刻仍是北京时间 08:00，由正在运行的控制台进程执行，不是由用户编辑操作系统任务。关掉浏览器不停钟，关掉进程才停。错过这一档时，进程起来后补跑一次。同一时刻只有一轮抓取；上一轮还在跑则这一档留到下一次。`status` 为 `ok` 的文章不重算。用户不打开任务计划程序。计划写在本机 overlay 的 `tasks`。`tasks` 为 `null` 或缺失时仍是出厂计划「每日轮询」：每天 08:00，全部启用中的源。日程是每天、每个工作日、每小时，不是 cron 文本。静态看板上不放计划。手动仍可执行 `python -m news_board poll`。
+
+## 本机控制台接口
+
+这些接口只在 `127.0.0.1:8766`。
+
+`GET /api/state` 增加 `tasks`（含 `next_text` 和 `last_status`）、`job_types`、`launch_at_login`、`poll_status`、`runs`。`runs` 是最近 8 次，含每个源的 `status`、`error`、`item_count`。
+
+`POST /api/tasks` 新建。`POST /api/tasks/update` 修改。`POST /api/tasks/disable` 停用。`POST /api/tasks/delete` 只删计划。
+
+`POST /api/tasks/run` 按该计划的源立刻跑，不占用定时档期。
+
+`POST /api/poll` 是全部启用中的源，立刻跑。
+
+`POST /api/launch` 的请求体是 `{enabled: true/false}`。
+
+三个运行入口是进程内到点、`POST /api/poll` 和 `POST /api/tasks/run`。后两个马上返回「已开始抓取」。上一轮还在跑时，三个入口都是「上一次还在跑」，不等待。
 
 ## 环境
 
