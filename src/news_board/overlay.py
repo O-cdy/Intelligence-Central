@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 from .config import Config, FeedConfig
 from .feeds import canonicalize, propose_feed_id
-from .jobs import get_job
+from .jobs import UnknownJob, get_job
 
 SLOTS = ("translate", "brief", "score")
 
@@ -291,7 +291,12 @@ def _clean_task_name(name: str) -> str:
 def _require_kind(kind: str) -> str:
     if kind is None or kind == "":
         kind = "poll"
-    get_job(kind)
+    if not isinstance(kind, str):
+        raise OverlayError(f"还没有这个任务类型：{kind}")
+    try:
+        get_job(kind)
+    except UnknownJob as exc:
+        raise OverlayError(str(exc)) from exc
     return kind
 
 

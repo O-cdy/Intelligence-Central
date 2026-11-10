@@ -113,6 +113,26 @@ def test_digest_is_not_a_registered_job():
     assert str(caught.value) == "还没有这个任务类型：digest"
 
 
+def test_saving_an_unknown_kind_raises_overlay_error():
+    rows = add_task([], name="早报", schedule=DAILY, scope=ALL_ENABLED)
+    with pytest.raises(OverlayError) as caught:
+        add_task(rows, name="摘要", schedule=DAILY, scope=ALL_ENABLED, kind="digest")
+    assert str(caught.value) == "还没有这个任务类型：digest"
+    with pytest.raises(OverlayError) as caught:
+        update_task(
+            rows,
+            task_id=rows[0]["id"],
+            name="早报",
+            schedule=DAILY,
+            scope=ALL_ENABLED,
+            kind="digest",
+        )
+    assert str(caught.value) == "还没有这个任务类型：digest"
+    with pytest.raises(OverlayError) as caught:
+        add_task(rows, name="坏类型", schedule=DAILY, scope=ALL_ENABLED, kind=["digest"])
+    assert str(caught.value) == "还没有这个任务类型：['digest']"
+
+
 def test_empty_name_bad_clock_and_bad_scope_are_rejected(tmp_path: Path):
     config, root = _root(tmp_path)
     rows = task_rows(config, load_overlay(root))
