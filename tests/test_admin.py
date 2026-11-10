@@ -20,7 +20,7 @@ from news_board.overlay import (
     read_model_keys,
     write_model_key,
 )
-from news_board.runner import Runner
+from news_board.runner import Runner, idle_snapshot
 from news_board.sources import UnknownSource, get_source
 from news_board.store import begin_fire, connect, finish_fire, init_db, start_run
 
@@ -274,7 +274,7 @@ def test_task_plan_round_trip(tmp_path: Path, monkeypatch):
     assert state["tasks"][0]["last_status"] == ""
     assert state["launch_at_login"] is True
     assert state["job_types"] == [{"kind": "poll", "label": "轮询"}]
-    assert state["poll_status"] == {"running": False, "message": ""}
+    assert state["poll_status"] == idle_snapshot()
     assert state["runs"] == []
 
     app.save_task(
@@ -386,6 +386,33 @@ def test_busy_runner_refuses_poll_and_task_run(tmp_path: Path):
         app.runner.join(2)
 
 
+def test_stop_poll_asks_the_runner_to_pause(tmp_path: Path):
+    root = _console_root(tmp_path)
+    started = threading.Event()
+    release = threading.Event()
+
+    def worker(kind, task_id=""):
+        started.set()
+        release.wait(5)
+
+    app = AdminApp(
+        root,
+        client=_offline_client,
+        runner=Runner(worker),
+        startup_dir=tmp_path / "startup",
+    )
+    with pytest.raises(OverlayError, match="现在没有在抓取"):
+        app.stop_poll()
+    app.runner.start("poll")
+    assert started.wait(2)
+    try:
+        assert app.stop_poll()["message"] == "这一条结束后暂停"
+        assert app.state()["poll_status"]["stopping"] is True
+    finally:
+        release.set()
+        app.runner.join(2)
+
+
 def test_admin_page_has_poll_button_and_no_external_script():
     page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
     assert "立即抓取" in page
@@ -409,6 +436,12 @@ def test_admin_page_has_poll_button_and_no_external_script():
     assert 'id="nav"' in page
     assert "概览" in page
     assert "提示词" in page
+    header, overview = page.split('data-panel="overview"', 1)
+    assert "立即抓取" not in header
+    assert 'id="poll"' in overview
+    assert "本轮抓取" in overview
+    assert "暂停" in page
+    assert 'id="nav-collapse"' in page
     assert "已不在订阅源里" in page
     text = compose_prompt({"translate": "译", "brief": "要点", "score": "评分"})
     assert "{title}" in text and "{content}" in text

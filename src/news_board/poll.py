@@ -75,6 +75,15 @@ def _client(config: Config):
     return send
 
 
+def _stopped(should_stop) -> bool:
+    return bool(should_stop and should_stop())
+
+
+def _report(progress, **fields) -> None:
+    if progress is not None:
+        progress(fields)
+
+
 def _newest(items: list[dict], limit: int) -> list[dict]:
     ordered = sorted(items, key=lambda item: item.get("published_at") or "", reverse=True)
     return ordered[:limit]
@@ -159,6 +168,8 @@ def execute(
     only_feed_ids: set[str] | None = None,
     task_id: str = "",
     trigger: str = "",
+    progress=None,
+    should_stop=None,
 ) -> int:
     template_path = config.prompt_path.parent.parent / "templates" / "board.html"
     if not template_path.is_file():
@@ -195,13 +206,30 @@ def execute(
         )
         run_id = store.start_run(conn, now, task_id=task_id, trigger=trigger)
         failed = []
+        paused = False
         cache: dict[str, tuple[int, bytes]] = {}
-        for feed in config.feeds:
-            if not feed.enabled:
-                continue
-            if only_feed_ids is not None and feed.id not in only_feed_ids:
-                continue
+        selected = [
+            feed
+            for feed in config.feeds
+            if feed.enabled and (only_feed_ids is None or feed.id in only_feed_ids)
+        ]
+        total = len(selected)
+        for index, feed in enumerate(selected, start=1):
+            if _stopped(should_stop):
+                paused = True
+                break
             try:
+                _report(
+                    progress,
+                    phase="feed",
+                    feed_id=feed.id,
+                    feed_name=feed.name,
+                    feed_index=index,
+                    feed_total=total,
+                    item_index=0,
+                    item_total=0,
+                    step="拉取订阅",
+                )
                 status, body = _get(client, cache, feed.url, config.timeout_seconds, headers)
                 if status != 200:
                     raise http.HttpFailure(f"HTTP {status}")
@@ -210,10 +238,27 @@ def execute(
                 except UnknownSource as exc:
                     raise http.HttpFailure(str(exc)) from exc
                 items = _newest(source.parse(body, feed.url), config.max_items_per_feed)
-                for item in items:
+                handled = 0
+                feed_paused = False
+                for item_index, item in enumerate(items, start=1):
+                    if _stopped(should_stop):
+                        feed_paused = True
+                        break
+                    _report(
+                        progress,
+                        phase="item",
+                        feed_id=feed.id,
+                        feed_name=feed.name,
+                        feed_index=index,
+                        feed_total=total,
+                        item_index=item_index,
+                        item_total=len(items),
+                        step="读取正文",
+                    )
                     item["feed_id"] = feed.id
                     item_id = store.upsert_item(conn, item, now)
                     if store.analysis_status(conn, item_id) == "ok":
+                        handled += 1
                         continue
                     if not ready:
                         store.save_analysis(
@@ -222,17 +267,50 @@ def execute(
                             {"status": "unconfigured", "attributes": {}},
                             now,
                         )
+                        handled += 1
                         continue
                     row = store.get_item(conn, item_id)
                     content = _body_text(config, row, client, cache, headers, conn, now)
+                    _report(
+                        progress,
+                        phase="item",
+                        feed_id=feed.id,
+                        feed_name=feed.name,
+                        feed_index=index,
+                        feed_total=total,
+                        item_index=item_index,
+                        item_total=len(items),
+                        step="解析",
+                    )
                     result = _analyze_item(config, prompt, row["title"], content, client, ready)
                     store.save_analysis(conn, item_id, result, now)
+                    handled += 1
+                if feed_paused:
+                    store.record_feed(conn, run_id, feed.id, "paused", "", handled)
+                    _log(config.logs, f"{now} {feed.id} paused {handled}", config.retention_days)
+                    paused = True
+                    break
                 store.record_feed(conn, run_id, feed.id, "ok", "", len(items))
                 _log(config.logs, f"{now} {feed.id} ok {len(items)}", config.retention_days)
+                _report(
+                    progress,
+                    phase="feed",
+                    feed_id=feed.id,
+                    feed_name=feed.name,
+                    feed_index=index,
+                    feed_total=total,
+                    item_index=len(items),
+                    item_total=len(items),
+                    step="已完成这个源",
+                )
             except (http.HttpFailure, ValueError) as exc:
                 store.record_feed(conn, run_id, feed.id, "failed", str(exc), 0)
                 failed.append({"id": feed.id, "name": feed.name, "error": str(exc)})
                 _log(config.logs, f"{now} {feed.id} failed {exc}", config.retention_days)
+        if paused:
+            _report(progress, phase="paused", step="已暂停")
+        else:
+            _report(progress, phase="board", step="写看板")
         records = store.list_board_records(conn)
         snapshot = render.build_snapshot(
             records,
@@ -247,7 +325,13 @@ def execute(
         )
         data_path = config.board.with_name("board-data.json")
         render.write_board(snapshot, template, config.board, data_path)
-        store.finish_run(conn, run_id, "partial" if failed else "ok", now)
+        if paused:
+            run_status = "paused"
+        elif failed:
+            run_status = "partial"
+        else:
+            run_status = "ok"
+        store.finish_run(conn, run_id, run_status, now)
         return EXIT_OK
     finally:
         conn.close()

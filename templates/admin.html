@@ -15,17 +15,24 @@
   .shell { display:grid; grid-template-columns:228px minmax(0,1fr); min-height:100vh; }
   .nav { background:var(--nav); color:var(--navtext); padding:22px 14px; display:flex; flex-direction:column; gap:4px; }
   .brand { display:flex; gap:10px; align-items:center; padding:0 8px 18px; }
-  .brand-mark { width:36px; height:36px; display:grid; place-items:center; border:1px solid var(--brass); color:var(--brass); font-size:18px; }
+  .brand-mark { width:36px; height:36px; display:grid; place-items:center; border:1px solid var(--brass); color:var(--brass); font-size:18px; flex:none; }
   .brand strong { display:block; font-size:18px; letter-spacing:.08em; }
   .brand span { color:#a39888; font-size:12px; }
   .nav-label { margin:14px 8px 4px; color:#8d8376; font-size:12px; letter-spacing:.14em; }
-  .nav button { width:100%; text-align:left; height:36px; border:0; background:transparent; color:var(--navtext); border-radius:0; }
-  .nav button.on { background:#342e27; color:#f6f1e7; box-shadow:inset 3px 0 0 var(--brass); }
+  .nav button { width:100%; text-align:left; height:36px; border:0; background:transparent; color:var(--navtext); border-radius:0; display:flex; align-items:center; gap:8px; }
+  .nav-mark { display:none; width:1.5em; text-align:center; color:var(--brass); flex:none; }
+  #nav-collapse { margin-top:auto; border:1px solid #4a433a; justify-content:center; }
   .workspace { min-width:0; padding:22px 28px 48px; }
   h1 { margin:0; font-size:28px; font-weight:normal; letter-spacing:.04em; }
   .kicker { margin:0; color:var(--accent); font-size:12px; letter-spacing:.16em; }
   h2 { margin:0; font-size:18px; }
-  header.top { display:flex; justify-content:space-between; gap:16px; align-items:flex-end; padding-bottom:16px; border-bottom:1px solid var(--line); }
+  header.top { display:flex; gap:16px; align-items:flex-end; padding-bottom:16px; border-bottom:1px solid var(--line); }
+  .nav button.on { background:#342e27; color:#f6f1e7; box-shadow:inset 3px 0 0 var(--brass); }
+  .run-desk { background:var(--card); border:1px solid var(--line); padding:14px 16px; margin:8px 0 18px; }
+  .meter { height:6px; background:#efe8dc; margin-top:10px; }
+  .meter span { display:block; height:100%; background:var(--accent); width:0; }
+  .run-banner { display:flex; gap:12px; align-items:center; justify-content:space-between; margin:12px 0 0; padding:8px 12px; background:var(--card); border:1px solid var(--line); }
+  .run-banner[hidden] { display:none; }
   #nav-toggle { display:none; }
   .lede { margin:16px 0; max-width:42em; }
   .stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin:8px 0 18px; }
@@ -78,6 +85,16 @@
   .tabs button.on { border-color:var(--accent); color:var(--accent); }
   .check { flex-direction:row; align-items:center; color:var(--text); font-size:16px; }
   .check input { width:auto; }
+  @media (min-width: 861px) {
+    .shell.collapsed { grid-template-columns:72px minmax(0,1fr); }
+    .shell.collapsed .nav { padding-left:8px; padding-right:8px; }
+    .shell.collapsed .nav-text,
+    .shell.collapsed .nav-label,
+    .shell.collapsed .brand-copy { display:none; }
+    .shell.collapsed .brand { justify-content:center; padding-left:0; padding-right:0; }
+    .shell.collapsed .nav button { justify-content:center; padding:0; }
+    .shell.collapsed .nav-mark { display:inline; }
+  }
   @media (max-width: 860px) {
     .shell { grid-template-columns:1fr; }
     .nav { position:fixed; z-index:20; inset:0 auto 0 0; width:min(280px, 86vw); transform:translateX(-105%); transition:transform .18s ease; }
@@ -88,6 +105,7 @@
     .stats { grid-template-columns:1fr; }
     .feed, .model { grid-template-columns:minmax(0,1fr); }
     .workspace { padding:16px; }
+    #nav-collapse { display:none; }
   }
 </style>
 </head>
@@ -96,19 +114,20 @@
   <aside class="nav" id="nav">
     <div class="brand">
       <span class="brand-mark">台</span>
-      <div>
+      <div class="brand-copy">
         <strong>新闻台</strong>
         <span>本机控制台</span>
       </div>
     </div>
     <p class="nav-label">运行</p>
-    <button type="button" data-view="overview">概览</button>
-    <button type="button" data-view="tasks">任务</button>
+    <button type="button" data-view="overview" title="概览" aria-label="概览"><span class="nav-mark">览</span><span class="nav-text">概览</span></button>
+    <button type="button" data-view="tasks" title="任务" aria-label="任务"><span class="nav-mark">务</span><span class="nav-text">任务</span></button>
     <p class="nav-label">内容</p>
-    <button type="button" data-view="feeds">订阅源</button>
-    <button type="button" data-view="prompts">提示词</button>
+    <button type="button" data-view="feeds" title="订阅源" aria-label="订阅源"><span class="nav-mark">源</span><span class="nav-text">订阅源</span></button>
+    <button type="button" data-view="prompts" title="提示词" aria-label="提示词"><span class="nav-mark">词</span><span class="nav-text">提示词</span></button>
     <p class="nav-label">接入</p>
-    <button type="button" data-view="models">模型</button>
+    <button type="button" data-view="models" title="模型" aria-label="模型"><span class="nav-mark">模</span><span class="nav-text">模型</span></button>
+    <button type="button" id="nav-collapse" title="收起侧栏">收起</button>
   </aside>
   <div class="workspace">
   <header class="top">
@@ -117,14 +136,20 @@
       <p class="kicker" id="view-kicker">运行</p>
       <h1 id="view-title">概览</h1>
     </div>
-    <div>
-      <button type="button" id="poll" class="primary">立即抓取</button>
-      <p id="poll-note" class="note"></p>
-    </div>
   </header>
+  <div id="run-banner" class="run-banner" hidden></div>
   <section data-panel="overview">
     <p class="lede">定时随这个控制台进程运行。关掉浏览器不停，关掉这个进程才停。</p>
     <label class="check"><input id="launch-at-login" type="checkbox">登录后自动运行</label>
+    <div class="run-desk">
+      <div class="section-head">
+        <h2>本轮抓取</h2>
+        <button type="button" id="poll" class="primary">立即抓取</button>
+      </div>
+      <p class="muted">暂停会在当前这一条结束后停住。已经解析成功的不再重算，再点立即抓取会从剩下的继续。</p>
+      <p id="poll-note" class="note"></p>
+      <div id="poll-progress"></div>
+    </div>
     <div id="overview-stats" class="stats"></div>
     <div class="section-head"><h2>最近运行</h2></div>
     <div id="runs"></div>
@@ -270,6 +295,8 @@ let taskConfirm = "";
 let confirmingModel = "";
 let dialogId = "";
 let pollWatch = 0;
+let currentView = "overview";
+let lastPollStatus = {running: false, stopping: false, message: "", progress: {}};
 let defaults = {timeout_seconds: 60, max_tokens: 800, temperature: 0, retry_limit: 1};
 let keyLoaded = false;
 const promptFields = {
@@ -512,6 +539,7 @@ function applyBoard(data) {
   renderTasks();
   renderRuns();
   renderOverview();
+  renderPoll(data.poll_status || lastPollStatus);
 }
 function renderOverview() {
   const box = document.getElementById("overview-stats");
@@ -521,7 +549,7 @@ function renderOverview() {
   const cards = [
     [String(enabled), "启用中的源"],
     [String(active), "启用中的任务"],
-    [last ? (last.status || "进行中") : "还没有", "最近一次运行"]
+    [last ? statusText(last.status) || "进行中" : "还没有", "最近一次运行"]
   ];
   box.replaceChildren();
   cards.forEach(pair => {
@@ -539,6 +567,7 @@ function showView(name) {
     models: ["接入", "模型"]
   };
   if (!meta[name]) name = "overview";
+  currentView = name;
   document.querySelectorAll("[data-panel]").forEach(panel => {
     panel.hidden = panel.dataset.panel !== name;
   });
@@ -551,6 +580,7 @@ function showView(name) {
   document.getElementById("view-kicker").textContent = meta[name][0];
   document.getElementById("view-title").textContent = meta[name][1];
   document.getElementById("nav").classList.remove("open");
+  renderPoll(lastPollStatus);
 }
 async function refreshFeeds() {
   applyBoard(await readState());
@@ -794,6 +824,8 @@ async function runTaskNow(task) {
   try {
     const data = await api("/api/tasks/run", {id: id});
     note(notes.task, data.message || "");
+    note(notes.poll, data.message || "已开始抓取");
+    watchPoll();
   } catch (error) {
     note(notes.task, error.message, true);
   }
@@ -812,19 +844,89 @@ function runRow(run) {
   const main = el("div", "feed-main");
   const title = el("div", "feed-title");
   title.append(el("strong", "", run.started_at || ""));
-  if (run.status) title.append(el("span", "pill off", run.status));
+  if (run.status) title.append(el("span", "pill off", statusText(run.status)));
   const trigger = triggerText(run.trigger);
   if (trigger) title.append(el("span", "pill off", trigger));
   main.append(title);
   (run.feeds || []).forEach(feed => {
     const parts = [feedName(feed.feed_id)];
-    if (feed.status) parts.push(feed.status);
+    if (feed.status) parts.push(statusText(feed.status));
     if (feed.error) parts.push(feed.error);
     if (feed.item_count != null) parts.push(String(feed.item_count));
     main.append(el("div", "muted", parts.join(" · ")));
   });
   row.append(main);
   return row;
+}
+function statusText(status) {
+  if (status === "ok") return "完成";
+  if (status === "partial") return "部分完成";
+  if (status === "failed") return "失败";
+  if (status === "paused") return "已暂停";
+  return status || "";
+}
+function progressText(progress, stopping) {
+  const step = progress.step || "";
+  if (stopping && !step) return "这一条结束后暂停";
+  if (!step) return "";
+  const bits = [];
+  if (progress.feed_total) bits.push("第 " + progress.feed_index + "/" + progress.feed_total + " 个源");
+  if (progress.feed_name) bits.push(progress.feed_name);
+  if (progress.item_total) bits.push("第 " + progress.item_index + "/" + progress.item_total + " 条");
+  if (step) bits.push(step);
+  if (stopping && step !== "已暂停") bits.push("这一条结束后暂停");
+  return bits.join(" · ");
+}
+function progressRatio(progress) {
+  const feeds = Number(progress.feed_total) || 0;
+  if (!feeds) return 0;
+  const index = Math.max(0, Number(progress.feed_index) || 0);
+  const items = Number(progress.item_total) || 0;
+  const doneItems = items ? (Number(progress.item_index) || 0) / items : 0;
+  const current = progress.step === "已完成这个源" || progress.step === "已暂停" ? index : Math.max(0, index - 1) + doneItems;
+  return Math.max(0, Math.min(1, current / feeds));
+}
+function renderPoll(status) {
+  lastPollStatus = status || lastPollStatus;
+  const running = !!lastPollStatus.running;
+  const stopping = !!lastPollStatus.stopping;
+  const pollButton = document.getElementById("poll");
+  pollButton.textContent = running ? (stopping ? "正在暂停" : "暂停") : "立即抓取";
+  pollButton.className = running ? "warn" : "primary";
+  pollButton.disabled = stopping;
+  const progress = lastPollStatus.progress || {};
+  const box = document.getElementById("poll-progress");
+  box.replaceChildren();
+  const text = running ? progressText(progress, stopping) : "";
+  if (text) {
+    box.append(el("p", "", text));
+    const meter = el("div", "meter");
+    const bar = document.createElement("span");
+    bar.style.width = Math.round(progressRatio(progress) * 100) + "%";
+    meter.append(bar);
+    box.append(meter);
+  }
+  const banner = document.getElementById("run-banner");
+  banner.replaceChildren();
+  if (running && currentView !== "overview") {
+    banner.hidden = false;
+    banner.append(el("span", "", text || "正在抓取"));
+    const pause = button(stopping ? "正在暂停" : "暂停", "warn", pausePoll);
+    pause.disabled = stopping;
+    banner.append(pause);
+  } else {
+    banner.hidden = true;
+  }
+}
+async function pausePoll() {
+  try {
+    const data = await api("/api/poll/stop", {});
+    note(notes.poll, data.message || "这一条结束后暂停");
+    lastPollStatus = Object.assign({}, lastPollStatus, {stopping: true, message: data.message || ""});
+    renderPoll(lastPollStatus);
+  } catch (error) {
+    note(notes.poll, error.message, true);
+  }
 }
 function clearPollWatch() {
   if (pollWatch) {
@@ -834,17 +936,19 @@ function clearPollWatch() {
 }
 function watchPoll() {
   clearPollWatch();
-  const timer = setInterval(readPollWatch, 3000);
+  const timer = setInterval(readPollWatch, 2000);
   pollWatch = timer;
   async function readPollWatch() {
     try {
       const data = await readState();
       if (pollWatch !== timer) return;
       const status = data.poll_status || {};
+      renderPoll(status);
       if (status.running) return;
       clearPollWatch();
       applyBoard(data);
-      note(notes.poll, status.message ? status.message : "抓取结束", !!status.message);
+      const paused = status.message === "已暂停";
+      note(notes.poll, status.message ? status.message : "抓取结束", !!status.message && !paused);
     } catch (error) {
       if (pollWatch === timer) note(notes.poll, error.message, true);
     }
@@ -1149,18 +1253,43 @@ document.getElementById("save-prompts").onclick = async () => {
   }
 };
 document.getElementById("poll").onclick = async () => {
+  if (lastPollStatus.running) {
+    await pausePoll();
+    return;
+  }
   const poll = document.getElementById("poll");
   poll.disabled = true;
   try {
     await api("/api/poll", {});
     note(notes.poll, "已开始抓取");
+    lastPollStatus = Object.assign({}, lastPollStatus, {running: true, stopping: false, message: ""});
+    renderPoll(lastPollStatus);
     watchPoll();
   } catch (error) {
     note(notes.poll, error.message, true);
-  } finally {
     poll.disabled = false;
   }
 };
+function setNavCollapsed(collapsed) {
+  document.querySelector(".shell").classList.toggle("collapsed", collapsed);
+  const toggle = document.getElementById("nav-collapse");
+  toggle.textContent = collapsed ? "展开" : "收起";
+  toggle.title = collapsed ? "展开侧栏" : "收起侧栏";
+  toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  try {
+    localStorage.setItem("news-board-nav", collapsed ? "1" : "0");
+  } catch (error) {
+    /* 侧栏开关记不住时仍可本次收起 */
+  }
+}
+document.getElementById("nav-collapse").onclick = () => {
+  setNavCollapsed(!document.querySelector(".shell").classList.contains("collapsed"));
+};
+try {
+  if (localStorage.getItem("news-board-nav") === "1") setNavCollapsed(true);
+} catch (error) {
+  /* 读不到时保持展开 */
+}
 document.querySelectorAll("#nav [data-view]").forEach(button => {
   button.addEventListener("click", () => {
     const name = button.dataset.view;
@@ -1178,6 +1307,7 @@ readState().then(data => {
   document.getElementById("prompt-translate").value = data.prompts.translate;
   document.getElementById("prompt-brief").value = data.prompts.brief;
   document.getElementById("prompt-score").value = data.prompts.score;
+  if (data.poll_status && data.poll_status.running) watchPoll();
 }).catch(error => note(notes.feed, error.message, true));
 </script>
 </body>

@@ -120,10 +120,17 @@ class AdminApp:
                 utc_now(),
                 client=_http_client(config),
                 environ=dict(os.environ),
+                progress=self.runner.report,
+                should_stop=self.runner.stopping,
             )
             return
         if kind == "poll":
-            _run_manual(self.root, task_id)
+            _run_manual(
+                self.root,
+                task_id,
+                progress=self.runner.report,
+                should_stop=self.runner.stopping,
+            )
             return
         raise OverlayError(f"还没有这个任务类型：{kind}")
 
@@ -389,6 +396,10 @@ class AdminApp:
         self.runner.start("poll")
         return {"ok": True, "message": "已开始抓取"}
 
+    def stop_poll(self) -> dict:
+        self.runner.request_stop()
+        return {"ok": True, "message": "这一条结束后暂停"}
+
     def save_task(self, payload: dict) -> dict:
         config = self._config()
         overlay = load_overlay(self.root)
@@ -509,6 +520,7 @@ def make_handler(app: AdminApp):
                 "/api/tasks/run": lambda: app.run_task(payload),
                 "/api/launch": lambda: app.set_launch(bool(payload.get("enabled"))),
                 "/api/poll": lambda: app.run_poll(),
+                "/api/poll/stop": lambda: app.stop_poll(),
             }
             action = routes.get(path)
             if action is None:
@@ -588,7 +600,7 @@ def _http_client(config):
     return send
 
 
-def _run_manual(root: Path, task_id: str) -> None:
+def _run_manual(root: Path, task_id: str, *, progress=None, should_stop=None) -> None:
     config = load_config(root / "config.yaml")
     overlay = load_overlay(root)
     config = apply_overlay(config, overlay)
@@ -612,6 +624,8 @@ def _run_manual(root: Path, task_id: str) -> None:
             only_feed_ids=only,
             task_id=task_id,
             trigger="manual",
+            progress=progress,
+            should_stop=should_stop,
         )
     finally:
         release_lock(fd, config.lock)

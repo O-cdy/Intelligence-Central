@@ -24,17 +24,17 @@ python -m news_board admin
 
 这些接口只在 `127.0.0.1:8766`。
 
-`GET /api/state` 增加 `tasks`（含 `next_text` 和 `last_status`）、`job_types`、`launch_at_login`、`poll_status`、`runs`。`runs` 是最近 8 次，含每个源的 `status`、`error`、`item_count`。
+`GET /api/state` 增加 `tasks`（含 `next_text` 和 `last_status`）、`job_types`、`launch_at_login`、`poll_status`、`runs`。`runs` 是最近 8 次，含每个源的 `status`、`error`、`item_count`。`poll_status` 含 `running`、`stopping`、`message` 和 `progress`。`progress` 有当前源、第几个源、第几条和 `step`。
 
 `POST /api/tasks` 新建。`POST /api/tasks/update` 修改。`POST /api/tasks/disable` 停用。`POST /api/tasks/delete` 只删计划。
 
 `POST /api/tasks/run` 按该计划的源立刻跑，不占用定时档期。
 
-`POST /api/poll` 是全部启用中的源，立刻跑。
+`POST /api/poll` 是全部启用中的源，立刻跑。`POST /api/poll/stop` 让当前这一轮在正在处理的那一条结束后暂停。没有在抓取时返回「现在没有在抓取」。暂停后的运行状态是 `paused`。已经解析成功的不重算，下一次立即抓取从剩下的继续。
 
 `POST /api/launch` 的请求体是 `{enabled: true/false}`。
 
-`POST /api/poll` 和 `POST /api/tasks/run` 在开始成功后马上返回「已开始抓取」。本进程已经在抓取时，这两个接口马上返回「上一次还在跑」，不等待。进程内的钟也不等，这一档留到下一次检查。另一进程占着轮询锁时，这两个接口仍先返回「已开始抓取」，忙的那句随后出现在 `poll_status.message`。进程内到点拿不到文件锁时不写 `task_fires`，下次再试。`POST /api/tasks/run` 把该计划的 id 写入 `poll_runs.task_id`，`trigger` 为 `manual`。页头立即抓取和命令行 `poll` 的 `task_id` 为空。
+`POST /api/poll` 和 `POST /api/tasks/run` 在开始成功后马上返回「已开始抓取」。本进程已经在抓取时，这两个接口马上返回「上一次还在跑」，不等待。进程内的钟也不等，这一档留到下一次检查。另一进程占着轮询锁时，这两个接口仍先返回「已开始抓取」，忙的那句随后出现在 `poll_status.message`。进程内到点拿不到文件锁时不写 `task_fires`，下次再试。`POST /api/tasks/run` 把该计划的 id 写入 `poll_runs.task_id`，`trigger` 为 `manual`。概览里的立即抓取和命令行 `poll` 的 `task_id` 为空。
 
 ## 环境
 

@@ -34,7 +34,7 @@ from news_board.overlay import (
     update_task,
     write_model_key,
 )
-from news_board.runner import Runner
+from news_board.runner import Runner, idle_snapshot
 from news_board.schedule import slot_for
 from news_board.store import connect
 from news_board.tick import tick
@@ -416,6 +416,34 @@ def test_runner_rejects_a_second_poll():
     assert runner.snapshot()["running"] is False
 
 
+def test_request_stop_waits_until_a_job_is_running():
+    with pytest.raises(OverlayError, match="现在没有在抓取"):
+        Runner(lambda kind, task_id="": None).request_stop()
+
+
+def test_request_stop_keeps_the_pause_once_the_job_reports_it():
+    started = threading.Event()
+    release = threading.Event()
+
+    def worker(kind, task_id=""):
+        started.set()
+        release.wait(5)
+        runner.report({"step": "已暂停"})
+
+    runner = Runner(worker)
+    runner.start("poll")
+    assert started.wait(2)
+    runner.request_stop()
+    assert runner.snapshot()["stopping"] is True
+    assert runner.snapshot()["message"] == "这一条结束后暂停"
+    release.set()
+    runner.join(2)
+    done = runner.snapshot()
+    assert done["running"] is False
+    assert done["stopping"] is False
+    assert done["message"] == "已暂停"
+
+
 def test_runner_join_waits_until_the_worker_finishes():
     started = threading.Event()
     release = threading.Event()
@@ -507,7 +535,7 @@ def test_wait_runs_the_worker_on_the_calling_thread():
         "kind": "tick",
         "task_id": "daily",
     }
-    assert runner.snapshot() == {"running": False, "message": ""}
+    assert runner.snapshot() == idle_snapshot()
 
 
 def test_schedule_loop_ticks_immediately_and_survives_errors():
@@ -544,11 +572,13 @@ def test_admin_tick_uses_a_utc_timestamp(tmp_path: Path, monkeypatch):
     shutil.copy(ROOT / "templates" / "admin.html", root / "templates" / "admin.html")
     seen = {}
 
-    def fake_tick(board, now, *, client, environ):
+    def fake_tick(board, now, *, client, environ, progress=None, should_stop=None):
         seen["root"] = Path(board)
         seen["now"] = now
         seen["has_client"] = client is not None
         seen["environ"] = environ
+        seen["progress"] = progress
+        seen["should_stop"] = should_stop
 
     monkeypatch.setattr("news_board.admin.tick", fake_tick)
     monkeypatch.setattr("news_board.admin.utc_now", lambda: "2026-11-10T00:00:00Z")
@@ -559,4 +589,6 @@ def test_admin_tick_uses_a_utc_timestamp(tmp_path: Path, monkeypatch):
     assert seen["now"].endswith("Z")
     assert seen["has_client"] is True
     assert isinstance(seen["environ"], dict)
-    assert app.runner.snapshot() == {"running": False, "message": ""}
+    assert callable(seen["progress"])
+    assert callable(seen["should_stop"])
+    assert app.runner.snapshot() == idle_snapshot()

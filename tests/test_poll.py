@@ -246,6 +246,91 @@ def test_poll_can_limit_itself_to_selected_feeds(tmp_path: Path):
     assert [row["feed_id"] for row in logged] == ["b"]
 
 
+def test_pause_leaves_the_remaining_feeds_for_the_next_run(tmp_path: Path):
+    config = board_config(tmp_path)
+    feeds = (
+        replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True),
+        replace(config.feeds[1], id="b", name="源B", url=FEED_B, enabled=True),
+    )
+    config = replace(config, feeds=feeds)
+    seen = {"stop": False}
+
+    def progress(payload):
+        if payload.get("step") == "已完成这个源":
+            seen["stop"] = True
+
+    net = FakeNet(
+        {FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())},
+        envelope(MODEL),
+    )
+    code = execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T04:00:00Z",
+        progress=progress,
+        should_stop=lambda: seen["stop"],
+    )
+    assert code == 0
+    assert FEED_B not in net.gets
+    conn = connect(config.database)
+    run = conn.execute("SELECT status FROM poll_runs").fetchone()
+    logged = conn.execute(
+        "SELECT feed_id, status FROM poll_run_feeds ORDER BY feed_id"
+    ).fetchall()
+    conn.close()
+    assert run["status"] == "paused"
+    assert [(row["feed_id"], row["status"]) for row in logged] == [("a", "ok")]
+
+
+def test_pause_stops_before_the_next_item(tmp_path: Path):
+    config = board_config(tmp_path)
+    config = replace(
+        config,
+        feeds=(replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True),),
+    )
+    second = "https://example.com/next"
+    body = (
+        '<?xml version="1.0"?><rss><channel>'
+        f"<item><title>Storm hits Texas</title><link>{ARTICLE}</link>"
+        "<pubDate>Mon, 09 Nov 2026 01:00:00 GMT</pubDate>"
+        "<description>Heavy rain and outages</description></item>"
+        f"<item><title>River rises</title><link>{second}</link>"
+        "<pubDate>Mon, 09 Nov 2026 00:00:00 GMT</pubDate>"
+        "<description>Heavy rain and outages</description></item>"
+        "</channel></rss>"
+    ).encode()
+    seen = {"stop": False, "steps": []}
+
+    def progress(payload):
+        seen["steps"].append(payload.get("step"))
+        if payload.get("step") == "解析" and payload.get("item_index") == 1:
+            seen["stop"] = True
+
+    net = FakeNet({FEED_A: (200, body), ARTICLE: (200, article())}, envelope(MODEL))
+    code = execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T05:00:00Z",
+        progress=progress,
+        should_stop=lambda: seen["stop"],
+    )
+    assert code == 0
+    assert net.gets.count(ARTICLE) == 1
+    assert second not in net.gets
+    assert len(net.posts) == 1
+    assert "拉取订阅" in seen["steps"]
+    assert seen["steps"][-1] == "已暂停"
+    conn = connect(config.database)
+    run = conn.execute("SELECT status FROM poll_runs").fetchone()
+    logged = conn.execute("SELECT status, item_count FROM poll_run_feeds").fetchone()
+    conn.close()
+    assert run["status"] == "paused"
+    assert logged["status"] == "paused"
+    assert logged["item_count"] == 1
+
+
 def test_bad_config_and_held_lock_exit_before_work(tmp_path: Path):
     (tmp_path / "config.yaml").write_text("extra: 1\n", encoding="utf-8")
     assert main(["poll"], cwd=tmp_path, environ={}) == 2

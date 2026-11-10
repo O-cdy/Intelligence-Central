@@ -23,7 +23,15 @@ from .schedule import slot_for
 from .store import begin_fire, connect, finish_fire, has_fire, init_db
 
 
-def tick(root, now: str, *, client, environ: dict) -> dict:
+def tick(
+    root,
+    now: str,
+    *,
+    client,
+    environ: dict,
+    progress=None,
+    should_stop=None,
+) -> dict:
     """Run due plans at the given UTC timestamp. Never reads the system clock."""
     root = Path(root)
     config = load_config(root / "config.yaml")
@@ -73,6 +81,8 @@ def tick(root, now: str, *, client, environ: dict) -> dict:
                         only_feed_ids=_only_feed_ids(plan),
                         task_id=plan["id"],
                         trigger="schedule",
+                        progress=progress,
+                        should_stop=should_stop,
                     )
                 except Exception as exc:
                     finish_fire(conn, plan["id"], slot, "failed", str(exc))
