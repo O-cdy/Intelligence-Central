@@ -406,6 +406,7 @@ def test_admin_page_has_poll_button_and_no_external_script():
     assert "登录后自动运行" in page
     assert "每个工作日" in page
     assert 'id="task-dialog"' in page
+    assert "已不在订阅源里" in page
     text = compose_prompt({"translate": "译", "brief": "要点", "score": "评分"})
     assert "{title}" in text and "{content}" in text
     assert "country_code" in text
