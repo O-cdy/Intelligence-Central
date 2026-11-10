@@ -321,6 +321,26 @@ def finish_fire(
     conn.commit()
 
 
+def latest_fire_statuses(conn: sqlite3.Connection, task_ids: list[str]) -> dict[str, str]:
+    """Newest task_fires status for each id. Ids with no row are omitted."""
+    if not task_ids:
+        return {}
+    marks = ",".join("?" for _ in task_ids)
+    rows = conn.execute(
+        f"""
+        SELECT task_id, status
+        FROM task_fires
+        WHERE task_id IN ({marks})
+        ORDER BY started_at DESC, slot DESC
+        """,
+        tuple(task_ids),
+    ).fetchall()
+    found: dict[str, str] = {}
+    for row in rows:
+        found.setdefault(str(row["task_id"]), str(row["status"]))
+    return found
+
+
 def list_recent_runs(conn: sqlite3.Connection, limit: int = 8) -> list[dict]:
     runs = conn.execute(
         """

@@ -26,4 +26,8 @@ def get_job(kind: str) -> PollJob:
     return job
 
 
+def job_types() -> list[dict[str, str]]:
+    return [{"kind": job.kind, "label": job.label} for job in _TYPES.values()]
+
+
 register(PollJob())

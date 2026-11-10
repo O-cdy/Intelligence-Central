@@ -1,5 +1,6 @@
 import json
 import shutil
+import threading
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,9 @@ from news_board.overlay import (
     read_model_keys,
     write_model_key,
 )
+from news_board.runner import Runner
 from news_board.sources import UnknownSource, get_source
+from news_board.store import begin_fire, connect, finish_fire, init_db, start_run
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -238,6 +241,149 @@ def test_feed_probe_reports_the_connection_and_delete_keeps_the_list_honest(tmp_
     assert added["kind"] == "rss"
     app.remove_feed({"id": added["id"]})
     assert all(item["id"] != added["id"] for item in app.state()["feeds"])
+
+
+def _console_root(tmp_path: Path) -> Path:
+    root = tmp_path / "board"
+    (root / "templates").mkdir(parents=True)
+    (root / "prompts").mkdir()
+    shutil.copy(ROOT / "config.yaml", root / "config.yaml")
+    shutil.copy(ROOT / "templates" / "admin.html", root / "templates" / "admin.html")
+    for name in ("translate.md", "brief.md", "score.md", "analyze.md"):
+        shutil.copy(ROOT / "prompts" / name, root / "prompts" / name)
+    return root
+
+
+def _offline_client(method, url, *, timeout, headers, data=None):
+    raise AssertionError(f"console test must not touch the network: {method} {url}")
+
+
+def test_task_plan_round_trip(tmp_path: Path, monkeypatch):
+    root = _console_root(tmp_path)
+    appdata = tmp_path / "appdata"
+    appdata.mkdir()
+    monkeypatch.setenv("APPDATA", str(appdata))
+    startup = tmp_path / "startup"
+    app = AdminApp(root, client=_offline_client, startup_dir=startup)
+
+    state = app.state()
+    assert state["ok"] is True
+    assert "feeds" in state and "models" in state and "prompts" in state
+    assert state["tasks"][0]["name"] == "每日轮询"
+    assert state["tasks"][0]["next_text"] == "每天 08:00"
+    assert state["tasks"][0]["last_status"] == ""
+    assert state["launch_at_login"] is True
+    assert state["job_types"] == [{"kind": "poll", "label": "轮询"}]
+    assert state["poll_status"] == {"running": False, "message": ""}
+    assert state["runs"] == []
+
+    app.save_task(
+        {
+            "name": "每小时抓取",
+            "kind": "poll",
+            "schedule": {"freq": "hourly", "minute": 5},
+            "scope": {"mode": "all_enabled", "feed_ids": []},
+        }
+    )
+    stored = load_overlay(root)["tasks"]
+    assert isinstance(stored, list)
+    assert any(row["name"] == "每日轮询" for row in stored)
+    by_name = {row["name"]: row for row in app.state()["tasks"]}
+    assert "每日轮询" in by_name
+    hourly = by_name["每小时抓取"]
+    assert hourly["schedule"] == {"freq": "hourly", "minute": 5}
+    assert hourly["next_text"] == "每小时第 5 分钟"
+    assert hourly["enabled"] is True
+
+    app.save_task_edit(
+        {
+            "id": hourly["id"],
+            "name": "工作日抓取",
+            "kind": "poll",
+            "enabled": True,
+            "schedule": {"freq": "weekdays", "time": "09:30"},
+            "scope": {"mode": "selected", "feed_ids": ["ercc_echo_flash"]},
+        }
+    )
+    edited = {row["id"]: row for row in app.state()["tasks"]}
+    assert edited[hourly["id"]]["name"] == "工作日抓取"
+    assert edited[hourly["id"]]["id"] == hourly["id"]
+    assert edited[hourly["id"]]["next_text"] == "每个工作日 09:30"
+    assert edited["daily"]["name"] == "每日轮询"
+    app.stop_task({"id": hourly["id"]})
+    stopped = {row["id"]: row for row in app.state()["tasks"]}
+    assert stopped[hourly["id"]]["enabled"] is False
+    assert stopped["daily"]["enabled"] is True
+
+    conn = connect(load_config(root / "config.yaml").database)
+    init_db(conn)
+    begin_fire(conn, hourly["id"], "2026-11-10T08", "2026-11-10T08:05:00Z")
+    finish_fire(conn, hourly["id"], "2026-11-10T08", "ok", "")
+    begin_fire(conn, "daily", "2026-11-09", "2026-11-09T00:00:00Z")
+    finish_fire(conn, "daily", "2026-11-09", "ok", "")
+    begin_fire(conn, "daily", "2026-11-10", "2026-11-10T00:00:00Z")
+    finish_fire(conn, "daily", "2026-11-10", "partial", "")
+    for day in range(10, 19):
+        start_run(conn, f"2026-11-{day}T00:00:00Z", task_id="daily", trigger="manual")
+    conn.close()
+
+    app.remove_task({"id": hourly["id"]})
+    left = app.state()["tasks"]
+    assert [row["name"] for row in left] == ["每日轮询"]
+    assert left[0]["last_status"] == "partial"
+    assert all(row["id"] != hourly["id"] for row in left)
+    kept = connect(load_config(root / "config.yaml").database)
+    fire = kept.execute(
+        "SELECT status FROM task_fires WHERE task_id = ?",
+        (hourly["id"],),
+    ).fetchone()
+    kept.close()
+    assert fire["status"] == "ok"
+    runs = app.state()["runs"]
+    assert len(runs) == 8
+    assert runs[0]["started_at"] == "2026-11-18T00:00:00Z"
+    assert runs[0]["task_id"] == "daily"
+    assert runs[0]["trigger"] == "manual"
+    assert runs[0]["feeds"] == []
+
+    app.set_launch(True)
+    script = startup / "news-board-admin.cmd"
+    assert script.is_file()
+    assert list(appdata.rglob("news-board-admin.cmd")) == []
+    app.set_launch(False)
+    assert app.state()["launch_at_login"] is False
+    assert load_overlay(root)["settings"]["launch_at_login"] is False
+    assert not script.exists()
+    assert list(appdata.rglob("news-board-admin.cmd")) == []
+    assert [row["name"] for row in app.state()["tasks"]] == ["每日轮询"]
+
+
+def test_busy_runner_refuses_poll_and_task_run(tmp_path: Path):
+    root = _console_root(tmp_path)
+    started = threading.Event()
+    release = threading.Event()
+
+    def worker(kind, task_id=""):
+        started.set()
+        release.wait(5)
+
+    app = AdminApp(
+        root,
+        client=_offline_client,
+        runner=Runner(worker),
+        startup_dir=tmp_path / "startup",
+    )
+    app.runner.start("poll")
+    assert started.wait(2)
+    try:
+        with pytest.raises(OverlayError, match="上一次还在跑"):
+            app.run_poll()
+        with pytest.raises(OverlayError, match="上一次还在跑"):
+            app.run_task({"id": "daily"})
+        assert app.runner.snapshot()["running"] is True
+    finally:
+        release.set()
+        app.runner.join(2)
 
 
 def test_admin_page_has_poll_button_and_no_external_script():

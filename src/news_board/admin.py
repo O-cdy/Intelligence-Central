@@ -13,17 +13,21 @@ from .analyze import compose_prompt
 from .config import ConfigError, load_config
 from .discover import inspect_bytes
 from .feeds import parse_rss
+from .jobs import job_types
 from .launch import apply_login_launch, launch_at_login
 from .overlay import (
     SLOTS,
     OverlayError,
     add_endpoint,
     add_feed,
+    add_task,
     apply_overlay,
     clean_base_url,
     delete_endpoint,
     delete_feed,
+    delete_task,
     disable_feed,
+    disable_task,
     effective_prompts,
     endpoint_rows,
     endpoint_targets,
@@ -39,11 +43,13 @@ from .overlay import (
     task_rows,
     update_endpoint,
     update_feed,
+    update_task,
     write_model_key,
 )
 from .poll import LockHeld, acquire_lock, execute, release_lock, utc_now
 from .runner import Runner
 from .sources import UnknownSource, get_source, source_types
+from .store import connect, init_db, latest_fire_statuses, list_recent_runs
 from .tick import tick
 
 HOST = "127.0.0.1"
@@ -74,12 +80,37 @@ def model_ids_from_body(body: bytes) -> list[str]:
     return models
 
 
+def _next_text(schedule) -> str:
+    if not isinstance(schedule, dict):
+        return ""
+    freq = schedule.get("freq")
+    if freq == "daily":
+        return f"每天 {schedule.get('time', '')}"
+    if freq == "weekdays":
+        return f"每个工作日 {schedule.get('time', '')}"
+    if freq == "hourly":
+        return f"每小时第 {schedule.get('minute')} 分钟"
+    return ""
+
+
+def _mapping(payload: dict, key: str) -> dict:
+    value = payload.get(key)
+    return value if isinstance(value, dict) else {}
+
+
 class AdminApp:
-    def __init__(self, root: Path, client=None, runner=None) -> None:
+    def __init__(
+        self,
+        root: Path,
+        client=None,
+        runner=None,
+        startup_dir: Path | None = None,
+    ) -> None:
         self.root = root
         self.client = client or self._live_client()
         self.page = (root / "templates" / "admin.html").read_text(encoding="utf-8")
         self.runner = runner or Runner(self._worker)
+        self.startup_dir = startup_dir
 
     def _worker(self, kind: str, task_id: str = "") -> None:
         if kind == "tick":
@@ -118,6 +149,8 @@ class AdminApp:
         config = self._config()
         overlay = load_overlay(self.root)
         rows = endpoint_rows(config, overlay)
+        plans = task_rows(config, overlay)
+        statuses, runs = self._board_snapshot(config, [row["id"] for row in plans])
         return {
             "ok": True,
             "feeds": feed_rows(config, overlay),
@@ -125,7 +158,27 @@ class AdminApp:
             "models": public_endpoints(rows, read_model_keys(self.root)),
             "defaults": public_limits(config, overlay),
             "prompts": effective_prompts(self.root, overlay),
+            "tasks": [
+                {
+                    **row,
+                    "next_text": _next_text(row.get("schedule")),
+                    "last_status": statuses.get(row["id"], ""),
+                }
+                for row in plans
+            ],
+            "job_types": job_types(),
+            "launch_at_login": launch_at_login(overlay),
+            "poll_status": self.runner.snapshot(),
+            "runs": runs,
         }
+
+    def _board_snapshot(self, config, task_ids: list[str]) -> tuple[dict[str, str], list[dict]]:
+        conn = connect(config.database)
+        try:
+            init_db(conn)
+            return latest_fire_statuses(conn, task_ids), list_recent_runs(conn, limit=8)
+        finally:
+            conn.close()
 
     def discover(self, url: str) -> dict:
         status, body = self._get(url)
@@ -336,6 +389,70 @@ class AdminApp:
         self.runner.start("poll")
         return {"ok": True, "message": "已开始抓取"}
 
+    def save_task(self, payload: dict) -> dict:
+        config = self._config()
+        overlay = load_overlay(self.root)
+        overlay["tasks"] = add_task(
+            task_rows(config, overlay),
+            name=payload.get("name", ""),
+            schedule=_mapping(payload, "schedule"),
+            scope=_mapping(payload, "scope"),
+            kind=payload.get("kind") or "poll",
+        )
+        save_overlay(self.root, overlay)
+        return {"ok": True}
+
+    def save_task_edit(self, payload: dict) -> dict:
+        config = self._config()
+        overlay = load_overlay(self.root)
+        enabled = True if "enabled" not in payload else bool(payload.get("enabled"))
+        overlay["tasks"] = update_task(
+            task_rows(config, overlay),
+            task_id=str(payload.get("id") or ""),
+            name=payload.get("name", ""),
+            schedule=_mapping(payload, "schedule"),
+            scope=_mapping(payload, "scope"),
+            kind=payload.get("kind") or "poll",
+            enabled=enabled,
+        )
+        save_overlay(self.root, overlay)
+        return {"ok": True}
+
+    def stop_task(self, payload: dict) -> dict:
+        config = self._config()
+        overlay = load_overlay(self.root)
+        overlay["tasks"] = disable_task(
+            task_rows(config, overlay),
+            str(payload.get("id") or ""),
+        )
+        save_overlay(self.root, overlay)
+        return {"ok": True}
+
+    def remove_task(self, payload: dict) -> dict:
+        config = self._config()
+        overlay = load_overlay(self.root)
+        overlay["tasks"] = delete_task(
+            task_rows(config, overlay),
+            str(payload.get("id") or ""),
+        )
+        save_overlay(self.root, overlay)
+        return {"ok": True}
+
+    def run_task(self, payload: dict) -> dict:
+        self.runner.start("poll", str(payload.get("id") or ""))
+        return {"ok": True, "message": "已开始抓取"}
+
+    def set_launch(self, enabled: bool) -> dict:
+        overlay = load_overlay(self.root)
+        settings = dict(overlay.get("settings") or {})
+        settings["launch_at_login"] = bool(enabled)
+        overlay["settings"] = settings
+        save_overlay(self.root, overlay)
+        startup = self.startup_dir if self.startup_dir is not None else _startup_dir()
+        if startup is not None:
+            apply_login_launch(self.root, bool(enabled), startup)
+        return {"ok": True}
+
     def _get(self, url: str) -> tuple[int, bytes]:
         config = self._config()
         return self.client(
@@ -385,6 +502,12 @@ def make_handler(app: AdminApp):
                 "/api/models/reveal": lambda: app.reveal_model(payload),
                 "/api/models/list": lambda: app.list_models(payload),
                 "/api/prompts": lambda: app.save_prompts(payload),
+                "/api/tasks": lambda: app.save_task(payload),
+                "/api/tasks/update": lambda: app.save_task_edit(payload),
+                "/api/tasks/disable": lambda: app.stop_task(payload),
+                "/api/tasks/delete": lambda: app.remove_task(payload),
+                "/api/tasks/run": lambda: app.run_task(payload),
+                "/api/launch": lambda: app.set_launch(bool(payload.get("enabled"))),
                 "/api/poll": lambda: app.run_poll(),
             }
             action = routes.get(path)
