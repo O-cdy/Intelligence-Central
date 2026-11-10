@@ -3,24 +3,30 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import http
+from .analyze import compose_prompt
 from .config import ConfigError, load_config
 from .discover import inspect_bytes
 from .feeds import parse_rss
+from .launch import apply_login_launch, launch_at_login
 from .overlay import (
     SLOTS,
     OverlayError,
     add_endpoint,
     add_feed,
+    apply_overlay,
     clean_base_url,
     delete_endpoint,
     delete_feed,
     disable_feed,
     effective_prompts,
     endpoint_rows,
+    endpoint_targets,
     feed_rows,
     limits_from_payload,
     load_overlay,
@@ -30,15 +36,19 @@ from .overlay import (
     read_model_keys,
     save_overlay,
     set_endpoint_enabled,
+    task_rows,
     update_endpoint,
     update_feed,
     write_model_key,
 )
-from .poll import main as poll_main
+from .poll import LockHeld, acquire_lock, execute, release_lock, utc_now
+from .runner import Runner
 from .sources import UnknownSource, get_source, source_types
+from .tick import tick
 
 HOST = "127.0.0.1"
 PORT = 8766
+TICK_INTERVAL_SECONDS = 30
 
 
 def model_ids_from_body(body: bytes) -> list[str]:
@@ -65,10 +75,26 @@ def model_ids_from_body(body: bytes) -> list[str]:
 
 
 class AdminApp:
-    def __init__(self, root: Path, client=None) -> None:
+    def __init__(self, root: Path, client=None, runner=None) -> None:
         self.root = root
         self.client = client or self._live_client()
         self.page = (root / "templates" / "admin.html").read_text(encoding="utf-8")
+        self.runner = runner or Runner(self._worker)
+
+    def _worker(self, kind: str, task_id: str = "") -> None:
+        if kind == "tick":
+            config = load_config(self.root / "config.yaml")
+            tick(
+                self.root,
+                utc_now(),
+                client=_http_client(config),
+                environ=dict(os.environ),
+            )
+            return
+        if kind == "poll":
+            _run_manual(self.root, task_id)
+            return
+        raise OverlayError(f"还没有这个任务类型：{kind}")
 
     def _live_client(self):
         config = load_config(self.root / "config.yaml")
@@ -307,10 +333,8 @@ class AdminApp:
         return {"ok": True}
 
     def run_poll(self) -> dict:
-        code = poll_main(["poll"], cwd=self.root)
-        if code != 0:
-            raise OverlayError(f"抓取退出码 {code}")
-        return {"ok": True, "message": "抓取完成，看板已更新"}
+        self.runner.start("poll")
+        return {"ok": True, "message": "已开始抓取"}
 
     def _get(self, url: str) -> tuple[int, bytes]:
         config = self._config()
@@ -389,6 +413,99 @@ def make_handler(app: AdminApp):
     return Handler
 
 
+def schedule_loop(
+    runner: Runner,
+    stop: threading.Event,
+    interval: float = TICK_INTERVAL_SECONDS,
+) -> None:
+    """Tick on this thread, then wait. A busy runner or a failed tick stays in the loop."""
+    while not stop.is_set():
+        try:
+            runner.start("tick", wait=True)
+        except OverlayError as exc:
+            if str(exc) != "上一次还在跑":
+                print(f"定时轮询没有跑成：{exc}")
+        except Exception as exc:
+            print(f"定时轮询没有跑成：{exc}")
+        if stop.wait(interval):
+            return
+
+
+def _startup_dir() -> Path | None:
+    appdata = os.environ.get("APPDATA")
+    if not appdata:
+        return None
+    return Path(appdata, "Microsoft", "Windows", "Start Menu", "Programs", "Startup")
+
+
+def _enable_login_launch(root: Path) -> None:
+    try:
+        overlay = load_overlay(root)
+        if not launch_at_login(overlay):
+            return
+        startup = _startup_dir()
+        if startup is None:
+            return
+        apply_login_launch(root, True, startup)
+    except (OSError, OverlayError, ValueError) as exc:
+        print(exc)
+
+
+def _http_client(config):
+    def send(method, url, *, timeout, headers, data=None):
+        return http.exchange(
+            method,
+            url,
+            timeout=timeout,
+            headers=headers,
+            proxy=config.proxy,
+            data=data,
+        )
+
+    return send
+
+
+def _run_manual(root: Path, task_id: str) -> None:
+    config = load_config(root / "config.yaml")
+    overlay = load_overlay(root)
+    config = apply_overlay(config, overlay)
+    try:
+        prompt_text = compose_prompt(effective_prompts(root, overlay))
+    except OverlayError:
+        prompt_text = None
+    only = _manual_scope(config, overlay, task_id)
+    try:
+        fd = acquire_lock(config.lock)
+    except LockHeld as exc:
+        raise OverlayError("上一次还在跑") from exc
+    try:
+        execute(
+            config,
+            client=_http_client(config),
+            environ=dict(os.environ),
+            now=utc_now(),
+            prompt_text=prompt_text,
+            targets=endpoint_targets(config, overlay, read_model_keys(root)),
+            only_feed_ids=only,
+            task_id=task_id,
+            trigger="manual",
+        )
+    finally:
+        release_lock(fd, config.lock)
+
+
+def _manual_scope(config, overlay, task_id: str) -> set[str] | None:
+    if not task_id:
+        return None
+    plan = next((row for row in task_rows(config, overlay) if row["id"] == task_id), None)
+    if plan is None:
+        raise OverlayError("找不到这个任务")
+    scope = plan.get("scope")
+    if isinstance(scope, dict) and scope.get("mode") == "selected":
+        return set(scope.get("feed_ids") or [])
+    return None
+
+
 def main(argv: list[str] | None = None, cwd: Path | None = None) -> int:
     del argv
     root = Path.cwd() if cwd is None else Path(cwd)
@@ -404,10 +521,23 @@ def main(argv: list[str] | None = None, cwd: Path | None = None) -> int:
         print(f"控制台没有启动：{exc}")
         return 2
     print(f"控制台已启动：http://{HOST}:{PORT}")
+    _enable_login_launch(root)
+    stop = threading.Event()
+    scheduler = threading.Thread(
+        target=schedule_loop,
+        args=(app.runner, stop),
+        daemon=True,
+        name="news-board-scheduler",
+    )
+    scheduler.start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("控制台已停止")
     finally:
-        server.server_close()
+        stop.set()
+        try:
+            scheduler.join()
+        finally:
+            server.server_close()
     return 0

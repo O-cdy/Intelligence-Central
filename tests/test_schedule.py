@@ -1,4 +1,6 @@
 import shutil
+import threading
+import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -15,8 +17,10 @@ from tests.test_poll import (
     rss,
 )
 
+from news_board.admin import AdminApp, schedule_loop
 from news_board.config import load_config
 from news_board.jobs import PollJob, UnknownJob, get_job
+from news_board.launch import apply_login_launch, launch_at_login
 from news_board.overlay import (
     OverlayError,
     add_feed,
@@ -30,6 +34,7 @@ from news_board.overlay import (
     update_task,
     write_model_key,
 )
+from news_board.runner import Runner
 from news_board.schedule import slot_for
 from news_board.store import connect
 from news_board.tick import tick
@@ -380,3 +385,140 @@ def test_tick_runs_a_due_plan_once(tmp_path: Path):
     assert _rows(locked, "task_fires") == []
     assert held_net.gets == []
     assert lock.is_file()
+
+
+def test_runner_rejects_a_second_poll():
+    started = threading.Event()
+    release = threading.Event()
+    caller = threading.get_ident()
+    worker_ident = []
+
+    def worker(kind, task_id=""):
+        worker_ident.append(threading.get_ident())
+        started.set()
+        release.wait(5)
+
+    runner = Runner(worker)
+    try:
+        runner.start("poll")
+        assert runner.snapshot()["running"] is True
+        assert started.wait(2)
+        assert worker_ident[0] != caller
+        with pytest.raises(OverlayError) as caught:
+            runner.start("tick", "daily")
+        assert str(caught.value) == "上一次还在跑"
+        assert runner.snapshot()["running"] is True
+    finally:
+        release.set()
+    deadline = time.monotonic() + 2
+    while runner.snapshot()["running"] and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert runner.snapshot()["running"] is False
+
+
+def test_runner_clears_the_flag_when_the_worker_raises():
+    def worker(kind, task_id=""):
+        raise RuntimeError("broken")
+
+    runner = Runner(worker)
+    runner.start("poll")
+    deadline = time.monotonic() + 2
+    while runner.snapshot()["running"] and time.monotonic() < deadline:
+        time.sleep(0.01)
+    shot = runner.snapshot()
+    assert shot["running"] is False
+    assert shot["message"] == "broken"
+
+
+def test_login_launch_writes_then_removes_the_startup_command(tmp_path: Path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    startup = tmp_path / "startup"
+    apply_login_launch(root, True, startup)
+    script = startup / "news-board-admin.cmd"
+    text = script.read_text(encoding="utf-8")
+    assert str(root) in text
+    assert "pythonw.exe" in text
+    assert "cd /d" in text
+    assert "-m news_board admin" in text
+    apply_login_launch(root, False, startup)
+    assert not script.exists()
+    apply_login_launch(root, False, startup)
+
+
+def test_missing_launch_at_login_reads_as_true():
+    assert launch_at_login({}) is True
+    assert launch_at_login({"settings": {}}) is True
+    assert launch_at_login({"settings": {"timeout_seconds": 30}}) is True
+    assert launch_at_login({"settings": {"launch_at_login": False}}) is False
+    assert launch_at_login({"settings": {"launch_at_login": True}}) is True
+
+
+def test_wait_runs_the_worker_on_the_calling_thread():
+    seen = {}
+
+    def worker(kind, task_id=""):
+        seen["ident"] = threading.get_ident()
+        seen["kind"] = kind
+        seen["task_id"] = task_id
+
+    runner = Runner(worker)
+    runner.start("tick", "daily", wait=True)
+    assert seen == {
+        "ident": threading.get_ident(),
+        "kind": "tick",
+        "task_id": "daily",
+    }
+    assert runner.snapshot() == {"running": False, "message": ""}
+
+
+def test_schedule_loop_ticks_immediately_and_survives_errors():
+    calls = []
+    stop = threading.Event()
+
+    class Gate:
+        def start(self, kind, task_id="", *, wait=False):
+            calls.append((kind, task_id, wait, threading.get_ident()))
+            if len(calls) == 1:
+                raise OverlayError("上一次还在跑")
+            if len(calls) == 2:
+                raise RuntimeError("tick failed")
+            stop.set()
+
+        def snapshot(self):
+            return {"running": False, "message": ""}
+
+    thread = threading.Thread(target=schedule_loop, args=(Gate(), stop, 0.01), daemon=True)
+    thread.start()
+    assert stop.wait(2)
+    thread.join(2)
+    assert not thread.is_alive()
+    assert [item[0] for item in calls] == ["tick", "tick", "tick"]
+    assert [item[2] for item in calls] == [True, True, True]
+    assert len({item[3] for item in calls}) == 1
+    assert calls[0][3] != threading.get_ident()
+
+
+def test_admin_tick_uses_a_utc_timestamp(tmp_path: Path, monkeypatch):
+    root = tmp_path / "board"
+    (root / "templates").mkdir(parents=True)
+    shutil.copy(ROOT / "config.yaml", root / "config.yaml")
+    shutil.copy(ROOT / "templates" / "admin.html", root / "templates" / "admin.html")
+    seen = {}
+
+    def fake_tick(board, now, *, client, environ):
+        seen["root"] = Path(board)
+        seen["now"] = now
+        seen["has_client"] = client is not None
+        seen["environ"] = environ
+
+    monkeypatch.setattr("news_board.admin.tick", fake_tick)
+    monkeypatch.setattr("news_board.admin.utc_now", lambda: "2026-11-10T00:00:00Z")
+    app = AdminApp(root)
+    app.runner.start("tick", wait=True)
+    assert seen["root"] == root
+    assert seen["now"] == "2026-11-10T00:00:00Z"
+    assert seen["now"].endswith("Z")
+    assert seen["has_client"] is True
+    assert isinstance(seen["environ"], dict)
+    assert app.runner.snapshot() == {"running": False, "message": ""}
