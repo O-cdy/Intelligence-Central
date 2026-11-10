@@ -5,17 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>新闻看板控制台</title>
 <style>
-  :root { --bg:#f3f5f8; --card:#fff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0; --accent:#2563eb; --ok:#166534; --okbg:#dcfce7; --warn:#b45309; }
+  :root {
+    --bg:#f3efe6; --card:#fffdf8; --ink:#1c1915; --text:#1c1915; --muted:#6f675c;
+    --line:#e4d9c8; --accent:#9f3d2b; --ok:#3f6212; --okbg:#ecfccb; --warn:#9a3412;
+    --nav:#231f1a; --navtext:#e7e0d4; --brass:#c4a574;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Segoe UI","Microsoft YaHei",sans-serif; }
-  main { width:min(980px, calc(100% - 32px)); margin:0 auto; padding:24px 0 48px; }
-  h1 { margin:0; font-size:24px; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Palatino Linotype","Songti SC","Microsoft YaHei",serif; }
+  .shell { display:grid; grid-template-columns:228px minmax(0,1fr); min-height:100vh; }
+  .nav { background:var(--nav); color:var(--navtext); padding:22px 14px; display:flex; flex-direction:column; gap:4px; }
+  .brand { display:flex; gap:10px; align-items:center; padding:0 8px 18px; }
+  .brand-mark { width:36px; height:36px; display:grid; place-items:center; border:1px solid var(--brass); color:var(--brass); font-size:18px; }
+  .brand strong { display:block; font-size:18px; letter-spacing:.08em; }
+  .brand span { color:#a39888; font-size:12px; }
+  .nav-label { margin:14px 8px 4px; color:#8d8376; font-size:12px; letter-spacing:.14em; }
+  .nav button { width:100%; text-align:left; height:36px; border:0; background:transparent; color:var(--navtext); border-radius:0; }
+  .nav button.on { background:#342e27; color:#f6f1e7; box-shadow:inset 3px 0 0 var(--brass); }
+  .workspace { min-width:0; padding:22px 28px 48px; }
+  h1 { margin:0; font-size:28px; font-weight:normal; letter-spacing:.04em; }
+  .kicker { margin:0; color:var(--accent); font-size:12px; letter-spacing:.16em; }
   h2 { margin:0; font-size:18px; }
-  header.top { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; }
-  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:16px; }
+  header.top { display:flex; justify-content:space-between; gap:16px; align-items:flex-end; padding-bottom:16px; border-bottom:1px solid var(--line); }
+  #nav-toggle { display:none; }
+  .lede { margin:16px 0; max-width:42em; }
+  .stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin:8px 0 18px; }
+  .stat { background:var(--card); border:1px solid var(--line); padding:12px 14px; }
+  .stat strong { display:block; font-size:22px; font-weight:normal; }
+  .stat span { color:var(--muted); font-size:13px; }
+  section { background:transparent; border:0; padding:0; margin-top:18px; }
+  #feeds, #tasks, #models, #runs { background:var(--card); border:1px solid var(--line); padding:4px 16px 8px; }
   .section-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:12px; }
   label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:13px; }
-  input, textarea, select { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; color:var(--text); background:#fff; }
+  input, textarea, select { width:100%; border:1px solid var(--line); border-radius:0; padding:8px; font:inherit; color:var(--text); background:#fff; }
   textarea { min-height:180px; resize:vertical; }
   #sub-models { min-height:72px; }
   #feed-probe-result:empty { display:none; }
@@ -28,7 +49,7 @@
   dialog::backdrop { background:rgba(15,23,42,.45); }
   h3 { margin:0; font-size:18px; }
   dialog .grid { grid-template-columns:1fr 1fr; }
-  button { border:1px solid var(--line); background:#fff; border-radius:8px; height:34px; padding:0 12px; cursor:pointer; color:var(--text); }
+  button { border:1px solid var(--line); background:#fff; border-radius:0; height:34px; padding:0 12px; cursor:pointer; color:var(--text); font:inherit; }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   button.warn { color:var(--warn); border-color:#fdba74; background:#fff7ed; }
   button:disabled { opacity:.55; cursor:wait; }
@@ -40,6 +61,7 @@
   .composer { display:flex; flex-direction:column; gap:10px; padding-bottom:12px; }
   .feed, .model { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; align-items:center; border-top:1px solid var(--line); padding:12px 0; }
   .feed.editor, .feed.confirm, .model.editor, .model.confirm { grid-template-columns:1fr; }
+  .feed-main { min-width:0; }
   .feed-title { display:flex; gap:8px; align-items:center; min-width:0; }
   .feed-title strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .feed-url, .url-line { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -56,24 +78,58 @@
   .tabs button.on { border-color:var(--accent); color:var(--accent); }
   .check { flex-direction:row; align-items:center; color:var(--text); font-size:16px; }
   .check input { width:auto; }
-  @media (max-width: 720px) {
-    header.top { flex-direction:column; }
+  @media (max-width: 860px) {
+    .shell { grid-template-columns:1fr; }
+    .nav { position:fixed; z-index:20; inset:0 auto 0 0; width:min(280px, 86vw); transform:translateX(-105%); transition:transform .18s ease; }
+    .nav.open { transform:none; }
+    #nav-toggle { display:inline-flex; align-items:center; }
+    header.top { flex-wrap:wrap; align-items:center; }
     .grid { grid-template-columns:1fr 1fr; }
+    .stats { grid-template-columns:1fr; }
+    .feed, .model { grid-template-columns:minmax(0,1fr); }
+    .workspace { padding:16px; }
   }
 </style>
 </head>
 <body>
-<main>
+<div class="shell">
+  <aside class="nav" id="nav">
+    <div class="brand">
+      <span class="brand-mark">台</span>
+      <div>
+        <strong>新闻台</strong>
+        <span>本机控制台</span>
+      </div>
+    </div>
+    <p class="nav-label">运行</p>
+    <button type="button" data-view="overview">概览</button>
+    <button type="button" data-view="tasks">任务</button>
+    <p class="nav-label">内容</p>
+    <button type="button" data-view="feeds">订阅源</button>
+    <button type="button" data-view="prompts">提示词</button>
+    <p class="nav-label">接入</p>
+    <button type="button" data-view="models">模型</button>
+  </aside>
+  <div class="workspace">
   <header class="top">
+    <button type="button" id="nav-toggle">菜单</button>
     <div>
-      <h1>新闻看板控制台</h1>
+      <p class="kicker" id="view-kicker">运行</p>
+      <h1 id="view-title">概览</h1>
     </div>
     <div>
       <button type="button" id="poll" class="primary">立即抓取</button>
       <p id="poll-note" class="note"></p>
     </div>
   </header>
-  <section>
+  <section data-panel="overview">
+    <p class="lede">定时随这个控制台进程运行。关掉浏览器不停，关掉这个进程才停。</p>
+    <label class="check"><input id="launch-at-login" type="checkbox">登录后自动运行</label>
+    <div id="overview-stats" class="stats"></div>
+    <div class="section-head"><h2>最近运行</h2></div>
+    <div id="runs"></div>
+  </section>
+  <section data-panel="feeds" hidden>
     <div class="section-head">
       <h2>订阅源</h2>
       <div class="actions">
@@ -100,7 +156,7 @@
       </div>
     </form>
   </dialog>
-  <section>
+  <section data-panel="tasks" hidden>
     <div class="section-head">
       <h2>任务</h2>
       <div class="actions">
@@ -108,14 +164,9 @@
         <button type="button" id="new-task" class="primary">新建</button>
       </div>
     </div>
-    <p class="muted">定时随这个控制台进程运行。出厂有一条「每日轮询」。</p>
-    <label class="check"><input id="launch-at-login" type="checkbox">登录后自动运行</label>
+    <p class="muted">出厂有一条「每日轮询」。日程可以是每天一次、每个工作日或每小时一次。</p>
     <div id="tasks"></div>
     <p id="task-note" class="note"></p>
-    <div class="section-head" style="margin-top:16px">
-      <h3>最近运行</h3>
-    </div>
-    <div id="runs"></div>
   </section>
   <dialog id="task-dialog">
     <form id="task-form" class="stack">
@@ -146,7 +197,7 @@
       </div>
     </form>
   </dialog>
-  <section>
+  <section data-panel="models" hidden>
     <div class="section-head">
       <h2>模型</h2>
       <div class="actions">
@@ -183,7 +234,7 @@
       </div>
     </form>
   </dialog>
-  <section>
+  <section data-panel="prompts" hidden>
     <div class="section-head"><h2>提示词</h2></div>
     <div class="tabs" id="prompt-tabs">
       <button type="button" class="on" data-slot="translate">翻译标题</button>
@@ -196,7 +247,8 @@
     <div class="actions" style="margin-top:10px"><button type="button" id="save-prompts" class="primary">保存提示词</button></div>
     <p id="prompt-note" class="note"></p>
   </section>
-</main>
+  </div>
+</div>
 <script>
 const notes = {
   poll: document.getElementById("poll-note"),
@@ -459,6 +511,46 @@ function applyBoard(data) {
   renderModels();
   renderTasks();
   renderRuns();
+  renderOverview();
+}
+function renderOverview() {
+  const box = document.getElementById("overview-stats");
+  const enabled = feeds.filter(feed => feed.enabled).length;
+  const active = tasks.filter(task => task.enabled).length;
+  const last = runs[0];
+  const cards = [
+    [String(enabled), "启用中的源"],
+    [String(active), "启用中的任务"],
+    [last ? (last.status || "进行中") : "还没有", "最近一次运行"]
+  ];
+  box.replaceChildren();
+  cards.forEach(pair => {
+    const card = el("div", "stat");
+    card.append(el("strong", "", pair[0]), el("span", "", pair[1]));
+    box.append(card);
+  });
+}
+function showView(name) {
+  const meta = {
+    overview: ["运行", "概览"],
+    tasks: ["运行", "任务"],
+    feeds: ["内容", "订阅源"],
+    prompts: ["内容", "提示词"],
+    models: ["接入", "模型"]
+  };
+  if (!meta[name]) name = "overview";
+  document.querySelectorAll("[data-panel]").forEach(panel => {
+    panel.hidden = panel.dataset.panel !== name;
+  });
+  document.querySelectorAll("#nav [data-view]").forEach(button => {
+    const on = button.dataset.view === name;
+    button.classList.toggle("on", on);
+    if (on) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  document.getElementById("view-kicker").textContent = meta[name][0];
+  document.getElementById("view-title").textContent = meta[name][1];
+  document.getElementById("nav").classList.remove("open");
 }
 async function refreshFeeds() {
   applyBoard(await readState());
@@ -1069,6 +1161,18 @@ document.getElementById("poll").onclick = async () => {
     poll.disabled = false;
   }
 };
+document.querySelectorAll("#nav [data-view]").forEach(button => {
+  button.addEventListener("click", () => {
+    const name = button.dataset.view;
+    if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+    showView(name);
+  });
+});
+document.getElementById("nav-toggle").onclick = () => {
+  document.getElementById("nav").classList.toggle("open");
+};
+window.addEventListener("hashchange", () => showView(location.hash.slice(1)));
+showView(location.hash.slice(1) || "overview");
 readState().then(data => {
   applyBoard(data);
   document.getElementById("prompt-translate").value = data.prompts.translate;
