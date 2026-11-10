@@ -6,9 +6,15 @@ import pytest
 from news_board.config import ConfigError, load_config
 from news_board.store import (
     analysis_status,
+    begin_fire,
     connect,
+    finish_fire,
+    has_fire,
     init_db,
+    list_recent_runs,
+    record_feed,
     save_analysis,
+    start_run,
     sync_feeds,
     upsert_item,
 )
@@ -52,7 +58,7 @@ def test_same_canonical_url_does_not_duplicate_or_overwrite_success(tmp_path: Pa
     conn = connect(tmp_path / "board.sqlite")
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 1
+    assert version == 2
     sync_feeds(
         conn,
         [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
@@ -161,3 +167,108 @@ def test_failed_analysis_can_be_replaced(tmp_path: Path):
     assert analysis_status(conn, item_id) == "ok"
     conn.close()
     assert isinstance(sqlite3.connect(tmp_path / "board.sqlite"), sqlite3.Connection)
+
+
+def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path):
+    conn = connect(tmp_path / "legacy.sqlite")
+    conn.executescript(
+        """
+        CREATE TABLE schema_meta (version INTEGER PRIMARY KEY);
+        INSERT INTO schema_meta(version) VALUES (1);
+        CREATE TABLE feeds (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            url TEXT NOT NULL,
+            enabled INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE items (
+            id INTEGER PRIMARY KEY,
+            canonical_url TEXT NOT NULL UNIQUE,
+            source_url TEXT NOT NULL,
+            feed_id TEXT NOT NULL REFERENCES feeds(id),
+            title TEXT NOT NULL,
+            summary TEXT,
+            published_at TEXT,
+            body_status TEXT NOT NULL,
+            body_text TEXT,
+            first_seen_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE poll_runs (
+            id INTEGER PRIMARY KEY,
+            started_at TEXT NOT NULL,
+            finished_at TEXT,
+            status TEXT NOT NULL
+        );
+        INSERT INTO feeds(id, name, url, enabled)
+            VALUES ('fox', 'Fox', 'https://example.com/rss', 1);
+        INSERT INTO items(
+            canonical_url, source_url, feed_id, title, summary, published_at,
+            body_status, body_text, first_seen_at, updated_at
+        ) VALUES (
+            'https://example.com/story', 'https://example.com/story', 'fox', 'Storm',
+            '', '2026-11-09T00:00:00Z', 'missing', NULL,
+            '2026-11-09T01:00:00Z', '2026-11-09T01:00:00Z'
+        );
+        INSERT INTO poll_runs(id, started_at, finished_at, status)
+            VALUES (4, '2026-11-09T01:00:00Z', NULL, 'running');
+        """
+    )
+    init_db(conn)
+    version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
+    assert version == 2
+    run = conn.execute("SELECT * FROM poll_runs WHERE id = 4").fetchone()
+    assert run["started_at"] == "2026-11-09T01:00:00Z"
+    assert run["finished_at"] is None
+    assert run["status"] == "running"
+    assert run["task_id"] == ""
+    assert run["trigger"] == ""
+    assert conn.execute("SELECT COUNT(*) AS n FROM poll_runs").fetchone()["n"] == 1
+    item = conn.execute("SELECT title FROM items").fetchone()
+    assert item["title"] == "Storm"
+    init_db(conn)
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 2
+    again = conn.execute("SELECT task_id, trigger FROM poll_runs WHERE id = 4").fetchone()
+    assert again["task_id"] == ""
+    assert again["trigger"] == ""
+
+
+def test_start_run_stores_plan_and_fire_slot_is_once(tmp_path: Path):
+    conn = connect(tmp_path / "board.sqlite")
+    init_db(conn)
+    sync_feeds(
+        conn,
+        [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
+    )
+    older = start_run(conn, "2026-11-10T00:00:00Z", task_id="daily", trigger="schedule")
+    newer = start_run(conn, "2026-11-10T01:00:00Z", task_id="hourly", trigger="manual")
+    stored = conn.execute(
+        "SELECT task_id, trigger FROM poll_runs WHERE id = ?",
+        (older,),
+    ).fetchone()
+    assert stored["task_id"] == "daily"
+    assert stored["trigger"] == "schedule"
+    begin_fire(conn, "daily", "2026-11-10", "2026-11-10T00:00:00Z")
+    assert has_fire(conn, "daily", "2026-11-10") is True
+    begin_fire(conn, "daily", "2026-11-10", "2026-11-10T09:00:00Z")
+    fires = conn.execute("SELECT started_at, status, error FROM task_fires").fetchall()
+    assert len(fires) == 1
+    assert fires[0]["started_at"] == "2026-11-10T00:00:00Z"
+    assert fires[0]["status"] == "running"
+    assert fires[0]["error"] == ""
+    finish_fire(conn, "daily", "2026-11-10", "partial", "one feed failed")
+    done = conn.execute("SELECT status, error FROM task_fires").fetchone()
+    assert done["status"] == "partial"
+    assert done["error"] == "one feed failed"
+    record_feed(conn, newer, "fox", "ok", "", 2)
+    recent = list_recent_runs(conn)
+    assert [item["id"] for item in recent] == [newer, older]
+    assert recent[0]["started_at"] == "2026-11-10T01:00:00Z"
+    assert recent[0]["finished_at"] is None
+    assert recent[0]["status"] == "running"
+    assert recent[0]["task_id"] == "hourly"
+    assert recent[0]["trigger"] == "manual"
+    assert recent[0]["feeds"] == [
+        {"feed_id": "fox", "status": "ok", "error": "", "item_count": 2}
+    ]
+    assert recent[1]["feeds"] == []

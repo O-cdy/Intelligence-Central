@@ -48,7 +48,17 @@ CREATE TABLE IF NOT EXISTS poll_runs (
     id INTEGER PRIMARY KEY,
     started_at TEXT NOT NULL,
     finished_at TEXT,
-    status TEXT NOT NULL
+    status TEXT NOT NULL,
+    task_id TEXT NOT NULL DEFAULT '',
+    trigger TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS task_fires (
+    task_id TEXT NOT NULL,
+    slot TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    error TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (task_id, slot)
 );
 CREATE TABLE IF NOT EXISTS poll_run_feeds (
     run_id INTEGER NOT NULL REFERENCES poll_runs(id),
@@ -69,13 +79,48 @@ def connect(path: Path) -> sqlite3.Connection:
     return conn
 
 
-def init_db(conn: sqlite3.Connection) -> None:
-    conn.executescript(SCHEMA)
+def _stored_version(conn: sqlite3.Connection) -> int | None:
+    found = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_meta'"
+    ).fetchone()
+    if found is None:
+        return None
     row = conn.execute("SELECT version FROM schema_meta").fetchone()
     if row is None:
-        conn.execute("INSERT INTO schema_meta(version) VALUES (1)")
-    elif row["version"] != 1:
-        raise RuntimeError(f"unsupported schema version: {row['version']}")
+        return None
+    return int(row["version"])
+
+
+def _ensure_run_v2(conn: sqlite3.Connection) -> None:
+    names = {row["name"] for row in conn.execute("PRAGMA table_info(poll_runs)")}
+    if "task_id" not in names:
+        conn.execute("ALTER TABLE poll_runs ADD COLUMN task_id TEXT NOT NULL DEFAULT ''")
+    if "trigger" not in names:
+        conn.execute("ALTER TABLE poll_runs ADD COLUMN trigger TEXT NOT NULL DEFAULT ''")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS task_fires (
+            task_id TEXT NOT NULL,
+            slot TEXT NOT NULL,
+            started_at TEXT NOT NULL,
+            status TEXT NOT NULL,
+            error TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (task_id, slot)
+        )
+        """
+    )
+
+
+def init_db(conn: sqlite3.Connection) -> None:
+    version = _stored_version(conn)
+    if version not in (None, 1, 2):
+        raise RuntimeError(f"unsupported schema version: {version}")
+    conn.executescript(SCHEMA)
+    _ensure_run_v2(conn)
+    if version is None:
+        conn.execute("INSERT INTO schema_meta(version) VALUES (2)")
+    elif version == 1:
+        conn.execute("UPDATE schema_meta SET version = 2")
     conn.commit()
 
 
@@ -213,10 +258,19 @@ def save_analysis(conn: sqlite3.Connection, item_id: int, result: dict, now: str
     return True
 
 
-def start_run(conn: sqlite3.Connection, now: str) -> int:
+def start_run(
+    conn: sqlite3.Connection,
+    now: str,
+    *,
+    task_id: str = "",
+    trigger: str = "",
+) -> int:
     cur = conn.execute(
-        "INSERT INTO poll_runs(started_at, status) VALUES (?, 'running')",
-        (now,),
+        """
+        INSERT INTO poll_runs(started_at, status, task_id, trigger)
+        VALUES (?, 'running', ?, ?)
+        """,
+        (now, task_id, trigger),
     )
     conn.commit()
     return int(cur.lastrowid)
@@ -228,6 +282,88 @@ def finish_run(conn: sqlite3.Connection, run_id: int, status: str, now: str) -> 
         (status, now, run_id),
     )
     conn.commit()
+
+
+def has_fire(conn: sqlite3.Connection, task_id: str, slot: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM task_fires WHERE task_id = ? AND slot = ?",
+        (task_id, slot),
+    ).fetchone()
+    return row is not None
+
+
+def begin_fire(conn: sqlite3.Connection, task_id: str, slot: str, now: str) -> None:
+    conn.execute(
+        """
+        INSERT INTO task_fires(task_id, slot, started_at, status, error)
+        VALUES (?, ?, ?, 'running', '')
+        ON CONFLICT(task_id, slot) DO NOTHING
+        """,
+        (task_id, slot, now),
+    )
+    conn.commit()
+
+
+def finish_fire(
+    conn: sqlite3.Connection,
+    task_id: str,
+    slot: str,
+    status: str,
+    error: str,
+) -> None:
+    conn.execute(
+        """
+        UPDATE task_fires SET status = ?, error = ?
+        WHERE task_id = ? AND slot = ?
+        """,
+        (status, error, task_id, slot),
+    )
+    conn.commit()
+
+
+def list_recent_runs(conn: sqlite3.Connection, limit: int = 8) -> list[dict]:
+    runs = conn.execute(
+        """
+        SELECT id, started_at, finished_at, status, task_id, trigger
+        FROM poll_runs
+        ORDER BY started_at DESC, id DESC
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+    grouped: dict[int, list[dict]] = {int(row["id"]): [] for row in runs}
+    if grouped:
+        marks = ",".join("?" for _ in grouped)
+        feed_rows = conn.execute(
+            f"""
+            SELECT run_id, feed_id, status, error, item_count
+            FROM poll_run_feeds
+            WHERE run_id IN ({marks})
+            ORDER BY feed_id
+            """,
+            tuple(grouped),
+        ).fetchall()
+        for feed in feed_rows:
+            grouped[int(feed["run_id"])].append(
+                {
+                    "feed_id": feed["feed_id"],
+                    "status": feed["status"],
+                    "error": feed["error"],
+                    "item_count": feed["item_count"],
+                }
+            )
+    return [
+        {
+            "id": int(row["id"]),
+            "started_at": row["started_at"],
+            "finished_at": row["finished_at"],
+            "status": row["status"],
+            "task_id": row["task_id"],
+            "trigger": row["trigger"],
+            "feeds": grouped[int(row["id"])],
+        }
+        for row in runs
+    ]
 
 
 def record_feed(
