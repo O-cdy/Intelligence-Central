@@ -25,7 +25,7 @@ NEWAPI_KEYS = {
 BOARD_KEYS = {"title", "recent_days", "page_size", "attribute_filters", "flag"}
 FLAG_KEYS = {"enabled", "label"}
 LOG_KEYS = {"retention_days"}
-FEED_KEYS = {"id", "name", "url", "enabled"}
+FEED_KEYS = {"id", "name", "url", "enabled", "kind"}
 
 
 class ConfigError(Exception):
@@ -38,6 +38,7 @@ class FeedConfig:
     name: str
     url: str
     enabled: bool
+    kind: str
 
 
 @dataclass(frozen=True)
@@ -163,12 +164,16 @@ def load_config(path: Path) -> Config:
         enabled = _require(feed, "enabled", "feed")
         if not isinstance(enabled, bool):
             raise ConfigError("feed.enabled must be a boolean")
+        kind = feed.get("kind", "rss")
+        if not isinstance(kind, str) or not kind.strip():
+            raise ConfigError("feed.kind must be a string")
         feeds.append(
             FeedConfig(
                 id=feed_id,
                 name=_text(_require(feed, "name", "feed"), "feed.name"),
                 url=_text(_require(feed, "url", "feed"), "feed.url"),
                 enabled=enabled,
+                kind=kind.strip(),
             )
         )
 

@@ -15,9 +15,10 @@
   section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:16px; }
   .section-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:12px; }
   label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:13px; }
-  input, textarea { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; color:var(--text); background:#fff; }
+  input, textarea, select { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; color:var(--text); background:#fff; }
   textarea { min-height:180px; resize:vertical; }
   #sub-models { min-height:72px; }
+  #feed-probe-result:empty { display:none; }
   #model-catalog:empty { display:none; }
   #model-catalog { max-height:180px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:4px 10px; }
   #model-catalog label { flex-direction:row; align-items:center; gap:8px; color:var(--text); font-size:14px; padding:4px 0; }
@@ -75,18 +76,30 @@
   <section>
     <div class="section-head">
       <h2>订阅源</h2>
-      <span id="feed-count" class="muted"></span>
-    </div>
-    <div class="composer">
-      <div class="row">
-        <label class="grow">添加链接<input id="discover-url" placeholder="RSS、Atom，或带订阅链接的网页"></label>
-        <button type="button" id="discover" class="primary">识别</button>
+      <div class="actions">
+        <span id="feed-count" class="muted"></span>
+        <button type="button" id="new-feed" class="primary">新建</button>
       </div>
-      <div id="discover-result"></div>
     </div>
     <div id="feeds"></div>
     <p id="feed-note" class="note"></p>
   </section>
+  <dialog id="feed-dialog">
+    <form id="feed-form" class="stack">
+      <h3 id="feed-dialog-title">新建订阅源</h3>
+      <label>类型<select id="feed-kind"></select></label>
+      <label>名称<input id="feed-name"></label>
+      <label>地址<input id="feed-url" placeholder="https://example.com/rss"></label>
+      <div class="actions"><button type="button" id="feed-probe">测试连接</button></div>
+      <div id="feed-probe-result"></div>
+      <label class="check" id="feed-enabled-wrap"><input id="feed-enabled" type="checkbox">启用</label>
+      <p id="feed-dialog-note" class="note"></p>
+      <div class="actions">
+        <button type="button" id="feed-cancel">取消</button>
+        <button type="button" id="feed-save" class="primary">添加</button>
+      </div>
+    </form>
+  </dialog>
   <section>
     <div class="section-head">
       <h2>模型</h2>
@@ -146,9 +159,10 @@ const notes = {
   prompt: document.getElementById("prompt-note")
 };
 let feeds = [];
+let sourceTypes = [{kind: "rss", label: "RSS / Atom"}];
 let models = [];
-let editingId = "";
-let confirmingId = "";
+let feedDialogId = "";
+let feedConfirm = "";
 let confirmingModel = "";
 let dialogId = "";
 let defaults = {timeout_seconds: 60, max_tokens: 800, temperature: 0, retry_limit: 1};
@@ -191,6 +205,10 @@ function field(label, input) {
   return node;
 }
 
+function sourceLabel(kind) {
+  const found = sourceTypes.find(item => item.kind === kind);
+  return found ? found.label : kind;
+}
 function renderFeeds() {
   const root = document.getElementById("feeds");
   root.replaceChildren();
@@ -200,8 +218,7 @@ function renderFeeds() {
     return;
   }
   feeds.forEach(feed => {
-    if (feed.id === editingId) root.append(editorRow(feed));
-    else if (feed.id === confirmingId) root.append(confirmRow(feed));
+    if (feedConfirm === "stop:" + feed.id || feedConfirm === "delete:" + feed.id) root.append(feedConfirmRow(feed));
     else root.append(summaryRow(feed));
   });
 }
@@ -209,80 +226,153 @@ function summaryRow(feed) {
   const row = el("div", "feed");
   const main = el("div", "feed-main");
   const title = el("div", "feed-title");
-  title.append(el("strong", "", feed.name), el("span", feed.enabled ? "pill on" : "pill off", feed.enabled ? "启用中" : "已停用"));
+  title.append(
+    el("strong", "", feed.name),
+    el("span", "pill off", sourceLabel(feed.kind)),
+    el("span", feed.enabled ? "pill on" : "pill off", feed.enabled ? "启用中" : "已停用")
+  );
   const url = el("div", "feed-url muted", feed.url);
   url.title = feed.url;
-  main.append(title, el("div", "muted", feed.id), url);
+  main.append(title, url);
   const actions = el("div", "actions");
-  actions.append(button("编辑", "", () => {
-    editingId = feed.id;
-    confirmingId = "";
-    note(notes.feed, "");
-    renderFeeds();
-  }));
-  if (feed.enabled) {
-    actions.append(button("停用", "", () => {
-      confirmingId = feed.id;
-      editingId = "";
-      renderFeeds();
-    }));
-  } else {
-    actions.append(button("重新启用", "", () => enableFeed(feed)));
-  }
+  actions.append(button("编辑", "", () => openFeed(feed)));
+  if (feed.enabled) actions.append(button("停用", "", () => { feedConfirm = "stop:" + feed.id; renderFeeds(); }));
+  else actions.append(button("重新启用", "", () => enableFeed(feed)));
+  actions.append(button("删除", "", () => { feedConfirm = "delete:" + feed.id; renderFeeds(); }));
   row.append(main, actions);
   return row;
 }
-function editorRow(feed) {
-  const row = el("div", "feed editor");
-  const name = document.createElement("input");
-  name.value = feed.name;
-  const url = document.createElement("input");
-  url.value = feed.url;
-  const enabled = document.createElement("input");
-  enabled.type = "checkbox";
-  enabled.checked = !!feed.enabled;
-  const check = el("label", "check", "启用");
-  check.prepend(enabled);
-  const actions = el("div", "actions");
-  actions.append(
-    button("保存", "primary", () => saveFeed(feed.id, name.value, url.value, enabled.checked)),
-    button("取消", "", () => {
-      editingId = "";
-      renderFeeds();
-    })
-  );
-  row.append(field("名称", name), field("地址", url), check, actions);
-  return row;
-}
-function confirmRow(feed) {
+function feedConfirmRow(feed) {
+  const removing = feedConfirm === "delete:" + feed.id;
   const row = el("div", "feed confirm");
-  row.append(el("p", "", "停用「" + feed.name + "」后不再抓取。已经入库的新闻仍保留。"));
+  row.append(el("p", "", removing
+    ? "删除「" + feed.name + "」？已经入库的新闻仍保留，这个源不再抓取。"
+    : "停用「" + feed.name + "」后不再抓取。已经入库的新闻仍保留。"));
   const actions = el("div", "actions");
   actions.append(
-    button("确认停用", "warn", () => disableFeed(feed.id)),
-    button("取消", "", () => {
-      confirmingId = "";
-      renderFeeds();
-    })
+    button(removing ? "确认删除" : "确认停用", "warn", () => removing ? removeFeed(feed.id) : disableFeed(feed.id)),
+    button("取消", "", () => { feedConfirm = ""; renderFeeds(); })
   );
   row.append(actions);
   return row;
 }
-async function saveFeed(id, name, url, enabled) {
+function fillFeed(feed) {
+  feedDialogId = feed ? feed.id : "";
+  document.getElementById("feed-dialog-title").textContent = feed ? "编辑订阅源" : "新建订阅源";
+  const select = document.getElementById("feed-kind");
+  select.replaceChildren();
+  sourceTypes.forEach(item => {
+    const option = document.createElement("option");
+    option.value = item.kind;
+    option.textContent = item.label;
+    select.append(option);
+  });
+  select.value = feed && feed.kind ? feed.kind : (sourceTypes[0] ? sourceTypes[0].kind : "rss");
+  document.getElementById("feed-name").value = feed ? feed.name : "";
+  document.getElementById("feed-url").value = feed ? feed.url : "";
+  document.getElementById("feed-enabled-wrap").hidden = !feed;
+  document.getElementById("feed-enabled").checked = feed ? !!feed.enabled : true;
+  document.getElementById("feed-save").textContent = feed ? "保存" : "添加";
+  document.getElementById("feed-probe-result").replaceChildren();
+  note(document.getElementById("feed-dialog-note"), "");
+}
+function openFeed(feed) {
+  feedConfirm = "";
+  renderFeeds();
+  fillFeed(feed);
+  document.getElementById("feed-dialog").showModal();
+}
+function showProbe(data) {
+  const box = document.getElementById("feed-probe-result");
+  box.replaceChildren();
+  box.className = "preview";
+  box.append(el("p", data.accepted ? "" : "error", data.message || ""));
+  if (data.titles && data.titles.length) {
+    const list = document.createElement("ul");
+    data.titles.forEach(title => list.append(el("li", "", title)));
+    box.append(list);
+  }
+  (data.candidates || []).forEach(item => {
+    const pick = button(item.title || item.url, "", () => {
+      document.getElementById("feed-url").value = item.url;
+      const name = document.getElementById("feed-name");
+      if (!name.value.trim() && item.title && item.title !== item.url) name.value = item.title;
+      note(document.getElementById("feed-dialog-note"), "已填入这个订阅地址，可以再测试一次。");
+    });
+    const address = el("div", "url-line muted", item.url);
+    address.title = item.url;
+    const wrap = el("div", "candidate");
+    wrap.append(pick, address);
+    box.append(wrap);
+  });
+  const name = document.getElementById("feed-name");
+  if (!name.value.trim() && data.suggested_name) name.value = data.suggested_name;
+}
+async function probeFeed() {
+  const buttonNode = document.getElementById("feed-probe");
+  const url = document.getElementById("feed-url").value.trim();
+  if (!url) {
+    note(document.getElementById("feed-dialog-note"), "先填写地址", true);
+    return;
+  }
+  buttonNode.disabled = true;
+  buttonNode.textContent = "测试中";
+  note(document.getElementById("feed-dialog-note"), "");
   try {
-    await api("/api/feeds/update", {id, name, url, enabled});
-    editingId = "";
-    note(notes.feed, "源已保存");
+    const data = await api("/api/feeds/probe", {
+      kind: document.getElementById("feed-kind").value,
+      url
+    });
+    showProbe(data);
+  } catch (error) {
+    document.getElementById("feed-probe-result").replaceChildren();
+    note(document.getElementById("feed-dialog-note"), error.message, true);
+  } finally {
+    buttonNode.disabled = false;
+    buttonNode.textContent = "测试连接";
+  }
+}
+async function saveFeedDialog() {
+  const save = document.getElementById("feed-save");
+  save.disabled = true;
+  const payload = {
+    kind: document.getElementById("feed-kind").value,
+    name: document.getElementById("feed-name").value,
+    url: document.getElementById("feed-url").value,
+    enabled: document.getElementById("feed-enabled").checked
+  };
+  try {
+    if (feedDialogId) {
+      payload.id = feedDialogId;
+      await api("/api/feeds/update", payload);
+      note(notes.feed, "源已保存");
+    } else {
+      await api("/api/feeds", payload);
+      note(notes.feed, "源已保存");
+    }
+    document.getElementById("feed-dialog").close();
     await refreshFeeds();
   } catch (error) {
-    note(notes.feed, error.message, true);
+    note(document.getElementById("feed-dialog-note"), error.message, true);
+  } finally {
+    save.disabled = false;
   }
 }
 async function disableFeed(id) {
   try {
     await api("/api/feeds/disable", {id});
-    confirmingId = "";
+    feedConfirm = "";
     note(notes.feed, "源已停用，已抓到的新闻仍保留");
+    await refreshFeeds();
+  } catch (error) {
+    note(notes.feed, error.message, true);
+  }
+}
+async function removeFeed(id) {
+  try {
+    await api("/api/feeds/delete", {id});
+    feedConfirm = "";
+    note(notes.feed, "源已删除，已抓到的新闻仍保留");
     await refreshFeeds();
   } catch (error) {
     note(notes.feed, error.message, true);
@@ -290,7 +380,7 @@ async function disableFeed(id) {
 }
 async function enableFeed(feed) {
   try {
-    await api("/api/feeds/update", {id: feed.id, name: feed.name, url: feed.url, enabled: true});
+    await api("/api/feeds/update", {id: feed.id, name: feed.name, url: feed.url, enabled: true, kind: feed.kind});
     note(notes.feed, "源已重新启用");
     await refreshFeeds();
   } catch (error) {
@@ -306,6 +396,7 @@ async function readState() {
 async function refreshFeeds() {
   const data = await readState();
   feeds = data.feeds;
+  sourceTypes = data.source_types || sourceTypes;
   renderFeeds();
 }
 function renderModels() {
@@ -513,95 +604,16 @@ async function removeModel(id) {
   }
 }
 
-function clearDiscover() {
-  document.getElementById("discover-result").replaceChildren();
-}
-function showPreview(box, item) {
-  let preview = box.querySelector(".preview");
-  if (!preview) {
-    preview = el("div", "preview");
-    box.append(preview);
-  }
-  preview.replaceChildren(el("p", "muted", "正在读取最近标题…"));
-  api("/api/preview", {url: item.url}).then(data => {
-    preview.replaceChildren();
-    preview.append(el("p", "", data.titles.length ? "最近标题" : "这个源没有读到标题，仍可保存。"));
-    if (data.titles.length) {
-      const list = document.createElement("ul");
-      data.titles.forEach(title => list.append(el("li", "", title)));
-      preview.append(list);
-    }
-    const name = document.createElement("input");
-    name.value = item.title && item.title !== item.url ? item.title : "";
-    const actions = el("div", "actions");
-    const save = button("保存这个源", "primary", async () => {
-      save.disabled = true;
-      try {
-        await api("/api/feeds", {name: name.value, url: item.url});
-        document.getElementById("discover-url").value = "";
-        clearDiscover();
-        note(notes.feed, "源已保存");
-        await refreshFeeds();
-      } catch (error) {
-        note(notes.feed, error.message, true);
-        save.disabled = false;
-      }
-    });
-    actions.append(save, button("取消", "", clearDiscover));
-    preview.append(field("名称", name), actions);
-  }).catch(error => {
-    preview.replaceChildren();
-    note(notes.feed, error.message, true);
-  });
-}
-async function discover() {
-  const input = document.getElementById("discover-url");
-  const trigger = document.getElementById("discover");
-  const url = input.value.trim();
-  const box = document.getElementById("discover-result");
-  if (!url) {
-    note(notes.feed, "先粘贴链接", true);
-    return;
-  }
-  trigger.disabled = true;
-  trigger.textContent = "识别中";
-  clearDiscover();
-  note(notes.feed, "");
-  try {
-    const found = await api("/api/discover", {url});
-    if (found.kind === "none") {
-      box.append(el("p", "error", "这个页面没有订阅地址，未保存。"));
-      return;
-    }
-    found.candidates.forEach(item => {
-      const wrap = el("div", "candidate");
-      const pick = button(item.title || item.url, "", () => {
-        box.querySelectorAll("button").forEach(node => node.classList.remove("picked"));
-        pick.classList.add("picked");
-        showPreview(box, item);
-      });
-      const address = el("div", "url-line muted", item.url);
-      address.title = item.url;
-      wrap.append(pick, address);
-      box.append(wrap);
-    });
-    if (found.candidates.length === 1) {
-      box.querySelector("button").click();
-    }
-  } catch (error) {
-    note(notes.feed, error.message, true);
-  } finally {
-    trigger.disabled = false;
-    trigger.textContent = "识别";
-  }
-}
-
-document.getElementById("discover").onclick = discover;
-document.getElementById("discover-url").addEventListener("keydown", event => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    discover();
-  }
+document.getElementById("new-feed").onclick = () => openFeed(null);
+document.getElementById("feed-cancel").onclick = () => document.getElementById("feed-dialog").close();
+document.getElementById("feed-save").onclick = saveFeedDialog;
+document.getElementById("feed-probe").onclick = probeFeed;
+document.getElementById("feed-form").addEventListener("submit", event => {
+  event.preventDefault();
+  saveFeedDialog();
+});
+document.getElementById("feed-dialog").addEventListener("click", event => {
+  if (event.target.id === "feed-dialog") event.target.close();
 });
 document.getElementById("prompt-tabs").addEventListener("click", event => {
   const slot = event.target.dataset.slot;
@@ -675,6 +687,7 @@ document.getElementById("poll").onclick = async () => {
 };
 readState().then(data => {
   feeds = data.feeds;
+  sourceTypes = data.source_types || sourceTypes;
   models = data.models;
   defaults = data.defaults;
   renderFeeds();

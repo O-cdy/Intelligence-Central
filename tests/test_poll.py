@@ -193,6 +193,26 @@ def test_subscription_limits_are_sent_with_that_request(tmp_path: Path):
     assert body["temperature"] == 0.4
 
 
+def test_unknown_source_type_fails_only_that_feed(tmp_path: Path):
+    config = board_config(tmp_path)
+    feeds = (
+        replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True, kind="future"),
+        replace(config.feeds[1], id="b", name="源B", url=FEED_B, enabled=True),
+    )
+    config = replace(config, feeds=feeds)
+    net = FakeNet(
+        {FEED_A: (200, rss(ARTICLE)), FEED_B: (200, rss("https://example.com/other"))},
+        envelope(MODEL),
+    )
+    code = execute(config, client=net, environ={}, now="2026-11-09T03:00:00Z")
+    assert code == 0
+    snapshot = json.loads((tmp_path / "board-data.json").read_text(encoding="utf-8"))
+    assert snapshot["failed_feeds"][0]["id"] == "a"
+    assert "还没有这个源类型" in snapshot["failed_feeds"][0]["error"]
+    conn = connect(config.database)
+    assert conn.execute("SELECT COUNT(*) AS n FROM items").fetchone()["n"] == 1
+
+
 def test_bad_config_and_held_lock_exit_before_work(tmp_path: Path):
     (tmp_path / "config.yaml").write_text("extra: 1\n", encoding="utf-8")
     assert main(["poll"], cwd=tmp_path, environ={}) == 2

@@ -19,6 +19,7 @@ from news_board.overlay import (
     read_model_keys,
     write_model_key,
 )
+from news_board.sources import UnknownSource, get_source
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -200,10 +201,50 @@ def test_list_models_uses_the_typed_or_saved_key(tmp_path: Path):
         app.list_models({"base_url": "https://missing.example/v1", "api_key": "typed-secret"})
 
 
+def test_feed_probe_reports_the_connection_and_delete_keeps_the_list_honest(tmp_path: Path):
+    root = tmp_path
+    (root / "templates").mkdir()
+    (root / "prompts").mkdir()
+    shutil.copy(ROOT / "config.yaml", root / "config.yaml")
+    shutil.copy(ROOT / "templates" / "admin.html", root / "templates" / "admin.html")
+    for name in ("translate.md", "brief.md", "score.md", "analyze.md"):
+        shutil.copy(ROOT / "prompts" / name, root / "prompts" / name)
+
+    def client(method, url, *, timeout, headers, data=None):
+        assert method == "GET"
+        if url.endswith("/desk"):
+            return 200, PAGE
+        if "down" in url:
+            return 503, b""
+        return 200, ATOM
+
+    app = AdminApp(root, client=client)
+    assert app.state()["source_types"] == [{"kind": "rss", "label": "RSS / Atom"}]
+    assert app.state()["feeds"][0]["kind"] == "rss"
+    found = app.probe_feed({"url": "https://alerts.example.com/atom"})
+    assert found["accepted"] is True
+    assert found["titles"] == ["Quake"]
+    assert "连接成功" in found["message"]
+    linked = app.probe_feed({"url": "https://news.example.com/desk"})
+    assert linked["accepted"] is False
+    assert linked["candidates"][0]["url"] == "https://news.example.com/rss.xml"
+    down = app.probe_feed({"url": "https://down.example/rss"})
+    assert down["connected"] is False
+    assert down["message"] == "连接失败：HTTP 503"
+    with pytest.raises(UnknownSource):
+        get_source("html")
+    app.save_feed({"name": "甲", "url": "https://alerts.example.com/atom", "kind": "rss"})
+    added = next(item for item in app.state()["feeds"] if item["name"] == "甲")
+    assert added["kind"] == "rss"
+    app.remove_feed({"id": added["id"]})
+    assert all(item["id"] != added["id"] for item in app.state()["feeds"])
+
+
 def test_admin_page_has_poll_button_and_no_external_script():
     page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
     assert "立即抓取" in page
     assert "新建" in page
+    assert "测试连接" in page
     assert "获取可用模型" in page
     assert "超时秒数" in page
     assert "保存参数" not in page

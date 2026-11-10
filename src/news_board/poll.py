@@ -8,7 +8,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import analyze, extract, feeds, http, render, store
+from . import analyze, extract, http, render, store
 from .analyze import compose_prompt
 from .config import Config, ConfigError, load_config
 from .overlay import (
@@ -19,6 +19,7 @@ from .overlay import (
     load_overlay,
     read_model_keys,
 )
+from .sources import UnknownSource, get_source
 
 EXIT_OK = 0
 EXIT_ERROR = 2
@@ -199,7 +200,11 @@ def execute(
                 status, body = _get(client, cache, feed.url, config.timeout_seconds, headers)
                 if status != 200:
                     raise http.HttpFailure(f"HTTP {status}")
-                items = _newest(feeds.parse_rss(body, feed.url), config.max_items_per_feed)
+                try:
+                    source = get_source(feed.kind)
+                except UnknownSource as exc:
+                    raise http.HttpFailure(str(exc)) from exc
+                items = _newest(source.parse(body, feed.url), config.max_items_per_feed)
                 for item in items:
                     item["feed_id"] = feed.id
                     item_id = store.upsert_item(conn, item, now)

@@ -123,16 +123,38 @@ def effective_prompts(root: Path, overlay: dict) -> dict[str, str]:
     return prompts
 
 
+def _feed_kind(value) -> str:
+    if not isinstance(value, str) or not value.strip():
+        return "rss"
+    return value.strip()
+
+
+def _feed_record(row: dict) -> dict:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "url": row["url"],
+        "enabled": bool(row.get("enabled", True)),
+        "kind": _feed_kind(row.get("kind")),
+    }
+
+
 def feed_rows(config: Config, overlay: dict) -> list[dict]:
     if overlay.get("feeds") is None:
         return [
-            {"id": feed.id, "name": feed.name, "url": feed.url, "enabled": feed.enabled}
+            {
+                "id": feed.id,
+                "name": feed.name,
+                "url": feed.url,
+                "enabled": feed.enabled,
+                "kind": feed.kind,
+            }
             for feed in config.feeds
         ]
-    return [dict(feed) for feed in overlay["feeds"]]
+    return [_feed_record(feed) for feed in overlay["feeds"]]
 
 
-def add_feed(feeds: list[dict], *, name: str, url: str) -> list[dict]:
+def add_feed(feeds: list[dict], *, name: str, url: str, kind: str = "rss") -> list[dict]:
     clean_name = name.strip()
     if not clean_name:
         raise OverlayError("名称不能为空")
@@ -143,11 +165,20 @@ def add_feed(feeds: list[dict], *, name: str, url: str) -> list[dict]:
         if canonicalize(feed["url"]) == canonical:
             raise OverlayError("这个订阅地址已经存在")
     feed_id = propose_feed_id(canonical, {feed["id"] for feed in feeds})
-    return [*feeds, {"id": feed_id, "name": clean_name, "url": canonical, "enabled": True}]
+    return [
+        *feeds,
+        {
+            "id": feed_id,
+            "name": clean_name,
+            "url": canonical,
+            "enabled": True,
+            "kind": _feed_kind(kind),
+        },
+    ]
 
 
 def update_feed(
-    feeds: list[dict], *, feed_id: str, name: str, url: str, enabled: bool
+    feeds: list[dict], *, feed_id: str, name: str, url: str, enabled: bool, kind: str = "rss"
 ) -> list[dict]:
     clean_name = name.strip()
     if not clean_name:
@@ -163,9 +194,22 @@ def update_feed(
             continue
         found = True
         updated.append(
-            {"id": feed_id, "name": clean_name, "url": canonical, "enabled": bool(enabled)}
+            {
+                "id": feed_id,
+                "name": clean_name,
+                "url": canonical,
+                "enabled": bool(enabled),
+                "kind": _feed_kind(kind),
+            }
         )
     if not found:
+        raise OverlayError("找不到这个源")
+    return updated
+
+
+def delete_feed(feeds: list[dict], feed_id: str) -> list[dict]:
+    updated = [feed for feed in feeds if feed["id"] != feed_id]
+    if len(updated) == len(feeds):
         raise OverlayError("找不到这个源")
     return updated
 
@@ -195,6 +239,7 @@ def apply_overlay(config: Config, overlay: dict) -> Config:
                     name=feed["name"],
                     url=feed["url"],
                     enabled=bool(feed["enabled"]),
+                    kind=_feed_kind(feed.get("kind")),
                 )
                 for feed in overlay["feeds"]
             ),

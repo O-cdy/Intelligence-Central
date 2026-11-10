@@ -17,6 +17,7 @@ from .overlay import (
     add_feed,
     clean_base_url,
     delete_endpoint,
+    delete_feed,
     disable_feed,
     effective_prompts,
     endpoint_rows,
@@ -34,6 +35,7 @@ from .overlay import (
     write_model_key,
 )
 from .poll import main as poll_main
+from .sources import UnknownSource, get_source, source_types
 
 HOST = "127.0.0.1"
 PORT = 8766
@@ -93,6 +95,7 @@ class AdminApp:
         return {
             "ok": True,
             "feeds": feed_rows(config, overlay),
+            "source_types": source_types(),
             "models": public_endpoints(rows, read_model_keys(self.root)),
             "defaults": public_limits(config, overlay),
             "prompts": effective_prompts(self.root, overlay),
@@ -114,6 +117,31 @@ class AdminApp:
         items = parse_rss(body, url)
         return {"ok": True, "titles": [item["title"] for item in items[:5]]}
 
+    def _kind(self, payload: dict) -> str:
+        kind = str(payload.get("kind") or "rss").strip() or "rss"
+        get_source(kind)
+        return kind
+
+    def probe_feed(self, payload: dict) -> dict:
+        source = get_source(self._kind(payload))
+        url = str(payload.get("url") or "").strip()
+        if not url.startswith(("http://", "https://")):
+            raise OverlayError("订阅地址需要以 http:// 或 https:// 开头")
+        try:
+            status, body = self._get(url)
+        except http.HttpFailure as exc:
+            return {
+                "ok": True,
+                "kind": source.kind,
+                "connected": False,
+                "accepted": False,
+                "message": f"连接失败：{exc}",
+                "titles": [],
+                "candidates": [],
+                "suggested_name": "",
+            }
+        return {"ok": True, "kind": source.kind, **source.describe(status, body, url)}
+
     def save_feed(self, payload: dict) -> dict:
         config = self._config()
         overlay = load_overlay(self.root)
@@ -121,6 +149,7 @@ class AdminApp:
             feed_rows(config, overlay),
             name=payload.get("name", ""),
             url=payload.get("url", ""),
+            kind=self._kind(payload),
         )
         overlay["feeds"] = feeds
         save_overlay(self.root, overlay)
@@ -135,7 +164,16 @@ class AdminApp:
             name=payload.get("name", ""),
             url=payload.get("url", ""),
             enabled=bool(payload.get("enabled")),
+            kind=self._kind(payload),
         )
+        overlay["feeds"] = feeds
+        save_overlay(self.root, overlay)
+        return {"ok": True}
+
+    def remove_feed(self, payload: dict) -> dict:
+        config = self._config()
+        overlay = load_overlay(self.root)
+        feeds = delete_feed(feed_rows(config, overlay), str(payload.get("id") or ""))
         overlay["feeds"] = feeds
         save_overlay(self.root, overlay)
         return {"ok": True}
@@ -312,6 +350,8 @@ def make_handler(app: AdminApp):
                 "/api/feeds": lambda: app.save_feed(payload),
                 "/api/feeds/update": lambda: app.save_feed_edit(payload),
                 "/api/feeds/disable": lambda: app.stop_feed(payload),
+                "/api/feeds/delete": lambda: app.remove_feed(payload),
+                "/api/feeds/probe": lambda: app.probe_feed(payload),
                 "/api/models": lambda: app.save_model(payload),
                 "/api/models/update": lambda: app.save_model_edit(payload),
                 "/api/models/disable": lambda: app.stop_model(payload),
@@ -329,7 +369,7 @@ def make_handler(app: AdminApp):
                 return
             try:
                 self._json(action())
-            except (OverlayError, ConfigError, ValueError, http.HttpFailure) as exc:
+            except (OverlayError, ConfigError, ValueError, http.HttpFailure, UnknownSource) as exc:
                 self._json({"ok": False, "error": str(exc)}, 400)
 
         def log_message(self, fmt: str, *args) -> None:
