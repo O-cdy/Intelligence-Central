@@ -5,71 +5,148 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>新闻看板</title>
 <style>
-  :root { --bg:#f3f5f8; --card:#fff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0; --accent:#2563eb; }
+  :root {
+    --bg:#f3efe6; --card:#fffdf8; --ink:#1c1915; --muted:#7a7166; --line:#e4d9c8;
+    --accent:#9f3d2b; --pill:#2c2824; --ok:#3f6212; --okbg:#eef6d8;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Segoe UI","Microsoft YaHei",sans-serif; }
-  header, main, footer { width:min(1280px, calc(100% - 32px)); margin:0 auto; }
-  header { padding:20px 0 8px; }
-  h1 { margin:0; font-size:22px; }
-  .sub { color:var(--muted); margin-top:4px; }
-  .filters { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; align-items:end; }
-  label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:12px; }
-  select, input[type=date] { height:34px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--text); padding:0 8px; }
-  .chips { display:flex; gap:6px; }
-  button { border:1px solid var(--line); background:#fff; border-radius:8px; height:34px; padding:0 12px; cursor:pointer; color:var(--text); }
-  button.active, button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
-  .check { flex-direction:row; align-items:center; height:34px; gap:6px; }
-  main { display:grid; grid-template-columns: 360px 1fr; gap:16px; align-items:start; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
-  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
-  .stat b { display:block; font-size:22px; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 "Palatino Linotype","Songti SC","Microsoft YaHei",serif; }
+  button, input, select { font:inherit; color:inherit; }
+  .shell { display:grid; grid-template-columns:248px minmax(0,1fr); min-height:100vh; }
+  .rail { position:sticky; top:0; height:100vh; overflow:auto; padding:22px 16px 28px; background:#f7f3eb; border-right:1px solid var(--line); }
+  .brand { display:flex; gap:10px; align-items:flex-start; padding:0 6px 16px; }
+  .mark { width:36px; height:36px; display:grid; place-items:center; border:1px solid var(--accent); color:var(--accent); flex:none; }
+  .brand div { min-width:0; }
+  .brand strong { display:block; font-size:18px; font-weight:600; letter-spacing:.04em; }
+  .brand span, .quiet { color:var(--muted); font-size:12px; }
+  .nav-label { margin:16px 8px 6px; color:#9a9084; font-size:12px; letter-spacing:.14em; }
+  .nav-list { display:flex; flex-direction:column; gap:2px; }
+  .nav-list button { width:100%; display:flex; align-items:center; gap:8px; text-align:left; height:36px; border:0; background:transparent; border-radius:10px; padding:0 10px; cursor:pointer; }
+  .nav-list button.on { background:#ebe4d6; }
+  .nav-list svg { width:18px; height:18px; flex:none; }
+  .geo { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(220px,.8fr); gap:16px; margin-top:8px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
+  .stat b { display:block; font-size:22px; font-weight:600; }
   .stat span { color:var(--muted); font-size:12px; }
-  svg { width:100%; height:auto; background:#e8eef6; border-radius:10px; }
+  svg { width:100%; height:auto; background:#efe6d8; border-radius:10px; }
   .dot { cursor:pointer; }
-  .rank { margin-top:12px; }
-  .rank button { width:100%; display:flex; justify-content:space-between; margin-top:6px; }
-  .day { margin:18px 0 8px; font-size:15px; }
-  .item { border:1px solid var(--line); border-radius:12px; padding:14px; margin-top:10px; }
-  .item h2 { margin:8px 0; font-size:18px; }
-  .card-top, .card-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-  .time { color:var(--muted); min-width:44px; }
-  .score { margin-left:auto; color:var(--muted); }
+  .rank { margin-top:10px; }
+  .rank strong { font-size:13px; }
+  .rank button { width:100%; display:flex; justify-content:space-between; margin-top:2px; height:32px; border:0; background:transparent; border-radius:8px; padding:0 8px; cursor:pointer; }
+  .filters { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:end; margin:4px 0 8px; }
+  .filters label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:12px; min-width:148px; }
+  .filters select, .filters input[type=date] { height:34px; border:1px solid var(--line); border-radius:8px; background:#fff; padding:0 8px; }
+  .check { flex-direction:row !important; align-items:center; min-width:0 !important; color:var(--ink); font-size:14px; gap:6px; height:34px; }
+  .check input { width:auto; }
+  .workspace { min-width:0; padding:28px 36px 48px; }
+  .top { display:flex; justify-content:space-between; gap:16px; align-items:flex-end; }
+  h1 { margin:0; font-size:28px; font-weight:600; letter-spacing:.02em; }
+  .tools { display:flex; gap:8px; align-items:center; }
+  .search { display:flex; align-items:center; gap:8px; height:36px; padding:0 12px; border:1px solid var(--line); border-radius:999px; background:#fff; min-width:220px; }
+  .search input { border:0; outline:0; width:160px; background:transparent; }
+  kbd { border:1px solid var(--line); border-radius:4px; padding:0 5px; color:var(--muted); font-size:12px; }
+  .lang { display:flex; padding:2px; border-radius:999px; background:#efe8dc; }
+  .lang button { border:0; background:transparent; height:30px; border-radius:999px; padding:0 12px; cursor:pointer; }
+  .lang button.on { background:#fff; }
+  .pills { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 8px; }
+  .pills button { height:32px; padding:0 14px; border:0; border-radius:999px; background:#efe8dc; cursor:pointer; }
+  .pills button.on { background:var(--pill); color:#f6f1e7; }
+  .day { display:flex; align-items:baseline; gap:10px; margin:22px 0 12px; font-size:20px; font-weight:600; }
+  .day em { font-style:normal; color:var(--muted); font-size:13px; font-weight:400; }
+  .entry { display:grid; grid-template-columns:64px minmax(0,1fr); gap:8px; margin-top:10px; }
+  .time { color:var(--muted); padding-top:16px; font-variant-numeric:tabular-nums; }
+  .item { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px 12px; }
+  .card-top { display:flex; gap:8px; align-items:center; }
+  .source { color:var(--muted); font-size:13px; }
+  .score { margin-left:auto; border:1px solid var(--line); border-radius:999px; padding:1px 8px; color:var(--muted); font-size:12px; white-space:nowrap; }
+  .item h2 { margin:6px 0; font-size:18px; font-weight:600; letter-spacing:.01em; }
   .brief { margin:0 0 8px; }
-  a.cta { color:var(--accent); text-decoration:none; }
-  .meta { color:var(--muted); font-size:12px; display:flex; gap:10px; flex-wrap:wrap; }
-  .badge { background:#dbeafe; color:#1d4ed8; border-radius:999px; padding:1px 8px; }
-  .warn { color:#b45309; }
-  .pager { display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:12px; }
-  footer { color:var(--muted); font-size:12px; padding:16px 0 28px; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; }
+  .tag, .badge, .warn { font-size:12px; border-radius:999px; padding:1px 8px; background:#f3eee6; color:#5c564c; }
+  .badge { background:var(--okbg); color:var(--ok); }
+  .warn { background:#fff1e6; color:#9a3412; }
+  a.cta { color:var(--accent); text-decoration:none; font-size:14px; }
+  .card-actions { margin-top:8px; }
+  .empty { color:var(--muted); }
+  .pager { display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:16px; }
+  .pager button { height:32px; padding:0 12px; border:1px solid var(--line); background:#fff; border-radius:999px; cursor:pointer; }
+  .pager button:disabled { opacity:.45; cursor:default; }
+  footer { color:var(--muted); font-size:12px; padding-top:18px; }
+  @media (max-width: 900px) {
+    .shell { grid-template-columns:1fr; }
+    .rail { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); }
+    .workspace { padding:18px 16px 32px; }
+    .top { flex-direction:column; align-items:stretch; }
+    .search { min-width:0; }
+    .search input { width:100%; }
+    .entry { grid-template-columns:1fr; }
+    .time { padding-top:0; }
+    .geo { grid-template-columns:1fr; }
+    .nav-list { flex-direction:row; flex-wrap:wrap; }
+    .nav-list button { width:auto; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1 id="board-title"></h1>
-  <div class="sub" id="updated"></div>
-  <div class="sub">卡片时间均为北京时间</div>
-  <div class="filters" id="filters"></div>
-</header>
-<main>
-  <section class="card">
-    <div class="stats">
-      <div class="stat"><b id="count">0</b><span>当前条数</span></div>
-      <div class="stat" id="flag-stat"><b id="flag-count">0%</b><span id="flag-label"></span></div>
+<div class="shell">
+  <aside class="rail">
+    <div class="brand">
+      <span class="mark">报</span>
+      <div>
+        <strong id="board-title"></strong>
+        <span id="updated"></span>
+      </div>
     </div>
-    <svg id="world-map" viewBox="0 0 360 180" role="img" aria-label="世界地图"></svg>
-    <div class="rank" id="ranking"></div>
-  </section>
-  <section class="card">
-    <div id="list"></div>
-    <div class="pager" id="pager"></div>
-  </section>
-</main>
-<footer id="footer"></footer>
+    <p class="nav-label">动态</p>
+    <nav class="nav-list" id="ranges">
+      <button type="button" data-range="today"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg><span>今日</span></button>
+      <button type="button" data-range="recent" id="range-recent"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>近7日</span></button>
+      <button type="button" data-range="all"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h10"/></svg><span>全部</span></button>
+    </nav>
+    <p class="nav-label">查看</p>
+    <nav class="nav-list">
+      <button type="button" id="nav-geo" data-view="geo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.4 2.5 13.6 0 16M12 4c-2.5 2.4-2.5 13.6 0 16"/></svg><span>分布</span></button>
+    </nav>
+  </aside>
+  <div class="workspace">
+    <header class="top">
+      <div>
+        <h1 id="view-heading">全部动态</h1>
+        <p class="quiet" id="view-note"></p>
+      </div>
+      <div class="tools">
+        <label class="search"><input id="query" type="search" placeholder="搜索标题、摘要" aria-label="搜索标题、摘要"><kbd>/</kbd></label>
+        <div class="lang" id="lang">
+          <button type="button" data-lang="zh">译文</button>
+          <button type="button" data-lang="src">原文</button>
+        </div>
+      </div>
+    </header>
+    <div class="pills" id="pills"></div>
+    <div class="filters" id="filters"></div>
+    <section class="geo" id="geo-view" hidden>
+      <div class="panel">
+        <div class="stats">
+          <div class="stat"><b id="count">0</b><span>当前条数</span></div>
+          <div class="stat" id="flag-stat"><b id="flag-count">0%</b><span id="flag-label"></span></div>
+        </div>
+        <svg id="world-map" viewBox="0 0 360 180" role="img" aria-label="世界地图"></svg>
+      </div>
+      <div class="panel rank" id="ranking"></div>
+    </section>
+    <section id="feed-view">
+      <div id="list"></div>
+      <div class="pager" id="pager"></div>
+    </section>
+    <footer id="footer"></footer>
+  </div>
+</div>
 <script id="board-data" type="application/json">__BOARD_DATA__</script>
 <script>
 const snapshot = JSON.parse(document.getElementById("board-data").textContent);
 const CONTINENTS = ["亚洲", "欧洲", "非洲", "北美洲", "南美洲", "大洋洲", "未解析"];
+const WEEKS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 const state = {
   continent: "",
   country: "",
@@ -81,6 +158,8 @@ const state = {
   lang: "zh",
   high: false,
   undated: false,
+  query: "",
+  view: "feed",
   page: 1
 };
 
@@ -95,6 +174,8 @@ function readHash() {
   state.lang = params.get("lang") === "src" ? "src" : "zh";
   state.high = params.get("high") === "1";
   state.undated = params.get("undated") === "1";
+  state.query = params.get("q") || "";
+  state.view = params.get("view") === "geo" ? "geo" : "feed";
   state.page = Number(params.get("page") || "1") || 1;
   state.attributes = {};
   (snapshot.attribute_filters || []).forEach(key => {
@@ -113,6 +194,8 @@ function writeHash() {
   if (state.lang === "src") params.set("lang", "src");
   if (state.high) params.set("high", "1");
   if (state.undated) params.set("undated", "1");
+  if (state.query.trim()) params.set("q", state.query.trim());
+  if (state.view === "geo") params.set("view", "geo");
   if (state.page > 1) params.set("page", String(state.page));
   Object.keys(state.attributes).forEach(key => {
     if (state.attributes[key]) params.set("attr_" + key, state.attributes[key]);
@@ -128,6 +211,17 @@ function unresolved(item) {
   return !item.country_code || item.country_code === "UN" || item.continent === "未解析";
 }
 
+function cardTitle(item) {
+  if (state.lang === "src") return item.title || item.title_zh || "";
+  return item.title_zh || item.title || "";
+}
+
+function cardBrief(item) {
+  if (state.lang === "src") return item.summary || "";
+  if (item.summary_zh) return item.summary_zh;
+  return item.status === "ok" ? "" : "这条还没有中文要点";
+}
+
 function visible(item) {
   if (state.continent && item.continent !== state.continent) return false;
   if (state.country === "UNRESOLVED" && !unresolved(item)) return false;
@@ -136,6 +230,11 @@ function visible(item) {
   if (state.high && !(Number(item.score) >= 3)) return false;
   for (const key of Object.keys(state.attributes)) {
     if (state.attributes[key] && String((item.attributes || {})[key] || "") !== state.attributes[key]) return false;
+  }
+  const query = state.query.trim().toLowerCase();
+  if (query) {
+    const blob = [cardTitle(item), cardBrief(item), item.source_name, item.country_name].join(" ").toLowerCase();
+    if (!blob.includes(query)) return false;
   }
   if (!item.published_date) return state.undated;
   if (state.range === "all" && !state.start && !state.end) return true;
@@ -159,8 +258,7 @@ function shift(iso, days) {
 function options(values, selected, allLabel) {
   const unique = [...new Set(values.filter(Boolean))].sort();
   return [`<option value="">${allLabel}</option>`].concat(unique.map(value => {
-    const label = value;
-    return `<option value="${escapeAttr(value)}"${value === selected ? " selected" : ""}>${escapeHtml(label)}</option>`;
+    return `<option value="${escapeAttr(value)}"${value === selected ? " selected" : ""}>${escapeHtml(value)}</option>`;
   })).join("");
 }
 
@@ -168,12 +266,21 @@ function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
 }
 function escapeAttr(value) { return escapeHtml(value); }
+function updatedText(iso) {
+  const date = new Date(String(iso).replace("Z", "+00:00"));
+  if (Number.isNaN(date.getTime())) return "最近更新 " + iso;
+  const local = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+  const hh = String(local.getUTCHours()).padStart(2, "0");
+  const mm = String(local.getUTCMinutes()).padStart(2, "0");
+  return "更新 " + (local.getUTCMonth() + 1) + "月" + local.getUTCDate() + "日 " + hh + ":" + mm;
+}
+
+function filterLabel(key) {
+  return { news_type: "新闻类型", province: "省", city: "市", district: "区" }[key] || key;
+}
 
 function drawFilters() {
   const items = snapshot.items;
-  const continents = [`<option value="">全部大洲</option>`].concat(CONTINENTS.map(name =>
-    `<option value="${escapeAttr(name)}"${name === state.continent ? " selected" : ""}>${escapeHtml(name)}</option>`
-  )).join("");
   const countryPool = items.filter(item => item.country_code && (!state.continent || item.continent === state.continent));
   const countryOptions = [`<option value="">全部国家</option>`].concat(
     [...new Map(countryPool.map(item => [item.country_code, item.country_name])).entries()]
@@ -184,36 +291,19 @@ function drawFilters() {
   const attributeHtml = (snapshot.attribute_filters || []).map(key => {
     const values = items.map(item => (item.attributes || {})[key]).filter(Boolean).map(String);
     const current = state.attributes[key] || "";
-    return `<label>${escapeHtml(key)}<select data-attr="${escapeAttr(key)}">${options(values, current, "全部")}</select></label>`;
+    return `<label>${escapeHtml(filterLabel(key))}<select data-attr="${escapeAttr(key)}">${options(values, current, "全部")}</select></label>`;
   }).join("");
   document.getElementById("filters").innerHTML = `
-    <label>大洲<select id="continent">${continents}</select></label>
     <label>国家<select id="country">${countryOptions}</select></label>
     <label>开始<input id="start" type="date" value="${escapeAttr(state.start)}"></label>
     <label>结束<input id="end" type="date" value="${escapeAttr(state.end)}"></label>
-    <div class="chips">
-      <button type="button" data-range="today" class="${state.range === "today" ? "active" : ""}">今日</button>
-      <button type="button" data-range="recent" class="${state.range === "recent" ? "active" : ""}">近${snapshot.recent_days}日</button>
-      <button type="button" data-range="all" class="${state.range === "all" ? "active" : ""}">全部</button>
-    </div>
     ${attributeHtml}
-    <div class="chips">
-      <button type="button" data-lang="zh" class="${state.lang === "zh" ? "active" : ""}">译文</button>
-      <button type="button" data-lang="src" class="${state.lang === "src" ? "active" : ""}">原文</button>
-    </div>
     ${snapshot.flag_label ? `<label class="check"><input id="storage" type="checkbox" ${state.storage ? "checked" : ""}>只看${escapeHtml(snapshot.flag_label)}</label>` : ""}
     <label class="check"><input id="high" type="checkbox" ${state.high ? "checked" : ""}>只看高分</label>
     <label class="check"><input id="undated" type="checkbox" ${state.undated ? "checked" : ""}>包含未注明日期</label>`;
-  document.getElementById("continent").onchange = (event) => { state.continent = event.target.value; state.page = 1; render(); };
   document.getElementById("country").onchange = (event) => { state.country = event.target.value; state.page = 1; render(); };
   document.getElementById("start").onchange = (event) => { state.start = event.target.value; state.range = "custom"; state.page = 1; render(); };
   document.getElementById("end").onchange = (event) => { state.end = event.target.value; state.range = "custom"; state.page = 1; render(); };
-  document.querySelectorAll("[data-range]").forEach(button => button.onclick = () => {
-    state.range = button.dataset.range; state.start = ""; state.end = ""; state.page = 1; render();
-  });
-  document.querySelectorAll("[data-lang]").forEach(button => button.onclick = () => {
-    state.lang = button.dataset.lang; render();
-  });
   document.querySelectorAll("[data-attr]").forEach(select => select.onchange = () => {
     state.attributes[select.dataset.attr] = select.value; state.page = 1; render();
   });
@@ -221,6 +311,17 @@ function drawFilters() {
   if (storage) storage.onchange = (event) => { state.storage = event.target.checked; state.page = 1; render(); };
   document.getElementById("high").onchange = (event) => { state.high = event.target.checked; state.page = 1; render(); };
   document.getElementById("undated").onchange = (event) => { state.undated = event.target.checked; state.page = 1; render(); };
+}
+
+function drawPills() {
+  const names = [""].concat(CONTINENTS);
+  document.getElementById("pills").innerHTML = names.map(name => {
+    const on = state.continent === name;
+    return `<button type="button" class="${on ? "on" : ""}" data-continent="${escapeAttr(name)}">${escapeHtml(name || "全部")}</button>`;
+  }).join("");
+  document.querySelectorAll("#pills [data-continent]").forEach(button => button.onclick = () => {
+    state.continent = button.dataset.continent; state.page = 1; render();
+  });
 }
 
 function project(lat, lon) {
@@ -239,11 +340,11 @@ function drawMap(items) {
   const dots = [...counts.values()].map(row => {
     const [x, y] = project(row.item.lat, row.item.lon);
     const radius = Math.min(10, 3 + row.count);
-    return `<circle class="dot" data-country="${escapeAttr(row.item.country_code)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${radius}" fill="#2563eb" fill-opacity="0.75"><title>${escapeHtml(row.item.country_name)} ${row.count}</title></circle>`;
+    return `<circle class="dot" data-country="${escapeAttr(row.item.country_code)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${radius}" fill="#9f3d2b" fill-opacity="0.8"><title>${escapeHtml(row.item.country_name)} ${row.count}</title></circle>`;
   }).join("");
   document.getElementById("world-map").innerHTML = `
-    <rect width="360" height="180" fill="#dbe7f3"></rect>
-    <ellipse cx="180" cy="90" rx="168" ry="78" fill="#f8fbff" stroke="#cbd5e1"></ellipse>
+    <rect width="360" height="180" fill="#efe6d8"></rect>
+    <ellipse cx="180" cy="90" rx="168" ry="78" fill="#fffdf8" stroke="#e4d9c8"></ellipse>
     ${dots}`;
   document.querySelectorAll(".dot").forEach(dot => dot.onclick = () => {
     state.country = dot.dataset.country; state.page = 1; render();
@@ -281,15 +382,10 @@ function otherAttributeText(item) {
     .map(([key, value]) => `${key}：${value}`);
 }
 
-function cardTitle(item) {
-  if (state.lang === "src") return item.title || item.title_zh || "";
-  return item.title_zh || item.title || "";
-}
-
-function cardBrief(item) {
-  if (state.lang === "src") return item.summary || "";
-  if (item.summary_zh) return item.summary_zh;
-  return item.status === "ok" ? "" : "这条还没有中文要点";
+function dayLabel(iso) {
+  if (!iso || iso === "未注明日期") return "未注明日期";
+  const date = new Date(iso + "T00:00:00Z");
+  return `${date.getUTCMonth() + 1}月${date.getUTCDate()}日 ${WEEKS[date.getUTCDay()]}`;
 }
 
 function drawList(items) {
@@ -297,31 +393,51 @@ function drawList(items) {
   const pages = Math.max(1, Math.ceil(items.length / size));
   state.page = Math.min(state.page, pages);
   const slice = items.slice((state.page - 1) * size, state.page * size);
+  const dayCount = new Map();
+  items.forEach(item => {
+    const day = item.published_date || "未注明日期";
+    dayCount.set(day, (dayCount.get(day) || 0) + 1);
+  });
   let lastDay = "";
   const html = slice.map(item => {
     const day = item.published_date || "未注明日期";
-    const heading = day === lastDay ? "" : `<h3 class="day">${escapeHtml(day)}</h3>`;
+    const heading = day === lastDay ? "" : `<h3 class="day"><span>${escapeHtml(dayLabel(day))}</span><em>${dayCount.get(day) || 0} 条</em></h3>`;
     lastDay = day;
-    const badges = [];
-    if (snapshot.flag_label && item.storage_positive) badges.push(`<span class="badge">${escapeHtml(snapshot.flag_label)}</span>`);
-    if (item.status !== "ok") badges.push(`<span class="warn">未解析</span>`);
-    if (item.body_status === "partial") badges.push(`<span class="warn">正文未取到</span>`);
-    const known = knownAttributeText(item).map(escapeHtml).join(" · ");
-    const other = otherAttributeText(item).map(escapeHtml).join(" · ");
-    const knownHtml = known ? `<div class="meta">${known}</div>` : "";
-    const otherHtml = other ? `<div class="meta">其他属性 ${other}</div>` : "";
+    const tags = [];
+    if (item.country_name) tags.push(`<span class="tag">${escapeHtml(item.country_name)}</span>`);
+    knownAttributeText(item).forEach(text => tags.push(`<span class="tag">${escapeHtml(text)}</span>`));
+    otherAttributeText(item).forEach(text => tags.push(`<span class="tag">${escapeHtml(text)}</span>`));
+    if (snapshot.flag_label && item.storage_positive) tags.push(`<span class="badge">${escapeHtml(snapshot.flag_label)}</span>`);
+    if (item.status !== "ok") tags.push(`<span class="warn">未解析</span>`);
+    if (item.body_status === "partial") tags.push(`<span class="warn">正文未取到</span>`);
     const link = item.source_url
-      ? `<a class="cta" href="${escapeAttr(item.source_url)}" target="_blank" rel="noopener">查看原文</a>`
+      ? `<div class="card-actions"><a class="cta" href="${escapeAttr(item.source_url)}" target="_blank" rel="noopener">查看原文</a></div>`
       : "";
-    return `${heading}<article class="item"><div class="card-top"><span class="time">${escapeHtml(item.published_time || "")}</span><span>${escapeHtml(item.source_name || "")}</span><span class="score">${item.score == null ? "" : escapeHtml(item.score + " 分")}</span></div><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p><div class="meta">${escapeHtml(item.country_name || "")} ${badges.join(" ")}</div>${knownHtml}${otherHtml}<div class="card-actions">${link}</div></article>`;
+    const score = item.score == null || item.score === "" ? "" : `<span class="score">评分 ${escapeHtml(item.score)}</span>`;
+    return `${heading}<div class="entry"><div class="time">${escapeHtml(item.published_time || "")}</div><article class="item"><div class="card-top"><span class="source">${escapeHtml(item.source_name || "")}</span>${score}</div><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p><div class="tags">${tags.join("")}</div>${link}</article></div>`;
   }).join("");
-  document.getElementById("list").innerHTML = html || `<p class="sub">当前筛选下没有新闻</p>`;
-  document.getElementById("pager").innerHTML = `
+  document.getElementById("list").innerHTML = html || `<p class="empty">当前筛选下没有新闻</p>`;
+  const pager = document.getElementById("pager");
+  pager.hidden = items.length === 0;
+  pager.innerHTML = `
     <button type="button" id="prev" ${state.page <= 1 ? "disabled" : ""}>上一页</button>
     <span>${state.page} / ${pages}</span>
     <button type="button" id="next" ${state.page >= pages ? "disabled" : ""}>下一页</button>`;
   document.getElementById("prev").onclick = () => { state.page -= 1; render(); };
-  document.getElementById("next").onclick = () => { state.page += 1; render(); };
+  document.getElementById("next").onclick = () => { state.page += 1; render(); }
+}
+
+function viewHeading() {
+  if (state.view === "geo") return "分布";
+  if (state.country === "UNRESOLVED") return "未解析";
+  if (state.country) {
+    const found = snapshot.items.find(item => item.country_code === state.country);
+    if (found && found.country_name) return found.country_name;
+  }
+  if (state.continent) return state.continent;
+  if (state.range === "today") return "今日";
+  if (state.range === "all") return "全部";
+  return "全部动态";
 }
 
 function render() {
@@ -330,18 +446,52 @@ function render() {
   const storageCount = items.filter(item => item.storage_positive).length;
   document.getElementById("board-title").textContent = snapshot.title || "";
   document.title = snapshot.title || "新闻看板";
+  document.getElementById("view-heading").textContent = viewHeading();
+  document.getElementById("view-note").textContent = items.length + " 条 · 卡片时间均为北京时间";
   document.getElementById("count").textContent = String(items.length);
   document.getElementById("flag-stat").hidden = !snapshot.flag_label;
   document.getElementById("flag-label").textContent = snapshot.flag_label || "";
   document.getElementById("flag-count").textContent = items.length ? Math.round(storageCount * 100 / items.length) + "%" : "0%";
-  document.getElementById("updated").textContent = "最近更新 " + snapshot.generated_at;
+  document.getElementById("updated").textContent = updatedText(snapshot.generated_at);
+  document.getElementById("range-recent").querySelector("span").textContent = "近" + snapshot.recent_days + "日";
+  document.querySelectorAll("#ranges [data-range]").forEach(button => {
+    button.classList.toggle("on", state.view === "feed" && button.dataset.range === state.range);
+  });
+  document.getElementById("nav-geo").classList.toggle("on", state.view === "geo");
+  document.getElementById("feed-view").hidden = state.view === "geo";
+  document.getElementById("geo-view").hidden = state.view !== "geo";
+  document.querySelectorAll("#lang [data-lang]").forEach(button => {
+    button.classList.toggle("on", button.dataset.lang === state.lang);
+  });
+  const query = document.getElementById("query");
+  if (query.value !== state.query) query.value = state.query;
   drawFilters();
+  drawPills();
   drawMap(items);
   drawRanking(items);
   drawList(items);
   const failed = (snapshot.failed_feeds || []).map(feed => `${feed.name || feed.id}：${feed.error || "失败"}`);
   document.getElementById("footer").textContent = failed.length ? "本轮失败来源：" + failed.join("；") : "";
 }
+
+document.querySelectorAll("#ranges [data-range]").forEach(button => button.onclick = () => {
+  state.view = "feed"; state.range = button.dataset.range; state.start = ""; state.end = ""; state.page = 1; render();
+});
+document.getElementById("nav-geo").onclick = () => {
+  state.view = "geo"; render();
+};
+document.querySelectorAll("#lang [data-lang]").forEach(button => button.onclick = () => {
+  state.lang = button.dataset.lang; render();
+});
+document.getElementById("query").addEventListener("input", event => {
+  state.query = event.target.value; state.page = 1; render();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "/" && document.activeElement !== document.getElementById("query")) {
+    event.preventDefault();
+    document.getElementById("query").focus();
+  }
+});
 
 readHash();
 render();
