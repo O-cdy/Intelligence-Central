@@ -13,23 +13,25 @@
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 "Palatino Linotype","Songti SC","Microsoft YaHei",serif; }
   button, input, select { font:inherit; color:inherit; }
   .shell { display:grid; grid-template-columns:248px minmax(0,1fr); min-height:100vh; }
-  .rail { position:sticky; top:0; height:100vh; overflow:auto; padding:22px 16px 28px; background:#f7f3eb; border-right:1px solid var(--line); }
+  .rail { position:sticky; top:0; height:100vh; overflow:hidden; display:flex; flex-direction:column; padding:22px 16px 16px; background:#f7f3eb; border-right:1px solid var(--line); }
   .brand { display:flex; gap:10px; align-items:flex-start; padding:0 6px 16px; }
   .mark { width:36px; height:36px; display:grid; place-items:center; border:1px solid var(--accent); color:var(--accent); flex:none; }
-  .brand div { min-width:0; }
+  .mark svg, .nav-list svg, #nav-collapse svg { width:18px; height:18px; background:transparent; display:block; }
+  .brand-copy { min-width:0; }
   .brand strong { display:block; font-size:18px; font-weight:600; letter-spacing:.04em; }
-  .brand span, .quiet { color:var(--muted); font-size:12px; }
-  .nav-label { margin:16px 8px 6px; color:#9a9084; font-size:12px; letter-spacing:.14em; }
-  .nav-list { display:flex; flex-direction:column; gap:2px; }
+  .brand-copy span, .quiet { color:var(--muted); font-size:12px; }
+  .nav-list { display:flex; flex-direction:column; gap:2px; flex:1; overflow:auto; }
   .nav-list button { width:100%; display:flex; align-items:center; gap:8px; text-align:left; height:36px; border:0; background:transparent; border-radius:10px; padding:0 10px; cursor:pointer; }
   .nav-list button.on { background:#ebe4d6; }
-  .nav-list svg { width:18px; height:18px; flex:none; }
+  #nav-collapse { margin-top:12px; height:36px; border:1px solid var(--line); background:transparent; border-radius:10px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  #nav-collapse .icon-expand { display:none; }
   .geo { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(220px,.8fr); gap:16px; margin-top:8px; }
+  .geo[hidden], #feed-view[hidden] { display:none; }
   .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; }
   .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
   .stat b { display:block; font-size:22px; font-weight:600; }
   .stat span { color:var(--muted); font-size:12px; }
-  svg { width:100%; height:auto; background:#efe6d8; border-radius:10px; }
+  #world-map { width:100%; height:auto; background:#efe6d8; border-radius:10px; }
   .dot { cursor:pointer; }
   .rank { margin-top:10px; }
   .rank strong { font-size:13px; }
@@ -49,7 +51,10 @@
   .lang { display:flex; padding:2px; border-radius:999px; background:#efe8dc; }
   .lang button { border:0; background:transparent; height:30px; border-radius:999px; padding:0 12px; cursor:pointer; }
   .lang button.on { background:#fff; }
-  .pills { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 8px; }
+  .ranges { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 0; }
+  .ranges button { height:32px; padding:0 14px; border:0; border-radius:999px; background:#efe8dc; cursor:pointer; }
+  .ranges button.on { background:var(--pill); color:#f6f1e7; }
+  .pills { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 8px; }
   .pills button { height:32px; padding:0 14px; border:0; border-radius:999px; background:#efe8dc; cursor:pointer; }
   .pills button.on { background:var(--pill); color:#f6f1e7; }
   .day { display:flex; align-items:baseline; gap:10px; margin:22px 0 12px; font-size:20px; font-weight:600; }
@@ -73,9 +78,20 @@
   .pager button { height:32px; padding:0 12px; border:1px solid var(--line); background:#fff; border-radius:999px; cursor:pointer; }
   .pager button:disabled { opacity:.45; cursor:default; }
   footer { color:var(--muted); font-size:12px; padding-top:18px; }
+  @media (min-width: 901px) {
+    .shell.collapsed { grid-template-columns:72px minmax(0,1fr); }
+    .shell.collapsed .rail { padding-left:10px; padding-right:10px; }
+    .shell.collapsed .brand { justify-content:center; padding-left:0; padding-right:0; }
+    .shell.collapsed .brand-copy,
+    .shell.collapsed .nav-text { display:none; }
+    .shell.collapsed .nav-list button { justify-content:center; padding:0; }
+    .shell.collapsed #nav-collapse .icon-collapse { display:none; }
+    .shell.collapsed #nav-collapse .icon-expand { display:block; }
+  }
   @media (max-width: 900px) {
     .shell { grid-template-columns:1fr; }
-    .rail { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); }
+    .rail { position:static; height:auto; overflow:visible; border-right:0; border-bottom:1px solid var(--line); }
+    #nav-collapse { display:none; }
     .workspace { padding:18px 16px 32px; }
     .top { flex-direction:column; align-items:stretch; }
     .search { min-width:0; }
@@ -83,7 +99,7 @@
     .entry { grid-template-columns:1fr; }
     .time { padding-top:0; }
     .geo { grid-template-columns:1fr; }
-    .nav-list { flex-direction:row; flex-wrap:wrap; }
+    .nav-list { flex-direction:row; flex-wrap:wrap; flex:none; overflow:visible; }
     .nav-list button { width:auto; }
   }
 </style>
@@ -92,22 +108,17 @@
 <div class="shell">
   <aside class="rail">
     <div class="brand">
-      <span class="mark">报</span>
-      <div>
+      <span class="mark" id="brand-mark" role="img" aria-label="新闻看板"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v4h4"/><path d="M8 12h8M8 16h5"/></svg></span>
+      <div class="brand-copy">
         <strong id="board-title"></strong>
         <span id="updated"></span>
       </div>
     </div>
-    <p class="nav-label">动态</p>
-    <nav class="nav-list" id="ranges">
-      <button type="button" data-range="today"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg><span>今日</span></button>
-      <button type="button" data-range="recent" id="range-recent"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>近7日</span></button>
-      <button type="button" data-range="all"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h10"/></svg><span>全部</span></button>
+    <nav class="nav-list" id="modules">
+      <button type="button" id="nav-news" aria-label="新闻"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="nav-text">新闻</span></button>
+      <button type="button" id="nav-geo" data-view="geo" aria-label="分布"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.4 2.5 13.6 0 16M12 4c-2.5 2.4-2.5 13.6 0 16"/></svg><span class="nav-text">分布</span></button>
     </nav>
-    <p class="nav-label">查看</p>
-    <nav class="nav-list">
-      <button type="button" id="nav-geo" data-view="geo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.4 2.5 13.6 0 16M12 4c-2.5 2.4-2.5 13.6 0 16"/></svg><span>分布</span></button>
-    </nav>
+    <button type="button" id="nav-collapse" title="收起侧栏" aria-label="收起侧栏" aria-expanded="true"><svg class="icon-collapse" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg><svg class="icon-expand" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6l6 6-6 6"/></svg></button>
   </aside>
   <div class="workspace">
     <header class="top">
@@ -123,6 +134,11 @@
         </div>
       </div>
     </header>
+    <div class="ranges" id="ranges">
+      <button type="button" data-range="today">今日</button>
+      <button type="button" data-range="recent" id="range-recent">近7日</button>
+      <button type="button" data-range="all">全部</button>
+    </div>
     <div class="pills" id="pills"></div>
     <div class="filters" id="filters"></div>
     <section class="geo" id="geo-view" hidden>
@@ -445,6 +461,7 @@ function render() {
   const items = snapshot.items.filter(visible);
   const storageCount = items.filter(item => item.storage_positive).length;
   document.getElementById("board-title").textContent = snapshot.title || "";
+  document.getElementById("brand-mark").setAttribute("aria-label", snapshot.title || "新闻看板");
   document.title = snapshot.title || "新闻看板";
   document.getElementById("view-heading").textContent = viewHeading();
   document.getElementById("view-note").textContent = items.length + " 条 · 卡片时间均为北京时间";
@@ -453,10 +470,11 @@ function render() {
   document.getElementById("flag-label").textContent = snapshot.flag_label || "";
   document.getElementById("flag-count").textContent = items.length ? Math.round(storageCount * 100 / items.length) + "%" : "0%";
   document.getElementById("updated").textContent = updatedText(snapshot.generated_at);
-  document.getElementById("range-recent").querySelector("span").textContent = "近" + snapshot.recent_days + "日";
+  document.getElementById("range-recent").textContent = "近" + snapshot.recent_days + "日";
   document.querySelectorAll("#ranges [data-range]").forEach(button => {
-    button.classList.toggle("on", state.view === "feed" && button.dataset.range === state.range);
+    button.classList.toggle("on", button.dataset.range === state.range);
   });
+  document.getElementById("nav-news").classList.toggle("on", state.view !== "geo");
   document.getElementById("nav-geo").classList.toggle("on", state.view === "geo");
   document.getElementById("feed-view").hidden = state.view === "geo";
   document.getElementById("geo-view").hidden = state.view !== "geo";
@@ -475,11 +493,30 @@ function render() {
 }
 
 document.querySelectorAll("#ranges [data-range]").forEach(button => button.onclick = () => {
-  state.view = "feed"; state.range = button.dataset.range; state.start = ""; state.end = ""; state.page = 1; render();
+  state.range = button.dataset.range; state.start = ""; state.end = ""; state.page = 1; render();
 });
+document.getElementById("nav-news").onclick = () => {
+  state.view = "feed"; render();
+};
 document.getElementById("nav-geo").onclick = () => {
   state.view = "geo"; render();
 };
+function setNavCollapsed(collapsed) {
+  document.querySelector(".shell").classList.toggle("collapsed", collapsed);
+  const toggle = document.getElementById("nav-collapse");
+  const label = collapsed ? "展开侧栏" : "收起侧栏";
+  toggle.title = label;
+  toggle.setAttribute("aria-label", label);
+  toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  try { localStorage.setItem("news-board-reader-nav", collapsed ? "1" : "0"); }
+  catch (error) { /* 侧栏开关记不住时仍可本次收起 */ }
+}
+document.getElementById("nav-collapse").onclick = () => {
+  setNavCollapsed(!document.querySelector(".shell").classList.contains("collapsed"));
+};
+try {
+  if (localStorage.getItem("news-board-reader-nav") === "1") setNavCollapsed(true);
+} catch (error) { /* 读不到时保持展开 */ }
 document.querySelectorAll("#lang [data-lang]").forEach(button => button.onclick = () => {
   state.lang = button.dataset.lang; render();
 });
