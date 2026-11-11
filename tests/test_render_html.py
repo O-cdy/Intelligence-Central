@@ -23,6 +23,7 @@ def snapshot():
                 "status": "ok",
                 "body_status": "ok",
                 "attributes": {"news_type": "灾害"},
+                "tags": [{"id": "outage", "name": "停电"}],
             },
             {
                 "title": "Old item",
@@ -41,6 +42,7 @@ def snapshot():
         page_size=10,
         attribute_filters=["news_type"],
         failed_feeds=[{"id": "ercc", "name": "ERCC", "error": "HTTP 500"}],
+        tag_catalog=[{"id": "outage", "name": "停电"}],
     )
 
 
@@ -52,6 +54,8 @@ def test_board_contains_map_list_and_no_external_assets():
     assert "八天前的新闻" in html
     assert 'class="day"' in html
     assert "查看原文" in html
+    assert "停电" in html
+    assert 'id="tag-pills"' in html
     assert "译文" in html
     assert "新闻日报" in html
     assert "上一页" in html

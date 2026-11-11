@@ -140,6 +140,7 @@
       <button type="button" data-range="all">全部</button>
     </div>
     <div class="pills" id="pills"></div>
+    <div class="pills" id="tag-pills"></div>
     <div class="filters" id="filters"></div>
     <section class="geo" id="geo-view" hidden>
       <div class="panel">
@@ -176,6 +177,7 @@ const state = {
   undated: false,
   query: "",
   view: "feed",
+  tag: "",
   page: 1
 };
 
@@ -191,6 +193,7 @@ function readHash() {
   state.high = params.get("high") === "1";
   state.undated = params.get("undated") === "1";
   state.query = params.get("q") || "";
+  state.tag = params.get("tag") || "";
   state.view = params.get("view") === "geo" ? "geo" : "feed";
   state.page = Number(params.get("page") || "1") || 1;
   state.attributes = {};
@@ -211,6 +214,7 @@ function writeHash() {
   if (state.high) params.set("high", "1");
   if (state.undated) params.set("undated", "1");
   if (state.query.trim()) params.set("q", state.query.trim());
+  if (state.tag) params.set("tag", state.tag);
   if (state.view === "geo") params.set("view", "geo");
   if (state.page > 1) params.set("page", String(state.page));
   Object.keys(state.attributes).forEach(key => {
@@ -243,6 +247,7 @@ function visible(item) {
   if (state.country === "UNRESOLVED" && !unresolved(item)) return false;
   if (state.country && state.country !== "UNRESOLVED" && item.country_code !== state.country) return false;
   if (snapshot.flag_label && state.storage && !item.storage_positive) return false;
+  if (state.tag && !(item.tags || []).some(tag => tag.id === state.tag)) return false;
   if (state.high && !(Number(item.score) >= 3)) return false;
   for (const key of Object.keys(state.attributes)) {
     if (state.attributes[key] && String((item.attributes || {})[key] || "") !== state.attributes[key]) return false;
@@ -340,6 +345,22 @@ function drawPills() {
   });
 }
 
+function drawTagPills() {
+  const catalog = snapshot.tags || [];
+  const host = document.getElementById("tag-pills");
+  host.hidden = catalog.length === 0;
+  const buttons = [`<button type="button" class="${state.tag ? "" : "on"}" data-tag="">全部标签</button>`].concat(
+    catalog.map(tag => {
+      const on = state.tag === tag.id;
+      return `<button type="button" class="${on ? "on" : ""}" data-tag="${escapeAttr(tag.id)}">${escapeHtml(tag.name)}</button>`;
+    })
+  );
+  host.innerHTML = buttons.join("");
+  host.querySelectorAll("[data-tag]").forEach(button => button.onclick = () => {
+    state.tag = button.dataset.tag || ""; state.page = 1; render();
+  });
+}
+
 function project(lat, lon) {
   return [((Number(lon) + 180) / 360) * 360, ((90 - Number(lat)) / 180) * 180];
 }
@@ -421,6 +442,7 @@ function drawList(items) {
     lastDay = day;
     const tags = [];
     if (item.country_name) tags.push(`<span class="tag">${escapeHtml(item.country_name)}</span>`);
+    (item.tags || []).forEach(tag => tags.push(`<span class="tag">${escapeHtml(tag.name)}</span>`));
     knownAttributeText(item).forEach(text => tags.push(`<span class="tag">${escapeHtml(text)}</span>`));
     otherAttributeText(item).forEach(text => tags.push(`<span class="tag">${escapeHtml(text)}</span>`));
     if (snapshot.flag_label && item.storage_positive) tags.push(`<span class="badge">${escapeHtml(snapshot.flag_label)}</span>`);
@@ -485,6 +507,7 @@ function render() {
   if (query.value !== state.query) query.value = state.query;
   drawFilters();
   drawPills();
+  drawTagPills();
   drawMap(items);
   drawRanking(items);
   drawList(items);

@@ -58,7 +58,7 @@ def test_same_canonical_url_does_not_duplicate_or_overwrite_success(tmp_path: Pa
     conn = connect(tmp_path / "board.sqlite")
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 2
+    assert version == 3
     sync_feeds(
         conn,
         [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
@@ -216,7 +216,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     )
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 2
+    assert version == 3
     run = conn.execute("SELECT * FROM poll_runs WHERE id = 4").fetchone()
     assert run["started_at"] == "2026-11-09T01:00:00Z"
     assert run["finished_at"] is None
@@ -227,10 +227,82 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     item = conn.execute("SELECT title FROM items").fetchone()
     assert item["title"] == "Storm"
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 2
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 3
     again = conn.execute("SELECT task_id, trigger FROM poll_runs WHERE id = 4").fetchone()
     assert again["task_id"] == ""
     assert again["trigger"] == ""
+
+
+def test_version_2_upgrade_seeds_tags_without_retagging(tmp_path: Path):
+    conn = connect(tmp_path / "v2.sqlite")
+    init_db(conn)
+    conn.execute("UPDATE schema_meta SET version = 2")
+    conn.execute("DELETE FROM tags")
+    conn.execute("DELETE FROM item_tags")
+    sync_feeds(
+        conn,
+        [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
+    )
+    item_id = upsert_item(
+        conn,
+        {
+            "canonical_url": "https://example.com/old",
+            "source_url": "https://example.com/old",
+            "feed_id": "fox",
+            "title": "Old",
+            "summary": "",
+            "published_at": "2026-11-09T00:00:00Z",
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    save_analysis(
+        conn,
+        item_id,
+        {
+            "status": "ok",
+            "country_code": "US",
+            "title_zh": "旧稿",
+            "summary_zh": "已经成功。",
+            "score": 3,
+            "reason": "",
+            "storage_positive": True,
+            "attributes": {},
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    conn.execute("DELETE FROM tags")
+    conn.execute("DELETE FROM item_tags")
+    conn.commit()
+    init_db(conn)
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 3
+    names = {row["name"] for row in conn.execute("SELECT name FROM tags")}
+    assert names == {"极端天气", "战争", "地缘政治", "停电"}
+    assert "利好储能" not in names
+    assert conn.execute("SELECT COUNT(*) AS n FROM item_tags").fetchone()["n"] == 0
+    kept = conn.execute(
+        "SELECT title_zh, storage_positive FROM analyses WHERE item_id = ?",
+        (item_id,),
+    ).fetchone()
+    assert kept["title_zh"] == "旧稿"
+    assert kept["storage_positive"] == 1
+    again = save_analysis(
+        conn,
+        item_id,
+        {
+            "status": "ok",
+            "country_code": "US",
+            "title_zh": "被重写",
+            "summary_zh": "不应该发生。",
+            "score": 1,
+            "reason": "",
+            "tags": ["outage"],
+            "attributes": {},
+        },
+        "2026-11-09T02:00:00Z",
+    )
+    assert again is False
+    assert conn.execute("SELECT title_zh FROM analyses").fetchone()["title_zh"] == "旧稿"
+    assert conn.execute("SELECT COUNT(*) AS n FROM item_tags").fetchone()["n"] == 0
 
 
 def test_start_run_stores_plan_and_fire_slot_is_once(tmp_path: Path):

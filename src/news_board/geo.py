@@ -1,71 +1,38 @@
-"""Country-code display lookup. No files, database, or network."""
+"""Country-code display lookup. Reads the shipped gazetteer, not the database."""
 
 from __future__ import annotations
 
-# code -> continent, Chinese name, latitude, longitude
-_COUNTRIES: dict[str, tuple[str, str, float, float]] = {
-    "US": ("北美洲", "美国", 39.8, -98.5),
-    "CA": ("北美洲", "加拿大", 56.1, -106.3),
-    "MX": ("北美洲", "墨西哥", 23.6, -102.5),
-    "BR": ("南美洲", "巴西", -14.2, -51.9),
-    "AR": ("南美洲", "阿根廷", -38.4, -63.6),
-    "CL": ("南美洲", "智利", -35.7, -71.5),
-    "CO": ("南美洲", "哥伦比亚", 4.6, -74.3),
-    "PE": ("南美洲", "秘鲁", -9.2, -75.0),
-    "DE": ("欧洲", "德国", 51.2, 10.4),
-    "FR": ("欧洲", "法国", 46.2, 2.2),
-    "GB": ("欧洲", "英国", 54.0, -2.5),
-    "IT": ("欧洲", "意大利", 41.9, 12.6),
-    "ES": ("欧洲", "西班牙", 40.5, -3.7),
-    "NL": ("欧洲", "荷兰", 52.1, 5.3),
-    "BE": ("欧洲", "比利时", 50.5, 4.5),
-    "PL": ("欧洲", "波兰", 51.9, 19.1),
-    "UA": ("欧洲", "乌克兰", 48.4, 31.2),
-    "RU": ("欧洲", "俄罗斯", 61.5, 105.3),
-    "PT": ("欧洲", "葡萄牙", 39.4, -8.2),
-    "SE": ("欧洲", "瑞典", 60.1, 18.6),
-    "NO": ("欧洲", "挪威", 60.5, 8.5),
-    "FI": ("欧洲", "芬兰", 61.9, 25.7),
-    "IE": ("欧洲", "爱尔兰", 53.1, -8.2),
-    "AT": ("欧洲", "奥地利", 47.5, 14.6),
-    "CH": ("欧洲", "瑞士", 46.8, 8.2),
-    "GR": ("欧洲", "希腊", 39.1, 21.8),
-    "HU": ("欧洲", "匈牙利", 47.2, 19.5),
-    "CZ": ("欧洲", "捷克", 49.8, 15.5),
-    "RO": ("欧洲", "罗马尼亚", 45.9, 24.9),
-    "DK": ("欧洲", "丹麦", 56.3, 9.5),
-    "CN": ("亚洲", "中国", 35.9, 104.2),
-    "JP": ("亚洲", "日本", 36.2, 138.2),
-    "KR": ("亚洲", "韩国", 35.9, 127.8),
-    "IN": ("亚洲", "印度", 20.6, 79.0),
-    "PH": ("亚洲", "菲律宾", 12.9, 121.8),
-    "ID": ("亚洲", "印度尼西亚", -0.8, 113.9),
-    "TH": ("亚洲", "泰国", 15.9, 100.9),
-    "VN": ("亚洲", "越南", 14.1, 108.3),
-    "TR": ("亚洲", "土耳其", 38.9, 35.2),
-    "SA": ("亚洲", "沙特阿拉伯", 23.9, 45.1),
-    "AE": ("亚洲", "阿联酋", 23.4, 53.8),
-    "SG": ("亚洲", "新加坡", 1.4, 103.8),
-    "MY": ("亚洲", "马来西亚", 4.2, 101.9),
-    "PK": ("亚洲", "巴基斯坦", 30.4, 69.3),
-    "BD": ("亚洲", "孟加拉国", 23.7, 90.4),
-    "ZA": ("非洲", "南非", -30.6, 22.9),
-    "NG": ("非洲", "尼日利亚", 9.1, 8.7),
-    "EG": ("非洲", "埃及", 26.8, 30.8),
-    "KE": ("非洲", "肯尼亚", -0.02, 37.9),
-    "ET": ("非洲", "埃塞俄比亚", 9.1, 40.5),
-    "MA": ("非洲", "摩洛哥", 31.8, -7.1),
-    "AU": ("大洋洲", "澳大利亚", -25.3, 133.8),
-    "NZ": ("大洋洲", "新西兰", -40.9, 174.9),
-}
+import json
+from pathlib import Path
+
+_UNRESOLVED = {"continent": "未解析", "country_name": "未解析", "lat": None, "lon": None}
+
+
+def _load() -> dict[str, tuple[str, str, float, float]]:
+    path = Path(__file__).resolve().parents[2] / "data" / "countries.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    table: dict[str, tuple[str, str, float, float]] = {}
+    for row in rows:
+        table[str(row["code"])] = (
+            str(row["continent"]),
+            str(row["name"]),
+            float(row["lat"]),
+            float(row["lon"]),
+        )
+    return table
+
+
+_COUNTRIES = _load()
+
+
+def known_country(code: str) -> bool:
+    return code in _COUNTRIES
 
 
 def lookup(country_code: str | None) -> dict:
     code = (country_code or "").strip().upper()
-    if not code or code == "UN":
-        return {"continent": "未解析", "country_name": "未解析", "lat": None, "lon": None}
     row = _COUNTRIES.get(code)
     if not row:
-        return {"continent": "未解析", "country_name": code, "lat": None, "lon": None}
+        return dict(_UNRESOLVED)
     continent, name, lat, lon = row
     return {"continent": continent, "country_name": name, "lat": lat, "lon": lon}

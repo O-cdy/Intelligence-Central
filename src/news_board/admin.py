@@ -49,7 +49,7 @@ from .overlay import (
 from .poll import LockHeld, acquire_lock, execute, release_lock, utc_now
 from .runner import Runner
 from .sources import UnknownSource, get_source, source_types
-from .store import connect, init_db, latest_fire_statuses, list_recent_runs
+from .store import active_tags, connect, init_db, latest_fire_statuses, list_recent_runs
 from .tick import tick
 
 HOST = "127.0.0.1"
@@ -605,7 +605,13 @@ def _run_manual(root: Path, task_id: str, *, progress=None, should_stop=None) ->
     overlay = load_overlay(root)
     config = apply_overlay(config, overlay)
     try:
-        prompt_text = compose_prompt(effective_prompts(root, overlay))
+        prompt_conn = connect(config.database)
+        try:
+            init_db(prompt_conn)
+            prompt_tags = active_tags(prompt_conn)
+        finally:
+            prompt_conn.close()
+        prompt_text = compose_prompt(effective_prompts(root, overlay), prompt_tags)
     except OverlayError:
         prompt_text = None
     only = _manual_scope(config, overlay, task_id)

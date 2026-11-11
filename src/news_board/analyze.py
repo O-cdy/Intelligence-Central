@@ -4,23 +4,36 @@ from __future__ import annotations
 
 import json
 
-_REQUIRED = ("country_code", "title_zh", "summary_zh", "score", "storage_positive")
+from .geo import known_country
+from .tags import SEED_TAGS
+
+_REQUIRED = ("country_code", "title_zh", "summary_zh", "score", "tags")
 _ALLOWED = set(_REQUIRED) | {"reason", "attributes"}
+_SEED_TAG_IDS = {tag["id"] for tag in SEED_TAGS}
 
 
 class AnalyzeError(Exception):
     """The model text is missing, unreadable, or fails the JSON contract."""
 
 
-def compose_prompt(slots: dict[str, str]) -> str:
+def compose_prompt(slots: dict[str, str], tags: list[dict] | None = None) -> str:
+    catalog = list(SEED_TAGS if tags is None else tags)
     parts = ["你是新闻分析助手。只输出一个 JSON 对象，不要解释。", ""]
     labels = {"translate": "翻译标题", "brief": "要点速览", "score": "评分"}
     for slot, label in labels.items():
         parts.append(f"{label}：")
         parts.append(slots.get(slot, "").strip())
         parts.append("")
-    parts.append("字段只能是 country_code、title_zh、summary_zh、score、reason、storage_positive。")
-    parts.append("title_zh 来自翻译，summary_zh 来自要点速览，storage_positive 按评分规则。")
+    parts.append("标签只能从下面选择编号，可以一个都不选，也可以多选：")
+    if catalog:
+        for tag in catalog:
+            parts.append(f"- {tag['id']}：{tag['name']}。{tag['definition']}")
+    else:
+        parts.append("- （当前没有在用标签，tags 必须是空数组）")
+    parts.append("")
+    parts.append("字段只能是 country_code、title_zh、summary_zh、score、reason、tags。")
+    parts.append("title_zh 来自翻译，summary_zh 来自要点速览。")
+    parts.append("country_code 用事件发生地的两位大写代码；不能确定，或不是国家时，用 UN。")
     parts.append("")
     parts.append("标题：")
     parts.append("{title}")
@@ -106,7 +119,18 @@ def _attributes(value) -> dict:
     return cleaned
 
 
-def parse_model_text(text: str) -> dict:
+def _tags(value, allowed: set[str]) -> list[str]:
+    if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+        raise AnalyzeError("tags must be a list of ids")
+    if len(set(value)) != len(value):
+        raise AnalyzeError("tags must be unique")
+    unknown = [item for item in value if item not in allowed]
+    if unknown:
+        raise AnalyzeError(f"unknown tag: {unknown[0]}")
+    return list(value)
+
+
+def parse_model_text(text: str, *, allowed_tags: set[str] | None = None) -> dict:
     data = _object_from_text(text or "")
     unknown = sorted(set(data) - _ALLOWED)
     if unknown:
@@ -115,9 +139,7 @@ def parse_model_text(text: str) -> dict:
     if missing:
         raise AnalyzeError(f"missing field: {missing[0]}")
     code = data["country_code"]
-    valid_code = isinstance(code, str) and (
-        code == "UN" or (len(code) == 2 and code.isalpha() and code.isupper())
-    )
+    valid_code = isinstance(code, str) and (code == "UN" or known_country(code))
     if not valid_code:
         raise AnalyzeError("country_code is invalid")
     for key in ("title_zh", "summary_zh"):
@@ -126,11 +148,10 @@ def parse_model_text(text: str) -> dict:
     score = data["score"]
     if isinstance(score, bool) or not isinstance(score, int) or not 1 <= score <= 5:
         raise AnalyzeError("score is invalid")
-    if not isinstance(data["storage_positive"], bool):
-        raise AnalyzeError("storage_positive must be a boolean")
     reason = data.get("reason", "")
     if not isinstance(reason, str):
         raise AnalyzeError("reason must be a string")
+    allowed = set(_SEED_TAG_IDS if allowed_tags is None else allowed_tags)
     attributes = _attributes(data["attributes"]) if "attributes" in data else {}
     return {
         "status": "ok",
@@ -139,6 +160,6 @@ def parse_model_text(text: str) -> dict:
         "summary_zh": data["summary_zh"].strip(),
         "score": score,
         "reason": reason,
-        "storage_positive": data["storage_positive"],
+        "tags": _tags(data["tags"], allowed),
         "attributes": attributes,
     }

@@ -111,7 +111,7 @@ def _body_text(config: Config, row, client, cache: dict, headers: dict, conn, no
     return summary[: config.max_chars]
 
 
-def _analyze_item(config, prompt, title, content, client, targets):
+def _analyze_item(config, prompt, title, content, client, targets, allowed_tags):
     messages = analyze.build_messages(prompt, title, content, config.max_chars)
     last_error = "no model"
     for target in targets:
@@ -148,7 +148,10 @@ def _analyze_item(config, prompt, title, content, client, targets):
                 last_error = f"HTTP {status}"
                 break
             try:
-                parsed = analyze.parse_model_text(analyze.content_from_response(body))
+                parsed = analyze.parse_model_text(
+                    analyze.content_from_response(body),
+                    allowed_tags=allowed_tags,
+                )
             except analyze.AnalyzeError as exc:
                 last_error = str(exc)
                 break
@@ -197,6 +200,7 @@ def execute(
     conn = store.connect(config.database)
     try:
         store.init_db(conn)
+        allowed_tags = {tag["id"] for tag in store.active_tags(conn)}
         store.sync_feeds(
             conn,
             [
@@ -282,7 +286,9 @@ def execute(
                         item_total=len(items),
                         step="解析",
                     )
-                    result = _analyze_item(config, prompt, row["title"], content, client, ready)
+                    result = _analyze_item(
+                        config, prompt, row["title"], content, client, ready, allowed_tags
+                    )
                     store.save_analysis(conn, item_id, result, now)
                     handled += 1
                 if feed_paused:
@@ -322,6 +328,7 @@ def execute(
             page_size=config.page_size,
             attribute_filters=list(config.attribute_filters),
             failed_feeds=failed,
+            tag_catalog=store.active_tags(conn),
         )
         data_path = config.board.with_name("board-data.json")
         render.write_board(snapshot, template, config.board, data_path)
@@ -355,7 +362,13 @@ def main(
         print(exc, file=sys.stderr)
         return EXIT_ERROR
     try:
-        prompt_text = compose_prompt(effective_prompts(root, overlay))
+        prompt_conn = store.connect(config.database)
+        try:
+            store.init_db(prompt_conn)
+            prompt_tags = store.active_tags(prompt_conn)
+        finally:
+            prompt_conn.close()
+        prompt_text = compose_prompt(effective_prompts(root, overlay), prompt_tags)
     except OverlayError:
         prompt_text = None
     try:

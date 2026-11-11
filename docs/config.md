@@ -32,7 +32,7 @@
 
 ## 看板
 
-`board.title` 是页面标题。`board.recent_days` 是打开页面时的默认日期长度，含今天。`board.page_size` 是列表每页条数。页面里仍然带上库中全部条目，日期筛选只改变可见范围。`board.attribute_filters` 列出要在看板上做下拉筛选的扩展属性键，选项来自当前快照。`board.flag.enabled` 为真时，页面用 `board.flag.label` 显示 `storage_positive` 这个标记；关掉后，筛选、角标和占比都不出现。高分继续用分数列筛选。版面见 `ui.md`。评分用词和源清单决定这一份内容的主题。
+`board.title` 是页面标题。`board.recent_days` 是打开页面时的默认日期长度，含今天。`board.page_size` 是列表每页条数。页面里仍然带上库中全部条目，日期筛选只改变可见范围。`board.attribute_filters` 列出要在看板上做下拉筛选的扩展属性键，选项来自当前快照。`board.flag.enabled` 为真时，页面用 `board.flag.label` 显示旧的 `storage_positive` 标记；关掉后，这个旧标记的筛选、角标和占比都不出现。事件标签来自数据库，不写在这里。高分继续用分数列筛选。版面见 `ui.md`。评分用词和源清单决定这一份内容的主题。
 
 ## 模型
 

@@ -15,7 +15,7 @@ GOOD = {
     "summary_zh": "多地停电。",
     "score": 4,
     "reason": "大面积停电",
-    "storage_positive": True,
+    "tags": ["outage"],
 }
 
 
@@ -23,7 +23,8 @@ def test_valid_json_is_accepted_without_attributes():
     parsed = parse_model_text("说明\n" + json.dumps(GOOD) + "\n结束")
     assert parsed["country_code"] == "US"
     assert parsed["attributes"] == {}
-    assert parsed["storage_positive"] is True
+    assert parsed["tags"] == ["outage"]
+    assert "storage_positive" not in parsed
 
 
 def test_flat_attributes_are_kept_and_nested_or_unknown_fields_fail():
@@ -43,13 +44,21 @@ def test_flat_attributes_are_kept_and_nested_or_unknown_fields_fail():
         {"score": 6},
         {"country_code": "USA"},
         {"country_code": "us"},
-        {"storage_positive": "true"},
+        {"country_code": "EU"},
+        {"tags": ["storage"]},
+        {"storage_positive": True},
     ],
 )
 def test_out_of_range_values_are_rejected(override):
     payload = {**GOOD, **override}
     with pytest.raises(AnalyzeError):
         parse_model_text(json.dumps(payload))
+
+
+def test_empty_tag_list_is_accepted():
+    payload = {**GOOD, "tags": []}
+    parsed = parse_model_text(json.dumps(payload))
+    assert parsed["tags"] == []
 
 
 def test_missing_field_is_rejected():

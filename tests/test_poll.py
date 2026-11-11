@@ -17,7 +17,7 @@ MODEL = {
     "summary_zh": "德克萨斯多地停电。",
     "score": 4,
     "reason": "停电",
-    "storage_positive": True,
+    "tags": ["outage"],
 }
 
 
@@ -92,6 +92,7 @@ def test_failed_feed_still_writes_the_board(tmp_path: Path):
     assert code == 0
     snapshot = json.loads((tmp_path / "board-data.json").read_text(encoding="utf-8"))
     assert snapshot["failed_feeds"][0]["id"] == "b"
+    assert snapshot["items"][0]["tags"] == [{"id": "outage", "name": "停电"}]
     assert "风暴造成停电" in (tmp_path / "board.html").read_text(encoding="utf-8")
     assert net.gets.count(FEED_A) == 1
     assert net.gets.count(ARTICLE) == 1

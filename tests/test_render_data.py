@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
+from news_board.geo import lookup
 from news_board.render import build_snapshot, in_default_range, to_snapshot_item
 
 
@@ -12,6 +13,17 @@ def test_country_code_becomes_continent_and_chinese_name():
     assert item["country_name"] == "美国"
     assert item["title"] == "Storm"
     assert item["title_zh"] == "风暴"
+
+
+def test_known_regions_are_named_and_unknown_codes_stay_unresolved():
+    assert lookup("NP")["country_name"] == "尼泊尔"
+    assert lookup("JM")["country_name"] == "牙买加"
+    assert lookup("TW")["country_name"] == "台湾"
+    assert lookup("PA")["country_name"] == "巴拿马"
+    unresolved = lookup("EU")
+    assert unresolved["country_name"] == "未解析"
+    assert unresolved["continent"] == "未解析"
+    assert unresolved["lat"] is None
 
 
 def test_missing_country_stays_unresolved():

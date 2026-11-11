@@ -64,15 +64,15 @@ Content-Type: application/json
 
 | 字段 | 类型 | 约束 |
 |---|---|---|
-| country_code | string | 两位大写字母，或 `UN` |
+| country_code | string | 对照表 `data/countries.json` 里的代码，或 `UN`。空、小写、三位代码、欧盟这类非国家代码都拒绝 |
 | title_zh | string | 非空 |
 | summary_zh | string | 非空。页面上的要点速览。提示词建议两到四句，大约 80 到 160 字；校验只要求非空 |
 | score | integer | 1 到 5 |
 | reason | string | 可空 |
-| storage_positive | boolean | 必填。页面是否展示、显示什么名字，由 `board.flag` 决定 |
+| tags | array of string | 必填。在用标签的编号。可以是空数组，不能重复，不能出现词表外的编号 |
 | attributes | object | 可缺省。出现时只能是一层键值，值只能是字符串、数字或布尔 |
 
-未知的顶层字段视为校验失败，不收进 `attributes`。少字段、类型不对、分数或国家代码越界，整份结果拒绝，不把部分字段写入 `ok` 行。第一阶段的提示词不要求模型输出 `attributes`。
+未知的顶层字段视为校验失败，不收进 `attributes`。少字段、类型不对、分数或国家代码越界、标签不在词表里，整份结果拒绝，不把部分字段写入 `ok` 行。`storage_positive` 不再是模型字段；库里的旧列只留给已经成功的稿。提示词不要求模型输出 `attributes`。
 
 这组字段不包含标题原文、链接和发布时间。那三项只来自 RSS 和页面元数据。
 

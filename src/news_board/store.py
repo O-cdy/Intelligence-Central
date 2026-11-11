@@ -6,6 +6,8 @@ import json
 import sqlite3
 from pathlib import Path
 
+from .tags import SEED_TAGS, VOCAB_VERSION
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_meta (
     version INTEGER PRIMARY KEY
@@ -68,6 +70,19 @@ CREATE TABLE IF NOT EXISTS poll_run_feeds (
     item_count INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (run_id, feed_id)
 );
+CREATE TABLE IF NOT EXISTS tags (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    definition TEXT NOT NULL,
+    status TEXT NOT NULL,
+    vocab_version INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS item_tags (
+    item_id INTEGER NOT NULL REFERENCES items(id),
+    tag_id TEXT NOT NULL REFERENCES tags(id),
+    vocab_version INTEGER NOT NULL,
+    PRIMARY KEY (item_id, tag_id)
+);
 """
 
 
@@ -111,17 +126,50 @@ def _ensure_run_v2(conn: sqlite3.Connection) -> None:
     )
 
 
+def _seed_tags(conn: sqlite3.Connection) -> None:
+    for tag in SEED_TAGS:
+        conn.execute(
+            """
+            INSERT INTO tags(id, name, definition, status, vocab_version)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO NOTHING
+            """,
+            (tag["id"], tag["name"], tag["definition"], tag["status"], VOCAB_VERSION),
+        )
+
+
 def init_db(conn: sqlite3.Connection) -> None:
     version = _stored_version(conn)
-    if version not in (None, 1, 2):
+    if version not in (None, 1, 2, 3):
         raise RuntimeError(f"unsupported schema version: {version}")
     conn.executescript(SCHEMA)
     _ensure_run_v2(conn)
+    _seed_tags(conn)
     if version is None:
-        conn.execute("INSERT INTO schema_meta(version) VALUES (2)")
-    elif version == 1:
-        conn.execute("UPDATE schema_meta SET version = 2")
+        conn.execute("INSERT INTO schema_meta(version) VALUES (3)")
+    elif version < 3:
+        conn.execute("UPDATE schema_meta SET version = 3")
     conn.commit()
+
+
+def active_tags(conn: sqlite3.Connection) -> list[dict]:
+    rows = conn.execute(
+        """
+        SELECT id, name, definition, vocab_version
+        FROM tags
+        WHERE status = 'active'
+        ORDER BY id
+        """
+    ).fetchall()
+    return [
+        {
+            "id": row["id"],
+            "name": row["name"],
+            "definition": row["definition"],
+            "vocab_version": int(row["vocab_version"]),
+        }
+        for row in rows
+    ]
 
 
 def sync_feeds(conn: sqlite3.Connection, feeds: list[dict]) -> None:
@@ -254,6 +302,16 @@ def save_analysis(conn: sqlite3.Connection, item_id: int, result: dict, now: str
         """,
         payload,
     )
+    if result.get("status") == "ok" and isinstance(result.get("tags"), list):
+        conn.execute("DELETE FROM item_tags WHERE item_id = ?", (item_id,))
+        for tag_id in result["tags"]:
+            conn.execute(
+                """
+                INSERT INTO item_tags(item_id, tag_id, vocab_version)
+                VALUES (?, ?, ?)
+                """,
+                (item_id, tag_id, VOCAB_VERSION),
+            )
     conn.commit()
     return True
 
@@ -424,5 +482,22 @@ def list_board_records(conn: sqlite3.Connection) -> list[dict]:
             record["attributes"] = json.loads(raw) if isinstance(raw, str) else {}
         except json.JSONDecodeError:
             record["attributes"] = {}
+        record["tags"] = []
         records.append(record)
+    if records:
+        marks = ",".join("?" for _ in records)
+        ids = [record["id"] for record in records]
+        by_id = {record["id"]: record for record in records}
+        tag_rows = conn.execute(
+            f"""
+            SELECT item_tags.item_id, tags.id, tags.name
+            FROM item_tags
+            JOIN tags ON tags.id = item_tags.tag_id
+            WHERE item_tags.item_id IN ({marks})
+            ORDER BY tags.id
+            """,
+            tuple(ids),
+        ).fetchall()
+        for row in tag_rows:
+            by_id[int(row["item_id"])]["tags"].append({"id": row["id"], "name": row["name"]})
     return records

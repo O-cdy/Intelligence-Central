@@ -20,7 +20,7 @@ from .overlay import (
 )
 from .poll import LockHeld, acquire_lock, execute, release_lock
 from .schedule import slot_for
-from .store import begin_fire, connect, finish_fire, has_fire, init_db
+from .store import active_tags, begin_fire, connect, finish_fire, has_fire, init_db
 
 
 def tick(
@@ -76,7 +76,7 @@ def tick(
                         client=client,
                         environ=environ,
                         now=now,
-                        prompt_text=_prompt(root, overlay),
+                        prompt_text=_prompt(root, overlay, active_tags(conn)),
                         targets=endpoint_targets(config, overlay, read_model_keys(root)),
                         only_feed_ids=_only_feed_ids(plan),
                         task_id=plan["id"],
@@ -109,9 +109,9 @@ def _only_feed_ids(plan: dict) -> set[str] | None:
     return None
 
 
-def _prompt(root: Path, overlay: dict) -> str | None:
+def _prompt(root: Path, overlay: dict, tags: list[dict]) -> str | None:
     try:
-        return compose_prompt(effective_prompts(root, overlay))
+        return compose_prompt(effective_prompts(root, overlay), tags)
     except OverlayError:
         return None
 

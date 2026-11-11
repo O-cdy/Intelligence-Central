@@ -9,7 +9,7 @@
 - 时间存 UTC，格式 `YYYY-MM-DDTHH:MM:SSZ`。页面上的北京时间由界面换算，不入库。配置里的 `Asia/Shanghai` 就是北京时间。
 - 布尔值用整数，0 为否，1 为是。
 - 主键为整数时由数据库自增。源的主键用稳定的文本 id。
-- 当前结构版本写入 `schema_meta.version`，现在是第 2 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`，然后变成第 2 版。旧运行记录仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
+- 当前结构版本写入 `schema_meta.version`，现在是第 3 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析，也不给旧新闻打标签。然后变成第 3 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
 
 ## schema_meta
 
@@ -68,8 +68,8 @@
 | summary_zh | TEXT | 可空 | 中文要点速览。仅 `ok` 时必填 |
 | score | INTEGER | 可空 | 1 到 5。仅 `ok` 时必填 |
 | reason | TEXT | 可空 | 简短中文理由 |
-| storage_positive | INTEGER | 可空 | 提示词要求的布尔标记。仅 `ok` 时必填。看板上的名称来自配置 |
-| attributes | TEXT | 非空，默认 `{}` | 一层 JSON 对象。新闻类型、省、市、区以及其他以后新增的标签都写在这里，不单独建列 |
+| storage_positive | INTEGER | 可空 | 旧解析留下的布尔标记。新的成功结果不再写入。看板上的名称仍来自 `board.flag` |
+| attributes | TEXT | 非空，默认 `{}` | 一层 JSON 对象。新闻类型、省、市、区等扩展字段写在这里。事件标签不写在这里，见 `item_tags` |
 | model | TEXT | 可空 | 实际返回结果的模型 id |
 | error | TEXT | 可空 | 失败原因。`ok` 时为空 |
 | analyzed_at | TEXT | 非空 | 最近一次尝试的时间 |
@@ -121,6 +121,26 @@
 
 密钥、完整提示词、网页原始 HTML 和 RSS 原文不入库。日志文件也不写入这个库。国家中文名、大洲和坐标也不入库，展示时由对照数据换算。
 
-## 尚未落地的结构
+## tags
 
-当前版本是 2。下一版本才增加标签表，以及新闻和标签的多对多关系。标签表示事件类型，用稳定编号。`attributes` 不是这套标签库的长期形态。`storage_positive` 保留到新的解析契约替换它为止。列和约束在开始写那一版时补进本文，这一版不建这些表。关注组、钉钉发送记录都不在下一版本里。
+一条事件标签。种子是极端天气、战争、地缘政治、停电。编号稳定。打开已有库时用 `INSERT OR IGNORE`，不覆盖已经存在的行。
+
+| 列 | 类型 | 约束 | 含义 |
+|---|---|---|---|
+| id | TEXT | 主键 | 稳定编号，如 `outage` |
+| name | TEXT | 非空 | 看板上的名称 |
+| definition | TEXT | 非空 | 给模型和人看的边界说明 |
+| status | TEXT | 非空 | `active` 或 `retired`。停用的编号不再接受新的解析 |
+| vocab_version | INTEGER | 非空 | 这条标签所属的词表版本。当前种子是 1 |
+
+## item_tags
+
+一条新闻打中的标签。只在新的成功解析里写入。升级不给旧新闻补行。已经成功的解析被跳过，因此日常轮询也不会改这些行。
+
+| 列 | 类型 | 约束 | 含义 |
+|---|---|---|---|
+| item_id | INTEGER | 主键之一，参照 items.id | 新闻 |
+| tag_id | TEXT | 主键之一，参照 tags.id | 标签编号 |
+| vocab_version | INTEGER | 非空 | 打标时的词表版本 |
+
+`attributes` 仍是一层扩展字段，不是这套标签库。关注组和钉钉发送记录都不在这一版。

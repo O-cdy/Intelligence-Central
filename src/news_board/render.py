@@ -63,6 +63,11 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
         "status": status,
         "body_status": record.get("body_status") or "missing",
         "attributes": _attributes(record.get("attributes")),
+        "tags": [
+            {"id": str(tag["id"]), "name": str(tag["name"])}
+            for tag in (record.get("tags") or [])
+            if isinstance(tag, dict) and tag.get("id") and tag.get("name")
+        ],
         "first_seen_at": record.get("first_seen_at") or "",
     }
 
@@ -78,6 +83,7 @@ def build_snapshot(
     page_size: int,
     attribute_filters: list[str],
     failed_feeds: list[dict] | None = None,
+    tag_catalog: list[dict] | None = None,
 ) -> dict:
     today = shanghai_date(datetime.fromisoformat(generated_at.replace("Z", "+00:00")), timezone)
     return {
@@ -89,6 +95,11 @@ def build_snapshot(
         "page_size": page_size,
         "attribute_filters": list(attribute_filters),
         "known_attribute_keys": list(KNOWN_ATTRIBUTE_KEYS),
+        "tags": [
+            {"id": str(tag["id"]), "name": str(tag["name"])}
+            for tag in (tag_catalog or [])
+            if tag.get("id") and tag.get("name")
+        ],
         "failed_feeds": failed_feeds or [],
         "items": [to_snapshot_item(record, timezone) for record in records],
     }

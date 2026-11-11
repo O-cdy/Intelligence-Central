@@ -134,7 +134,7 @@ news_board/
     feeds.py                解析 RSS 和 Atom 字节
     extract.py              从 HTML 字节提取正文
     analyze.py              组装提示词并校验模型文本，不发送请求
-    geo.py                  国家代码到大洲和中文名。下一阶段改为读取完整对照文件
+    geo.py                  国家代码到大洲和中文名，读取 data/countries.json
     store.py                SQLite 读写
     render.py               用已查出的记录生成快照和 HTML
   templates/                看板模板和控制台页面
@@ -180,6 +180,6 @@ news_board/
 
 ## 下一阶段
 
-数据底座，对应 `prd.md` 的 FR-9 至 FR-12。顺序是：国家对照文件，然后 SQLite 第 3 版的标签表和新闻—标签关系，然后修改这一次解析的输出，然后阅读页展示标签。`storage_positive` 留到新契约替换它，旧的成功稿不在升级时重打。列的细节开始写代码前补进 `db.md`，报文同时改 `api.md`。
+数据底座已经落在第 3 版：国家对照是 `data/countries.json`，标签在 `tags` 和 `item_tags`，新解析只交词表编号。旧的成功稿不重打。
 
 这之后才是地理阅读、关注组、新的源类型和钉钉。预警、网页列表和综合新闻源如果要做，都算新的源类型，走采集模块的注册，不单独变成一条产品线。
