@@ -40,6 +40,14 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
         published_date = local.date().isoformat()
         published_time = local.strftime("%H:%M")
     place = lookup(record.get("country_code"))
+    if record.get("place_name"):
+        place["country_name"] = record["place_name"]
+    if record.get("place_continent"):
+        place["continent"] = record["place_continent"]
+    if record.get("place_lat") is not None:
+        place["lat"] = record["place_lat"]
+    if record.get("place_lon") is not None:
+        place["lon"] = record["place_lon"]
     status = record.get("status") or "unconfigured"
     translated = status == "ok"
     return {
@@ -68,6 +76,21 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
             for tag in (record.get("tags") or [])
             if isinstance(tag, dict) and tag.get("id") and tag.get("name")
         ],
+        "readings": {
+            str(goal_id): {
+                "status": reading.get("status") or "",
+                "title_zh": reading.get("title_zh") or "",
+                "summary_zh": reading.get("summary_zh") or "",
+                "score": reading.get("score"),
+                "tags": [
+                    {"id": str(tag["id"]), "name": str(tag["name"])}
+                    for tag in (reading.get("tags") or [])
+                    if isinstance(tag, dict) and tag.get("id") and tag.get("name")
+                ],
+            }
+            for goal_id, reading in (record.get("readings") or {}).items()
+            if isinstance(reading, dict)
+        },
         "first_seen_at": record.get("first_seen_at") or "",
     }
 
@@ -84,6 +107,8 @@ def build_snapshot(
     attribute_filters: list[str],
     failed_feeds: list[dict] | None = None,
     tag_catalog: list[dict] | None = None,
+    goals: list[dict] | None = None,
+    goal_id: str = "",
 ) -> dict:
     today = shanghai_date(datetime.fromisoformat(generated_at.replace("Z", "+00:00")), timezone)
     return {
@@ -101,6 +126,12 @@ def build_snapshot(
             if tag.get("id") and tag.get("name")
         ],
         "failed_feeds": failed_feeds or [],
+        "goals": [
+            {"id": str(goal["id"]), "name": str(goal["name"])}
+            for goal in (goals or [])
+            if goal.get("id") and goal.get("name")
+        ],
+        "goal_id": goal_id,
         "items": [to_snapshot_item(record, timezone) for record in records],
     }
 

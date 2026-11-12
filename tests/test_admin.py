@@ -433,6 +433,11 @@ def test_admin_page_has_poll_button_and_no_external_script():
     assert "登录后自动运行" in page
     assert "每个工作日" in page
     assert 'id="task-dialog"' in page
+    assert "定时任务" in page
+    assert "目标任务" in page
+    assert "标签指标" in page
+    assert 'id="goal-dialog"' in page
+    assert 'id="indicator-dialog"' in page
     assert 'id="nav"' in page
     assert "概览" in page
     assert "提示词" in page

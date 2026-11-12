@@ -26,7 +26,7 @@
   #nav-collapse { margin-top:12px; height:36px; border:1px solid var(--line); background:transparent; border-radius:10px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
   #nav-collapse .icon-expand { display:none; }
   .geo { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(220px,.8fr); gap:16px; margin-top:8px; }
-  .geo[hidden], #feed-view[hidden] { display:none; }
+  .geo[hidden], #feed-view[hidden], #goal-pills[hidden] { display:none; }
   .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; }
   .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
   .stat b { display:block; font-size:22px; font-weight:600; }
@@ -140,6 +140,7 @@
       <button type="button" data-range="all">全部</button>
     </div>
     <div class="pills" id="pills"></div>
+    <div class="pills" id="goal-pills"></div>
     <div class="pills" id="tag-pills"></div>
     <div class="filters" id="filters"></div>
     <section class="geo" id="geo-view" hidden>
@@ -178,6 +179,7 @@ const state = {
   query: "",
   view: "feed",
   tag: "",
+  goal: "",
   page: 1
 };
 
@@ -194,6 +196,7 @@ function readHash() {
   state.undated = params.get("undated") === "1";
   state.query = params.get("q") || "";
   state.tag = params.get("tag") || "";
+  state.goal = params.get("goal") || snapshot.goal_id || ((snapshot.goals || [])[0] || {}).id || "";
   state.view = params.get("view") === "geo" ? "geo" : "feed";
   state.page = Number(params.get("page") || "1") || 1;
   state.attributes = {};
@@ -215,6 +218,7 @@ function writeHash() {
   if (state.undated) params.set("undated", "1");
   if (state.query.trim()) params.set("q", state.query.trim());
   if (state.tag) params.set("tag", state.tag);
+  if (state.goal && state.goal !== (snapshot.goal_id || "")) params.set("goal", state.goal);
   if (state.view === "geo") params.set("view", "geo");
   if (state.page > 1) params.set("page", String(state.page));
   Object.keys(state.attributes).forEach(key => {
@@ -240,6 +244,27 @@ function cardBrief(item) {
   if (state.lang === "src") return item.summary || "";
   if (item.summary_zh) return item.summary_zh;
   return item.status === "ok" ? "" : "这条还没有中文要点";
+}
+
+function withGoal(item) {
+  if (!state.goal) return item;
+  const reading = (item.readings || {})[state.goal];
+  if (!reading) {
+    return Object.assign({}, item, {
+      title_zh: "",
+      summary_zh: "",
+      score: null,
+      tags: [],
+      status: "missing"
+    });
+  }
+  return Object.assign({}, item, {
+    title_zh: reading.title_zh || "",
+    summary_zh: reading.summary_zh || "",
+    score: reading.score,
+    tags: reading.tags || [],
+    status: reading.status || item.status
+  });
 }
 
 function visible(item) {
@@ -478,9 +503,22 @@ function viewHeading() {
   return "全部动态";
 }
 
+function drawGoalPills() {
+  const host = document.getElementById("goal-pills");
+  const goals = snapshot.goals || [];
+  host.hidden = goals.length === 0;
+  host.innerHTML = goals.map(goal => {
+    const on = state.goal === goal.id;
+    return `<button type="button" class="${on ? "on" : ""}" data-goal="${escapeAttr(goal.id)}">${escapeHtml(goal.name)}</button>`;
+  }).join("");
+  host.querySelectorAll("[data-goal]").forEach(button => button.onclick = () => {
+    state.goal = button.dataset.goal || ""; state.page = 1; render();
+  });
+}
+
 function render() {
   writeHash();
-  const items = snapshot.items.filter(visible);
+  const items = snapshot.items.map(withGoal).filter(visible);
   const storageCount = items.filter(item => item.storage_positive).length;
   document.getElementById("board-title").textContent = snapshot.title || "";
   document.getElementById("brand-mark").setAttribute("aria-label", snapshot.title || "新闻看板");
@@ -507,6 +545,7 @@ function render() {
   if (query.value !== state.query) query.value = state.query;
   drawFilters();
   drawPills();
+  drawGoalPills();
   drawTagPills();
   drawMap(items);
   drawRanking(items);

@@ -111,6 +111,110 @@ def _body_text(config: Config, row, client, cache: dict, headers: dict, conn, no
     return summary[: config.max_chars]
 
 
+def _signature(goal: dict, allowed: list[str]) -> tuple:
+    return (
+        goal["translate_model"],
+        goal["translate_prompt"],
+        goal["brief_model"],
+        goal["brief_prompt"],
+        goal["score_model"],
+        goal["score_prompt"],
+        tuple(allowed),
+    )
+
+
+def _models_diverge(goal: dict) -> bool:
+    names = [goal["translate_model"], goal["brief_model"], goal["score_model"]]
+    filled = [name for name in names if name]
+    return len(set(filled)) > 1
+
+
+def _targets_for(ready: list[dict], model_name: str) -> list[dict]:
+    if not model_name:
+        return ready
+    return [item for item in ready if item.get("model") == model_name]
+
+
+def _goals_for_feed(goals: list[dict], feed_id: str) -> list[dict]:
+    chosen = []
+    for goal in goals:
+        if not goal["enabled"]:
+            continue
+        if goal["feed_ids"] and feed_id not in goal["feed_ids"]:
+            continue
+        chosen.append(goal)
+    return chosen
+
+
+def _selected_feeds(config: Config, goals: list[dict], only_feed_ids: set[str] | None):
+    enabled = [goal for goal in goals if goal["enabled"]]
+    if not enabled or any(not goal["feed_ids"] for goal in enabled):
+        allowed = None
+    else:
+        allowed = set()
+        for goal in enabled:
+            allowed.update(goal["feed_ids"])
+    selected = [
+        feed
+        for feed in config.feeds
+        if feed.enabled and (allowed is None or feed.id in allowed)
+    ]
+    if only_feed_ids is not None:
+        selected = [feed for feed in selected if feed.id in only_feed_ids]
+    return selected
+
+
+def _analyze_stage(config, prompt, title, content, client, targets, allowed_tags, stage):
+    messages = analyze.build_messages(prompt, title, content, config.max_chars)
+    last_error = "no model"
+    for target in targets:
+        model = target["model"]
+        endpoint = str(target["base_url"]).rstrip("/") + "/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {target['api_key']}",
+            "Content-Type": "application/json",
+        }
+        attempts = int(target.get("retry_limit", config.retry_limit)) + 1
+        temperature = float(target.get("temperature", config.temperature))
+        max_tokens = int(target.get("max_tokens", config.max_tokens))
+        model_timeout = int(target.get("timeout_seconds", config.model_timeout_seconds))
+        for attempt in range(attempts):
+            payload = analyze.build_payload(model, messages, temperature, max_tokens)
+            data = json.dumps(payload).encode()
+            try:
+                status, body = client(
+                    "POST",
+                    endpoint,
+                    timeout=model_timeout,
+                    headers=headers,
+                    data=data,
+                )
+            except http.HttpFailure as exc:
+                last_error = str(exc)
+                if attempt + 1 < attempts:
+                    continue
+                break
+            if status == 429 and attempt + 1 < attempts:
+                last_error = "HTTP 429"
+                continue
+            if status != 200:
+                last_error = f"HTTP {status}"
+                break
+            try:
+                parsed = analyze.parse_stage_text(
+                    analyze.content_from_response(body),
+                    stage,
+                    allowed_tags=allowed_tags,
+                )
+            except analyze.AnalyzeError as exc:
+                last_error = str(exc)
+                break
+            parsed["model"] = model
+            parsed["status"] = "ok"
+            return parsed
+    return {"status": "failed", "error": last_error, "attributes": {}}
+
+
 def _analyze_item(config, prompt, title, content, client, targets, allowed_tags):
     messages = analyze.build_messages(prompt, title, content, config.max_chars)
     last_error = "no model"
@@ -160,6 +264,151 @@ def _analyze_item(config, prompt, title, content, client, targets, allowed_tags)
     return {"status": "failed", "error": last_error, "attributes": {}}
 
 
+def _interpret_goal(config, goal, allowed, title, content, client, ready, tags):
+    if _models_diverge(goal):
+        merged = {"status": "ok", "attributes": {}, "tags": []}
+        models = []
+        stages = (
+            ("translate", goal["translate_model"], goal["translate_prompt"]),
+            ("brief", goal["brief_model"], goal["brief_prompt"]),
+            ("score", goal["score_model"], goal["score_prompt"]),
+        )
+        for stage, model_name, prompt_text in stages:
+            targets = _targets_for(ready, model_name)
+            if not targets:
+                return {"status": "failed", "error": "找不到模型", "attributes": {}}
+            instruction = analyze.stage_instruction(prompt_text, stage, tags)
+            parsed = _analyze_stage(
+                config, instruction, title, content, client, targets, set(allowed), stage
+            )
+            if parsed.get("status") != "ok":
+                return parsed
+            merged.update(parsed)
+            models.append(str(parsed.get("model") or model_name))
+        merged["model"] = ",".join(models)
+        merged["status"] = "ok"
+        return merged
+    model_name = goal["score_model"] or goal["translate_model"] or goal["brief_model"]
+    targets = _targets_for(ready, model_name) if model_name else ready
+    if not targets:
+        return {"status": "failed", "error": "找不到模型", "attributes": {}}
+    slots = {
+        "translate": goal["translate_prompt"],
+        "brief": goal["brief_prompt"],
+        "score": goal["score_prompt"],
+    }
+    prompt = compose_prompt(slots, tags)
+    return _analyze_item(config, prompt, title, content, client, targets, set(allowed))
+
+
+def _as_tag_ids(result: dict) -> dict:
+    tags = result.get("tags") or []
+    if tags and isinstance(tags[0], dict):
+        result = dict(result)
+        result["tags"] = [tag["id"] for tag in tags]
+    return result
+
+
+def _reusable(conn, item_id: int, goal: dict, allowed: list[str], country: str):
+    signature = _signature(goal, allowed)
+    for other in store.list_goals(conn):
+        if other["id"] == goal["id"]:
+            continue
+        if store.reading_status(conn, other["id"], item_id) != "ok":
+            continue
+        other_allowed = store.topic_ids_for_goal(conn, other)
+        if _signature(other, other_allowed) != signature:
+            continue
+        reading = store.get_reading(conn, other["id"], item_id)
+        if reading is None:
+            continue
+        return {
+            "status": "ok",
+            "title_zh": reading["title_zh"],
+            "summary_zh": reading["summary_zh"],
+            "score": reading["score"],
+            "reason": reading["reason"],
+            "model": reading["model"],
+            "country_code": country or "UN",
+            "tags": [tag["id"] for tag in reading["tags"]],
+            "attributes": {},
+        }
+    return None
+
+
+def _read_for_goals(
+    config,
+    conn,
+    pending,
+    item_id,
+    title,
+    content,
+    client,
+    ready,
+    topic_rows,
+    now,
+    fallback_prompt,
+):
+    row = conn.execute(
+        "SELECT status, country_code FROM analyses WHERE item_id = ?",
+        (item_id,),
+    ).fetchone()
+    known = row is not None and row["status"] == "ok"
+    country = row["country_code"] if known else ""
+    cache: dict[tuple, dict] = {}
+
+    def obtain(goal):
+        allowed = store.topic_ids_for_goal(conn, goal)
+        signature = _signature(goal, allowed)
+        if signature in cache:
+            return cache[signature]
+        reused = _reusable(conn, item_id, goal, allowed, country or "UN")
+        if reused is not None:
+            cache[signature] = reused
+            return reused
+        tags = [tag for tag in topic_rows if tag["id"] in set(allowed)]
+        blank = not any(
+            goal[key] for key in ("translate_prompt", "brief_prompt", "score_prompt")
+        )
+        if blank and fallback_prompt:
+            result = _analyze_item(
+                config, fallback_prompt, title, content, client, ready, set(allowed)
+            )
+        else:
+            result = _interpret_goal(
+                config, goal, allowed, title, content, client, ready, tags
+            )
+        result = _as_tag_ids(result)
+        cache[signature] = result
+        return result
+
+    def keep(goal, result):
+        if result.get("status") == "ok" and not known:
+            store.save_analysis(conn, item_id, result, now)
+        store.save_goal_reading(conn, goal["id"], item_id, result, now)
+
+    if not known:
+        writer = next((goal for goal in pending if not goal["place_ids"]), pending[0])
+        result = obtain(writer)
+        if result.get("status") == "ok":
+            store.save_analysis(conn, item_id, result, now)
+            country = result.get("country_code") or ""
+            known = True
+            if store.place_matches(conn, writer, country):
+                store.save_goal_reading(conn, writer["id"], item_id, result, now)
+        else:
+            store.save_goal_reading(conn, writer["id"], item_id, result, now)
+        rest = [goal for goal in pending if goal["id"] != writer["id"]]
+    else:
+        rest = list(pending)
+    for goal in rest:
+        if store.reading_status(conn, goal["id"], item_id) == "ok":
+            continue
+        if not store.place_matches(conn, goal, country):
+            continue
+        keep(goal, obtain(goal))
+
+
 def execute(
     config: Config,
     *,
@@ -200,7 +449,8 @@ def execute(
     conn = store.connect(config.database)
     try:
         store.init_db(conn)
-        allowed_tags = {tag["id"] for tag in store.active_tags(conn)}
+        topic_rows = store.active_tags(conn)
+        goals = store.list_goals(conn)
         store.sync_feeds(
             conn,
             [
@@ -212,11 +462,7 @@ def execute(
         failed = []
         paused = False
         cache: dict[str, tuple[int, bytes]] = {}
-        selected = [
-            feed
-            for feed in config.feeds
-            if feed.enabled and (only_feed_ids is None or feed.id in only_feed_ids)
-        ]
+        selected = _selected_feeds(config, goals, only_feed_ids)
         total = len(selected)
         for index, feed in enumerate(selected, start=1):
             if _stopped(should_stop):
@@ -261,7 +507,13 @@ def execute(
                     )
                     item["feed_id"] = feed.id
                     item_id = store.upsert_item(conn, item, now)
-                    if store.analysis_status(conn, item_id) == "ok":
+                    interested = _goals_for_feed(goals, feed.id)
+                    pending = [
+                        goal
+                        for goal in interested
+                        if store.reading_status(conn, goal["id"], item_id) != "ok"
+                    ]
+                    if not pending:
                         handled += 1
                         continue
                     if not ready:
@@ -271,6 +523,14 @@ def execute(
                             {"status": "unconfigured", "attributes": {}},
                             now,
                         )
+                        for goal in pending:
+                            store.save_goal_reading(
+                                conn,
+                                goal["id"],
+                                item_id,
+                                {"status": "unconfigured"},
+                                now,
+                            )
                         handled += 1
                         continue
                     row = store.get_item(conn, item_id)
@@ -286,10 +546,19 @@ def execute(
                         item_total=len(items),
                         step="解析",
                     )
-                    result = _analyze_item(
-                        config, prompt, row["title"], content, client, ready, allowed_tags
+                    _read_for_goals(
+                        config,
+                        conn,
+                        pending,
+                        item_id,
+                        row["title"],
+                        content,
+                        client,
+                        ready,
+                        topic_rows,
+                        now,
+                        prompt,
                     )
-                    store.save_analysis(conn, item_id, result, now)
                     handled += 1
                 if feed_paused:
                     store.record_feed(conn, run_id, feed.id, "paused", "", handled)
@@ -329,6 +598,8 @@ def execute(
             attribute_filters=list(config.attribute_filters),
             failed_feeds=failed,
             tag_catalog=store.active_tags(conn),
+            goals=[{"id": goal["id"], "name": goal["name"]} for goal in goals if goal["enabled"]],
+            goal_id=store.DEFAULT_GOAL_ID,
         )
         data_path = config.board.with_name("board-data.json")
         render.write_board(snapshot, template, config.board, data_path)

@@ -33,7 +33,7 @@ def compose_prompt(slots: dict[str, str], tags: list[dict] | None = None) -> str
     parts.append("")
     parts.append("字段只能是 country_code、title_zh、summary_zh、score、reason、tags。")
     parts.append("title_zh 来自翻译，summary_zh 来自要点速览。")
-    parts.append("country_code 用事件发生地的两位大写代码；不能确定，或不是国家时，用 UN。")
+    parts.append("country_code 用事件发生地的两位大写代码；欧盟用 EU；不能确定时，用 UN。")
     parts.append("")
     parts.append("标题：")
     parts.append("{title}")
@@ -163,3 +163,54 @@ def parse_model_text(text: str, *, allowed_tags: set[str] | None = None) -> dict
         "tags": _tags(data["tags"], allowed),
         "attributes": attributes,
     }
+
+
+def parse_stage_text(text: str, stage: str, *, allowed_tags: set[str] | None = None) -> dict:
+    """Read one stage of a split model call. The full contract stays in parse_model_text."""
+    data = _object_from_text(text or "")
+    if stage == "translate":
+        title = data.get("title_zh")
+        if not isinstance(title, str) or not title.strip():
+            raise AnalyzeError("title_zh must be a non-empty string")
+        return {"title_zh": title.strip()}
+    if stage == "brief":
+        summary = data.get("summary_zh")
+        if not isinstance(summary, str) or not summary.strip():
+            raise AnalyzeError("summary_zh must be a non-empty string")
+        return {"summary_zh": summary.strip()}
+    if stage != "score":
+        raise AnalyzeError("unknown stage")
+    code = data.get("country_code")
+    valid_code = isinstance(code, str) and (code == "UN" or known_country(code))
+    if not valid_code:
+        raise AnalyzeError("country_code is invalid")
+    score = data.get("score")
+    if isinstance(score, bool) or not isinstance(score, int) or not 1 <= score <= 5:
+        raise AnalyzeError("score is invalid")
+    reason = data.get("reason", "")
+    if not isinstance(reason, str):
+        raise AnalyzeError("reason must be a string")
+    allowed = set(_SEED_TAG_IDS if allowed_tags is None else allowed_tags)
+    return {
+        "country_code": code,
+        "score": score,
+        "reason": reason,
+        "tags": _tags(data.get("tags", []), allowed),
+    }
+
+
+def stage_instruction(slot: str, stage: str, tags: list[dict] | None = None) -> str:
+    catalog = list(SEED_TAGS if tags is None else tags)
+    lines = [slot.strip(), ""]
+    if stage == "translate":
+        lines.append("只输出一个 JSON 对象，字段只有 title_zh。")
+    elif stage == "brief":
+        lines.append("只输出一个 JSON 对象，字段只有 summary_zh。")
+    else:
+        lines.append("只输出一个 JSON 对象，字段只有 country_code、score、reason、tags。")
+        lines.append("country_code 用事件发生地的两位大写代码；欧盟用 EU；不能确定时用 UN。")
+        lines.append("tags 只能从下面选择编号，可以一个都不选，也可以多选：")
+        for tag in catalog:
+            lines.append(f"- {tag['id']}：{tag['name']}。{tag['definition']}")
+    lines.extend(["", "标题：", "{title}", "", "正文：", "{content}"])
+    return "\n".join(lines)

@@ -58,7 +58,7 @@ def test_same_canonical_url_does_not_duplicate_or_overwrite_success(tmp_path: Pa
     conn = connect(tmp_path / "board.sqlite")
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 3
+    assert version == 4
     sync_feeds(
         conn,
         [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
@@ -216,7 +216,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     )
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 3
+    assert version == 4
     run = conn.execute("SELECT * FROM poll_runs WHERE id = 4").fetchone()
     assert run["started_at"] == "2026-11-09T01:00:00Z"
     assert run["finished_at"] is None
@@ -227,7 +227,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     item = conn.execute("SELECT title FROM items").fetchone()
     assert item["title"] == "Storm"
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 3
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 4
     again = conn.execute("SELECT task_id, trigger FROM poll_runs WHERE id = 4").fetchone()
     assert again["task_id"] == ""
     assert again["trigger"] == ""
@@ -274,7 +274,7 @@ def test_version_2_upgrade_seeds_tags_without_retagging(tmp_path: Path):
     conn.execute("DELETE FROM item_tags")
     conn.commit()
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 3
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 4
     names = {row["name"] for row in conn.execute("SELECT name FROM tags")}
     assert names == {"极端天气", "战争", "地缘政治", "停电"}
     assert "利好储能" not in names
@@ -303,6 +303,81 @@ def test_version_2_upgrade_seeds_tags_without_retagging(tmp_path: Path):
     assert again is False
     assert conn.execute("SELECT title_zh FROM analyses").fetchone()["title_zh"] == "旧稿"
     assert conn.execute("SELECT COUNT(*) AS n FROM item_tags").fetchone()["n"] == 0
+
+
+def test_version_3_upgrade_copies_the_ok_reading_without_a_model(tmp_path: Path):
+    from news_board.store import delete_indicator, save_indicator
+
+    conn = connect(tmp_path / "v3.sqlite")
+    init_db(conn)
+    conn.execute("DELETE FROM goals WHERE id = 'default'")
+    conn.commit()
+    conn.execute("UPDATE schema_meta SET version = 3")
+    sync_feeds(
+        conn,
+        [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
+    )
+    item_id = upsert_item(
+        conn,
+        {
+            "canonical_url": "https://example.com/old",
+            "source_url": "https://example.com/old",
+            "feed_id": "fox",
+            "title": "Old",
+            "summary": "",
+            "published_at": "2026-11-09T00:00:00Z",
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    save_analysis(
+        conn,
+        item_id,
+        {
+            "status": "ok",
+            "country_code": "EU",
+            "title_zh": "旧稿",
+            "summary_zh": "已经成功。",
+            "score": 3,
+            "reason": "旧理由",
+            "tags": ["war"],
+            "attributes": {},
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    init_db(conn)
+    copied = conn.execute(
+        "SELECT title_zh, summary_zh, score FROM goal_readings WHERE goal_id = 'default'"
+    ).fetchone()
+    assert copied["title_zh"] == "旧稿"
+    assert copied["summary_zh"] == "已经成功。"
+    assert copied["score"] == 3
+    assert conn.execute("SELECT COUNT(*) AS n FROM goal_readings").fetchone()["n"] == 1
+    tag = conn.execute(
+        "SELECT tag_id FROM goal_reading_tags WHERE goal_id = 'default'"
+    ).fetchone()
+    assert tag["tag_id"] == "war"
+    init_db(conn)
+    assert conn.execute("SELECT COUNT(*) AS n FROM goal_readings").fetchone()["n"] == 1
+    place = conn.execute("SELECT name FROM indicators WHERE id = 'EU'").fetchone()
+    assert place["name"] == "欧盟"
+    save_indicator(
+        conn,
+        {"id": "market-a", "vocabulary": "place", "name": "某市场", "kind": "market"},
+    )
+    save_indicator(
+        conn,
+        {
+            "id": "child-a",
+            "vocabulary": "place",
+            "name": "下级",
+            "kind": "country",
+            "parent_id": "market-a",
+        },
+    )
+    with pytest.raises(ValueError, match="还有下级"):
+        delete_indicator(conn, "market-a")
+    with pytest.raises(ValueError, match="已经有新闻用这个地点"):
+        delete_indicator(conn, "EU")
 
 
 def test_start_run_stores_plan_and_fire_slot_is_once(tmp_path: Path):

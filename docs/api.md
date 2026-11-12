@@ -1,6 +1,6 @@
 # 接口说明
 
-日期：2026-11-09
+日期：2026-11-12
 
 第一阶段没有供看板调用的 HTTP 服务。打开 HTML 不需要联网。本文说明这些实际存在的约定：命令、本机控制台接口、NewAPI、模型返回的 JSON。报文以本文为准。调用时机见 `design.md`。
 
@@ -24,13 +24,17 @@ python -m news_board admin
 
 这些接口只在 `127.0.0.1:8766`。
 
-`GET /api/state` 增加 `tasks`（含 `next_text` 和 `last_status`）、`job_types`、`launch_at_login`、`poll_status`、`runs`。`runs` 是最近 8 次，含每个源的 `status`、`error`、`item_count`。`poll_status` 含 `running`、`stopping`、`message` 和 `progress`。`progress` 有当前源、第几个源、第几条和 `step`。
+`GET /api/state` 增加 `tasks`（含 `next_text` 和 `last_status`）、`goals`、`indicators`、`job_types`、`launch_at_login`、`poll_status`、`runs`。`runs` 是最近 8 次，含每个源的 `status`、`error`、`item_count`。`poll_status` 含 `running`、`stopping`、`message` 和 `progress`。`progress` 有当前源、第几个源、第几条和 `step`。
 
-`POST /api/tasks` 新建。`POST /api/tasks/update` 修改。`POST /api/tasks/disable` 停用。`POST /api/tasks/delete` 只删计划。
+`POST /api/tasks` 新建定时计划。`POST /api/tasks/update` 修改。`POST /api/tasks/disable` 停用。`POST /api/tasks/delete` 只删计划。定时计划只决定何时跑，不再用它上面的源勾选过滤这一轮。
 
-`POST /api/tasks/run` 按该计划的源立刻跑，不占用定时档期。
+`POST /api/goals` 新建目标任务。`POST /api/goals/update` 修改。`POST /api/goals/disable` 停用。`POST /api/goals/enable` 重新启用。`POST /api/goals/delete` 删除。`default` 不能删。请求体含名称、源、地点、主题，以及翻译、要点、评分各自的模型和提示词。范围空着表示不限制。
 
-`POST /api/poll` 是全部启用中的源，立刻跑。`POST /api/poll/stop` 让当前这一轮在正在处理的那一条结束后暂停。没有在抓取时返回「现在没有在抓取」。暂停后的运行状态是 `paused`。已经解析成功的不重算，下一次立即抓取从剩下的继续。
+`POST /api/indicators` 新建或修改一条指标。`POST /api/indicators/retire` 停用。`POST /api/indicators/delete` 删除。有下级、已经被解读使用，或已有新闻用这个地点时，删除被拒绝，只能停用。
+
+`POST /api/tasks/run` 立刻跑，不占用定时档期。抓哪些源看启用中的目标任务，不看定时计划里旧的源范围。
+
+`POST /api/poll` 立刻跑。这一轮的源是启用目标任务所点名的源的并集；某个启用任务的源范围为空时，这一轮包含全部启用中的源。同一个源、同一篇正文只取一次。`POST /api/poll/stop` 让当前这一轮在正在处理的那一条结束后暂停。没有在抓取时返回「现在没有在抓取」。暂停后的运行状态是 `paused`。某个目标任务自己的解读已经成功时，不再为它重算。共用解析已经成功时，地点和旧稿也不改。下一次立即抓取从还没有成功解读的任务继续。
 
 `POST /api/launch` 的请求体是 `{enabled: true/false}`。
 
@@ -64,12 +68,12 @@ Content-Type: application/json
 
 | 字段 | 类型 | 约束 |
 |---|---|---|
-| country_code | string | 对照表 `data/countries.json` 里的代码，或 `UN`。空、小写、三位代码、欧盟这类非国家代码都拒绝 |
+| country_code | string | 对照表 `data/countries.json` 里的代码、`EU` 或 `UN`。空、小写和三位代码拒绝。欧盟用 `EU` |
 | title_zh | string | 非空 |
 | summary_zh | string | 非空。页面上的要点速览。提示词建议两到四句，大约 80 到 160 字；校验只要求非空 |
 | score | integer | 1 到 5 |
 | reason | string | 可空 |
-| tags | array of string | 必填。在用标签的编号。可以是空数组，不能重复，不能出现词表外的编号 |
+| tags | array of string | 必填。在用主题指标的编号。可以是空数组，不能重复，不能出现词表外的编号。战争和地缘政治可以同时出现 |
 | attributes | object | 可缺省。出现时只能是一层键值，值只能是字符串、数字或布尔 |
 
 未知的顶层字段视为校验失败，不收进 `attributes`。少字段、类型不对、分数或国家代码越界、标签不在词表里，整份结果拒绝，不把部分字段写入 `ok` 行。`storage_positive` 不再是模型字段；库里的旧列只留给已经成功的稿。提示词不要求模型输出 `attributes`。

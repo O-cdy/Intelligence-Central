@@ -20,9 +20,11 @@ def test_known_regions_are_named_and_unknown_codes_stay_unresolved():
     assert lookup("JM")["country_name"] == "牙买加"
     assert lookup("TW")["country_name"] == "台湾"
     assert lookup("PA")["country_name"] == "巴拿马"
-    unresolved = lookup("EU")
+    union = lookup("EU")
+    assert union["country_name"] == "欧盟"
+    assert union["continent"] == "欧洲"
+    unresolved = lookup("ZZ")
     assert unresolved["country_name"] == "未解析"
-    assert unresolved["continent"] == "未解析"
     assert unresolved["lat"] is None
 
 

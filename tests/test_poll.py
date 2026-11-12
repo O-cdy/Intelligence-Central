@@ -341,3 +341,73 @@ def test_bad_config_and_held_lock_exit_before_work(tmp_path: Path):
     (tmp_path / "config.yaml").write_text(text, encoding="utf-8")
     (tmp_path / "poll.lock").write_text("held", encoding="utf-8")
     assert main(["poll"], cwd=tmp_path, environ={}) == 2
+
+
+def _second_goal(config, prompts: dict | None = None):
+    from news_board.store import create_goal, get_goal, init_db
+
+    conn = connect(config.database)
+    init_db(conn)
+    default = get_goal(conn, "default")
+    payload = {
+        "id": "other",
+        "name": "另一任务",
+        "enabled": True,
+        "feed_ids": [],
+        "place_ids": [],
+        "topic_ids": [],
+        "translate_model": default["translate_model"],
+        "translate_prompt": default["translate_prompt"],
+        "brief_model": default["brief_model"],
+        "brief_prompt": default["brief_prompt"],
+        "score_model": default["score_model"],
+        "score_prompt": default["score_prompt"],
+    }
+    if prompts:
+        payload.update(prompts)
+    create_goal(conn, payload)
+    conn.close()
+
+
+def test_two_goals_fetch_one_feed_and_reuse_the_same_prompt(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    _second_goal(config)
+    net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, envelope(MODEL))
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    assert net.gets.count(FEED_A) == 1
+    assert net.gets.count(ARTICLE) == 1
+    assert len(net.posts) == 1
+    conn = connect(config.database)
+    rows = conn.execute("SELECT goal_id, status FROM goal_readings ORDER BY goal_id").fetchall()
+    assert [(row["goal_id"], row["status"]) for row in rows] == [("default", "ok"), ("other", "ok")]
+
+
+def test_different_goal_prompts_call_the_model_again_without_recrawling(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    _second_goal(
+        config,
+        {
+            "translate_prompt": "另一套翻译",
+            "brief_prompt": "另一套要点",
+            "score_prompt": "另一套评分",
+        },
+    )
+    net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, envelope(MODEL))
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    assert net.gets.count(FEED_A) == 1
+    assert net.gets.count(ARTICLE) == 1
+    assert len(net.posts) == 2

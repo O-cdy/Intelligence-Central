@@ -124,6 +124,7 @@
     <p class="nav-label">运行</p>
     <button type="button" data-view="overview" title="概览" aria-label="概览"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7"/><rect x="13.5" y="3.5" width="7" height="7"/><rect x="3.5" y="13.5" width="7" height="7"/><rect x="13.5" y="13.5" width="7" height="7"/></svg><span class="nav-text">概览</span></button>
     <button type="button" data-view="tasks" title="任务" aria-label="任务"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg><span class="nav-text">任务</span></button>
+    <button type="button" data-view="indicators" title="标签指标" aria-label="标签指标"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-8-8V4h8z"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/></svg><span class="nav-text">标签指标</span></button>
     <p class="nav-label">内容</p>
     <button type="button" data-view="feeds" title="订阅源" aria-label="订阅源"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z" fill="currentColor" stroke="none"/><path d="M5 12a7 7 0 0 1 7 7"/><path d="M5 5.5A13.5 13.5 0 0 1 18.5 19"/></svg><span class="nav-text">订阅源</span></button>
     <button type="button" data-view="prompts" title="提示词" aria-label="提示词"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7l5 5V20.5H7z"/><path d="M14 3.5v5h5"/><path d="M10 13h6M10 17h4"/></svg><span class="nav-text">提示词</span></button>
@@ -185,16 +186,85 @@
   </dialog>
   <section data-panel="tasks" hidden>
     <div class="section-head">
-      <h2>任务</h2>
+      <h2>定时任务</h2>
       <div class="actions">
         <span id="task-count" class="muted"></span>
         <button type="button" id="new-task" class="primary">新建</button>
       </div>
     </div>
-    <p class="muted">出厂有一条「每日轮询」。日程可以是每天一次、每个工作日或每小时一次。</p>
+    <p class="muted">出厂有一条「每日轮询」。日程可以是每天一次、每个工作日或每小时一次。源由目标任务决定，这里只定何时跑。</p>
     <div id="tasks"></div>
     <p id="task-note" class="note"></p>
+    <div class="section-head">
+      <h2>目标任务</h2>
+      <div class="actions">
+        <span id="goal-count" class="muted"></span>
+        <button type="button" id="new-goal" class="primary">新建</button>
+      </div>
+    </div>
+    <p class="muted">同一个源只抓一次。每个目标任务用自己的模型和提示词解读。</p>
+    <div id="goals"></div>
+    <p id="goal-note" class="note"></p>
   </section>
+  <dialog id="goal-dialog">
+    <form id="goal-form" class="stack">
+      <h3 id="goal-dialog-title">新建目标任务</h3>
+      <label>名称<input id="goal-name"></label>
+      <label>关心的源<select id="goal-feeds" multiple size="6"></select></label>
+      <label>地点范围<select id="goal-places" multiple size="6"></select></label>
+      <label>主题范围<select id="goal-topics" multiple size="4"></select></label>
+      <p class="muted">不选表示不限制。三段模型留空则按订阅里的顺序。</p>
+      <label>翻译模型<input id="goal-translate-model"></label>
+      <label>翻译提示词<textarea id="goal-translate-prompt"></textarea></label>
+      <label>要点模型<input id="goal-brief-model"></label>
+      <label>要点提示词<textarea id="goal-brief-prompt"></textarea></label>
+      <label>评分模型<input id="goal-score-model"></label>
+      <label>评分提示词<textarea id="goal-score-prompt"></textarea></label>
+      <label class="check" id="goal-enabled-wrap" hidden><input id="goal-enabled" type="checkbox">启用</label>
+      <p id="goal-dialog-note" class="note"></p>
+      <div class="actions">
+        <button type="button" id="goal-cancel">取消</button>
+        <button type="button" id="goal-save" class="primary">添加</button>
+      </div>
+    </form>
+  </dialog>
+  <section data-panel="indicators" hidden>
+    <div class="section-head">
+      <h2>标签指标</h2>
+      <div class="actions">
+        <button type="button" id="new-indicator" class="primary">新建</button>
+      </div>
+    </div>
+    <div class="tabs" id="indicator-tabs">
+      <button type="button" class="on" data-vocabulary="place">地方</button>
+      <button type="button" data-vocabulary="topic">主题</button>
+    </div>
+    <label>查找<input id="indicator-query" placeholder="名称或编号"></label>
+    <div id="indicators"></div>
+    <p id="indicator-note" class="note"></p>
+  </section>
+  <dialog id="indicator-dialog">
+    <form id="indicator-form" class="stack">
+      <h3 id="indicator-dialog-title">新建指标</h3>
+      <label>词表
+        <select id="indicator-vocabulary">
+          <option value="place">地方</option>
+          <option value="topic">主题</option>
+        </select>
+      </label>
+      <label>编号<input id="indicator-id"></label>
+      <label>名称<input id="indicator-name"></label>
+      <label>边界<textarea id="indicator-definition"></textarea></label>
+      <label>上级<select id="indicator-parent"><option value="">无</option></select></label>
+      <label>种类<input id="indicator-kind" placeholder="country、region、market，或留空"></label>
+      <label class="check"><input id="indicator-active" type="checkbox" checked>在用</label>
+      <p id="indicator-dialog-note" class="note"></p>
+      <div class="actions">
+        <button type="button" id="indicator-cancel">取消</button>
+        <button type="button" id="indicator-save" class="primary">保存</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="task-dialog">
     <form id="task-form" class="stack">
       <h3 id="task-dialog-title">新建任务</h3>
@@ -209,13 +279,13 @@
       </label>
       <label id="task-time-wrap">时刻<input id="task-time" type="time" value="08:00"></label>
       <label id="task-minute-wrap" hidden>分钟<input id="task-minute" type="number" min="0" max="59" step="1" value="0"></label>
-      <label>源范围
+      <label hidden>源范围
         <select id="task-scope">
           <option value="all_enabled">全部启用中的源</option>
           <option value="selected">指定源</option>
         </select>
       </label>
-      <div id="task-feeds"></div>
+      <div id="task-feeds" hidden></div>
       <label class="check" id="task-enabled-wrap" hidden><input id="task-enabled" type="checkbox">启用</label>
       <p id="task-dialog-note" class="note"></p>
       <div class="actions">
@@ -288,6 +358,10 @@ let feeds = [];
 let sourceTypes = [{kind: "rss", label: "RSS / Atom"}];
 let models = [];
 let tasks = [];
+let goals = [];
+let indicators = [];
+let indicatorVocabulary = "place";
+let goalDialogId = "";
 let jobTypes = [{kind: "poll", label: "轮询"}];
 let runs = [];
 let feedDialogId = "";
@@ -533,12 +607,16 @@ function applyBoard(data) {
   models = data.models || [];
   defaults = data.defaults || defaults;
   tasks = data.tasks || [];
+  goals = data.goals || [];
+  indicators = data.indicators || [];
   jobTypes = data.job_types || jobTypes;
   runs = data.runs || [];
   document.getElementById("launch-at-login").checked = !!data.launch_at_login;
   renderFeeds();
   renderModels();
   renderTasks();
+  renderGoals();
+  renderIndicators();
   renderRuns();
   renderOverview();
   renderPoll(data.poll_status || lastPollStatus);
@@ -564,6 +642,7 @@ function showView(name) {
   const meta = {
     overview: ["运行", "概览"],
     tasks: ["运行", "任务"],
+    indicators: ["内容", "标签指标"],
     feeds: ["内容", "订阅源"],
     prompts: ["内容", "提示词"],
     models: ["接入", "模型"]
@@ -742,14 +821,6 @@ function schedulePayload() {
   return {freq: freq, time: match[1] + ":" + match[2]};
 }
 function scopePayload() {
-  const mode = document.getElementById("task-scope").value;
-  if (mode === "selected") {
-    const feedIds = [];
-    document.querySelectorAll("#task-feeds input").forEach(input => {
-      if (input.checked) feedIds.push(input.value);
-    });
-    return {mode: "selected", feed_ids: feedIds};
-  }
   return {mode: "all_enabled", feed_ids: []};
 }
 async function saveTaskDialog() {
@@ -1312,6 +1383,190 @@ readState().then(data => {
   document.getElementById("prompt-score").value = data.prompts.score;
   if (data.poll_status && data.poll_status.running) watchPoll();
 }).catch(error => note(notes.feed, error.message, true));
+
+function selectedValues(id) {
+  return [...document.getElementById(id).selectedOptions].map(option => option.value).filter(Boolean);
+}
+function fillMulti(id, rows, selected) {
+  const box = document.getElementById(id);
+  const chosen = new Set(selected || []);
+  box.replaceChildren();
+  rows.forEach(row => {
+    const option = document.createElement("option");
+    option.value = row.id;
+    option.textContent = row.name;
+    option.selected = chosen.has(row.id);
+    box.append(option);
+  });
+}
+function renderGoals() {
+  const root = document.getElementById("goals");
+  root.replaceChildren();
+  document.getElementById("goal-count").textContent = goals.length + " 条";
+  if (!goals.length) {
+    root.append(el("p", "muted", "还没有目标任务。"));
+    return;
+  }
+  goals.forEach(goal => {
+    const row = el("div", "row");
+    const body = el("div", "row-body");
+    body.append(el("strong", "", goal.name), el("span", "muted", goal.enabled ? "启用" : "停用"));
+    const actions = el("div", "actions");
+    actions.append(
+      button("编辑", "", () => openGoal(goal)),
+      button(goal.enabled ? "停用" : "启用", "", async () => {
+        const path = goal.enabled ? "/api/goals/disable" : "/api/goals/enable";
+        await api(path, {id: goal.id});
+        applyBoard(await readState());
+      })
+    );
+    if (goal.id !== "default") {
+      actions.append(button("删除", "danger", async () => {
+        try {
+          await api("/api/goals/delete", {id: goal.id});
+          applyBoard(await readState());
+        } catch (error) {
+          note(document.getElementById("goal-note"), error.message, true);
+        }
+      }));
+    }
+    row.append(body, actions);
+    root.append(row);
+  });
+}
+function openGoal(goal) {
+  goalDialogId = goal ? goal.id : "";
+  document.getElementById("goal-dialog-title").textContent = goal ? "编辑目标任务" : "新建目标任务";
+  document.getElementById("goal-name").value = goal ? goal.name : "";
+  fillMulti("goal-feeds", feeds, goal ? goal.feed_ids : []);
+  fillMulti("goal-places", indicators.filter(item => item.vocabulary === "place" && item.status === "active"), goal ? goal.place_ids : []);
+  fillMulti("goal-topics", indicators.filter(item => item.vocabulary === "topic" && item.status === "active"), goal ? goal.topic_ids : []);
+  document.getElementById("goal-translate-model").value = goal ? goal.translate_model : "";
+  document.getElementById("goal-translate-prompt").value = goal ? goal.translate_prompt : "";
+  document.getElementById("goal-brief-model").value = goal ? goal.brief_model : "";
+  document.getElementById("goal-brief-prompt").value = goal ? goal.brief_prompt : "";
+  document.getElementById("goal-score-model").value = goal ? goal.score_model : "";
+  document.getElementById("goal-score-prompt").value = goal ? goal.score_prompt : "";
+  document.getElementById("goal-enabled-wrap").hidden = !goal;
+  document.getElementById("goal-enabled").checked = goal ? !!goal.enabled : true;
+  document.getElementById("goal-save").textContent = goal ? "保存" : "添加";
+  note(document.getElementById("goal-dialog-note"), "");
+  document.getElementById("goal-dialog").showModal();
+}
+document.getElementById("new-goal").onclick = () => openGoal(null);
+document.getElementById("goal-cancel").onclick = () => document.getElementById("goal-dialog").close();
+document.getElementById("goal-save").onclick = async () => {
+  const payload = {
+    name: document.getElementById("goal-name").value.trim(),
+    enabled: document.getElementById("goal-enabled").checked,
+    feed_ids: selectedValues("goal-feeds"),
+    place_ids: selectedValues("goal-places"),
+    topic_ids: selectedValues("goal-topics"),
+    translate_model: document.getElementById("goal-translate-model").value.trim(),
+    translate_prompt: document.getElementById("goal-translate-prompt").value,
+    brief_model: document.getElementById("goal-brief-model").value.trim(),
+    brief_prompt: document.getElementById("goal-brief-prompt").value,
+    score_model: document.getElementById("goal-score-model").value.trim(),
+    score_prompt: document.getElementById("goal-score-prompt").value
+  };
+  if (goalDialogId) payload.id = goalDialogId;
+  try {
+    await api(goalDialogId ? "/api/goals/update" : "/api/goals", payload);
+    document.getElementById("goal-dialog").close();
+    applyBoard(await readState());
+  } catch (error) {
+    note(document.getElementById("goal-dialog-note"), error.message, true);
+  }
+};
+function renderIndicators() {
+  const root = document.getElementById("indicators");
+  if (!root) return;
+  const query = (document.getElementById("indicator-query").value || "").trim().toLowerCase();
+  root.replaceChildren();
+  indicators.filter(item => item.vocabulary === indicatorVocabulary).filter(item => {
+    if (!query) return true;
+    return (item.name + item.id).toLowerCase().includes(query);
+  }).forEach(item => {
+    const row = el("div", "row");
+    const body = el("div", "row-body");
+    body.append(el("strong", "", item.name), el("span", "muted", item.id + (item.status === "retired" ? " · 停用" : "")));
+    const actions = el("div", "actions");
+    actions.append(
+      button("编辑", "", () => openIndicator(item)),
+      button("停用", "", async () => {
+        await api("/api/indicators/retire", {id: item.id});
+        applyBoard(await readState());
+      }),
+      button("删除", "danger", async () => {
+        try {
+          await api("/api/indicators/delete", {id: item.id});
+          applyBoard(await readState());
+        } catch (error) {
+          note(document.getElementById("indicator-note"), error.message, true);
+        }
+      })
+    );
+    row.append(body, actions);
+    root.append(row);
+  });
+}
+function openIndicator(item) {
+  document.getElementById("indicator-dialog-title").textContent = item ? "编辑指标" : "新建指标";
+  document.getElementById("indicator-vocabulary").value = item ? item.vocabulary : indicatorVocabulary;
+  document.getElementById("indicator-vocabulary").disabled = !!item;
+  document.getElementById("indicator-id").value = item ? item.id : "";
+  document.getElementById("indicator-id").disabled = !!item;
+  document.getElementById("indicator-name").value = item ? item.name : "";
+  document.getElementById("indicator-definition").value = item ? item.definition : "";
+  document.getElementById("indicator-kind").value = item ? item.kind : "";
+  document.getElementById("indicator-active").checked = item ? item.status !== "retired" : true;
+  const parent = document.getElementById("indicator-parent");
+  parent.replaceChildren();
+  const empty = document.createElement("option");
+  empty.value = "";
+  empty.textContent = "无";
+  parent.append(empty);
+  const vocabulary = document.getElementById("indicator-vocabulary").value;
+  indicators.filter(row => row.vocabulary === vocabulary && (!item || row.id !== item.id)).forEach(row => {
+    const option = document.createElement("option");
+    option.value = row.id;
+    option.textContent = row.name;
+    parent.append(option);
+  });
+  parent.value = item && item.parent_id ? item.parent_id : "";
+  note(document.getElementById("indicator-dialog-note"), "");
+  document.getElementById("indicator-dialog").showModal();
+}
+document.getElementById("new-indicator").onclick = () => openIndicator(null);
+document.getElementById("indicator-cancel").onclick = () => document.getElementById("indicator-dialog").close();
+document.getElementById("indicator-query").oninput = () => renderIndicators();
+document.querySelectorAll("#indicator-tabs [data-vocabulary]").forEach(tab => {
+  tab.onclick = () => {
+    indicatorVocabulary = tab.dataset.vocabulary;
+    document.querySelectorAll("#indicator-tabs [data-vocabulary]").forEach(button => {
+      button.classList.toggle("on", button === tab);
+    });
+    renderIndicators();
+  };
+});
+document.getElementById("indicator-save").onclick = async () => {
+  const payload = {
+    id: document.getElementById("indicator-id").value.trim(),
+    vocabulary: document.getElementById("indicator-vocabulary").value,
+    name: document.getElementById("indicator-name").value.trim(),
+    definition: document.getElementById("indicator-definition").value,
+    parent_id: document.getElementById("indicator-parent").value,
+    kind: document.getElementById("indicator-kind").value.trim(),
+    status: document.getElementById("indicator-active").checked ? "active" : "retired"
+  };
+  try {
+    await api("/api/indicators", payload);
+    document.getElementById("indicator-dialog").close();
+    applyBoard(await readState());
+  } catch (error) {
+    note(document.getElementById("indicator-dialog-note"), error.message, true);
+  }
+};
 </script>
 </body>
 </html>

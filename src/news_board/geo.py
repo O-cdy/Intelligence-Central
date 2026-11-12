@@ -26,11 +26,13 @@ _COUNTRIES = _load()
 
 
 def known_country(code: str) -> bool:
-    return code in _COUNTRIES
+    return code == "EU" or code in _COUNTRIES
 
 
 def lookup(country_code: str | None) -> dict:
     code = (country_code or "").strip().upper()
+    if code == "EU":
+        return {"continent": "欧洲", "country_name": "欧盟", "lat": 50.5, "lon": 4.5}
     row = _COUNTRIES.get(code)
     if not row:
         return dict(_UNRESOLVED)

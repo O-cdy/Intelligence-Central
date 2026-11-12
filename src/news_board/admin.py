@@ -49,7 +49,23 @@ from .overlay import (
 from .poll import LockHeld, acquire_lock, execute, release_lock, utc_now
 from .runner import Runner
 from .sources import UnknownSource, get_source, source_types
-from .store import active_tags, connect, init_db, latest_fire_statuses, list_recent_runs
+from .store import (
+    active_tags,
+    connect,
+    create_goal,
+    delete_goal,
+    delete_indicator,
+    get_goal,
+    init_db,
+    latest_fire_statuses,
+    list_goals,
+    list_indicators,
+    list_recent_runs,
+    retire_indicator,
+    save_indicator,
+    set_goal_enabled,
+    update_goal,
+)
 from .tick import tick
 
 HOST = "127.0.0.1"
@@ -157,7 +173,9 @@ class AdminApp:
         overlay = load_overlay(self.root)
         rows = endpoint_rows(config, overlay)
         plans = task_rows(config, overlay)
-        statuses, runs = self._board_snapshot(config, [row["id"] for row in plans])
+        statuses, runs, goals, indicators = self._board_snapshot(
+            config, [row["id"] for row in plans]
+        )
         return {
             "ok": True,
             "feeds": feed_rows(config, overlay),
@@ -177,13 +195,20 @@ class AdminApp:
             "launch_at_login": launch_at_login(overlay),
             "poll_status": self.runner.snapshot(),
             "runs": runs,
+            "goals": goals,
+            "indicators": indicators,
         }
 
-    def _board_snapshot(self, config, task_ids: list[str]) -> tuple[dict[str, str], list[dict]]:
+    def _board_snapshot(self, config, task_ids: list[str]):
         conn = connect(config.database)
         try:
             init_db(conn)
-            return latest_fire_statuses(conn, task_ids), list_recent_runs(conn, limit=8)
+            return (
+                latest_fire_statuses(conn, task_ids),
+                list_recent_runs(conn, limit=8),
+                list_goals(conn),
+                list_indicators(conn),
+            )
         finally:
             conn.close()
 
@@ -390,6 +415,96 @@ class AdminApp:
         overlay = load_overlay(self.root)
         overlay["prompts"] = prompts
         save_overlay(self.root, overlay)
+        config = self._config()
+        conn = connect(config.database)
+        try:
+            init_db(conn)
+            goal = get_goal(conn, "default")
+            if goal is not None:
+                goal["translate_prompt"] = prompts["translate"]
+                goal["brief_prompt"] = prompts["brief"]
+                goal["score_prompt"] = prompts["score"]
+                update_goal(conn, goal)
+        finally:
+            conn.close()
+        return {"ok": True}
+
+    def _goals_conn(self):
+        config = load_config(self.root / "config.yaml")
+        overlay = load_overlay(self.root)
+        config = apply_overlay(config, overlay)
+        return connect(config.database)
+
+    def save_goal(self, payload: dict) -> dict:
+        conn = self._goals_conn()
+        try:
+            init_db(conn)
+            create_goal(conn, payload)
+        finally:
+            conn.close()
+        return {"ok": True}
+
+    def save_goal_edit(self, payload: dict) -> dict:
+        conn = self._goals_conn()
+        try:
+            init_db(conn)
+            update_goal(conn, payload)
+        finally:
+            conn.close()
+        return {"ok": True}
+
+    def stop_goal(self, payload: dict) -> dict:
+        conn = self._goals_conn()
+        try:
+            init_db(conn)
+            set_goal_enabled(conn, str(payload.get("id") or ""), False)
+        finally:
+            conn.close()
+        return {"ok": True}
+
+    def enable_goal(self, payload: dict) -> dict:
+        conn = self._goals_conn()
+        try:
+            init_db(conn)
+            set_goal_enabled(conn, str(payload.get("id") or ""), True)
+        finally:
+            conn.close()
+        return {"ok": True}
+
+    def remove_goal(self, payload: dict) -> dict:
+        conn = self._goals_conn()
+        try:
+            init_db(conn)
+            delete_goal(conn, str(payload.get("id") or ""))
+        finally:
+            conn.close()
+        return {"ok": True}
+
+    def save_indicator_row(self, payload: dict) -> dict:
+        conn = self._goals_conn()
+        try:
+            init_db(conn)
+            save_indicator(conn, payload)
+        finally:
+            conn.close()
+        return {"ok": True}
+
+    def retire_indicator_row(self, payload: dict) -> dict:
+        conn = self._goals_conn()
+        try:
+            init_db(conn)
+            retire_indicator(conn, str(payload.get("id") or ""))
+        finally:
+            conn.close()
+        return {"ok": True}
+
+    def remove_indicator(self, payload: dict) -> dict:
+        conn = self._goals_conn()
+        try:
+            init_db(conn)
+            delete_indicator(conn, str(payload.get("id") or ""))
+        finally:
+            conn.close()
         return {"ok": True}
 
     def run_poll(self) -> dict:
@@ -518,6 +633,14 @@ def make_handler(app: AdminApp):
                 "/api/tasks/disable": lambda: app.stop_task(payload),
                 "/api/tasks/delete": lambda: app.remove_task(payload),
                 "/api/tasks/run": lambda: app.run_task(payload),
+                "/api/goals": lambda: app.save_goal(payload),
+                "/api/goals/update": lambda: app.save_goal_edit(payload),
+                "/api/goals/disable": lambda: app.stop_goal(payload),
+                "/api/goals/enable": lambda: app.enable_goal(payload),
+                "/api/goals/delete": lambda: app.remove_goal(payload),
+                "/api/indicators": lambda: app.save_indicator_row(payload),
+                "/api/indicators/retire": lambda: app.retire_indicator_row(payload),
+                "/api/indicators/delete": lambda: app.remove_indicator(payload),
                 "/api/launch": lambda: app.set_launch(bool(payload.get("enabled"))),
                 "/api/poll": lambda: app.run_poll(),
                 "/api/poll/stop": lambda: app.stop_poll(),
@@ -643,9 +766,7 @@ def _manual_scope(config, overlay, task_id: str) -> set[str] | None:
     plan = next((row for row in task_rows(config, overlay) if row["id"] == task_id), None)
     if plan is None:
         raise OverlayError("找不到这个任务")
-    scope = plan.get("scope")
-    if isinstance(scope, dict) and scope.get("mode") == "selected":
-        return set(scope.get("feed_ids") or [])
+    del plan
     return None
 
 

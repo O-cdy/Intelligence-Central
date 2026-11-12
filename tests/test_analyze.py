@@ -44,7 +44,7 @@ def test_flat_attributes_are_kept_and_nested_or_unknown_fields_fail():
         {"score": 6},
         {"country_code": "USA"},
         {"country_code": "us"},
-        {"country_code": "EU"},
+        {"country_code": "ZZ"},
         {"tags": ["storage"]},
         {"storage_positive": True},
     ],

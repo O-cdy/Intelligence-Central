@@ -26,7 +26,10 @@ SEED_TAGS: tuple[dict[str, str], ...] = (
     {
         "id": "geopolitics",
         "name": "地缘政治",
-        "definition": "国家之间的制裁、同盟、领土争议、选举或外交对抗。已经交火的用战争。",
+        "definition": (
+            "国家之间的制裁、同盟、领土争议、选举或外交对抗。"
+            "已经交火时可以和战争一起选用。"
+        ),
         "status": "active",
     },
     {

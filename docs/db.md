@@ -1,6 +1,6 @@
 # 数据库说明
 
-日期：2026-11-09
+日期：2026-11-12
 
 库文件的默认路径是 `config.yaml` 的 `paths.database`。本文只说明表结构。引擎是 SQLite。本文是表、字段和约束的唯一说明。链路见 `design.md`。看板只读导出结果，不另存一份业务数据。
 
@@ -9,7 +9,7 @@
 - 时间存 UTC，格式 `YYYY-MM-DDTHH:MM:SSZ`。页面上的北京时间由界面换算，不入库。配置里的 `Asia/Shanghai` 就是北京时间。
 - 布尔值用整数，0 为否，1 为是。
 - 主键为整数时由数据库自增。源的主键用稳定的文本 id。
-- 当前结构版本写入 `schema_meta.version`，现在是第 3 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析，也不给旧新闻打标签。然后变成第 3 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
+- 当前结构版本写入 `schema_meta.version`，现在是第 4 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的 `analyses` 行。然后写成第 4 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
 
 ## schema_meta
 
@@ -63,7 +63,7 @@
 |---|---|---|---|
 | item_id | INTEGER | 主键，参照 items.id | 对应条目 |
 | status | TEXT | 非空 | `ok`、`failed`、`unconfigured` |
-| country_code | TEXT | 可空 | 两位国家代码或 `UN`。仅 `ok` 时必填 |
+| country_code | TEXT | 可空 | 两位国家代码、`EU` 或 `UN`。仅 `ok` 时必填。一篇新闻只存一份。后一个目标任务不再改已经成功的地点 |
 | title_zh | TEXT | 可空 | 中文标题。仅 `ok` 时必填 |
 | summary_zh | TEXT | 可空 | 中文要点速览。仅 `ok` 时必填 |
 | score | INTEGER | 可空 | 1 到 5。仅 `ok` 时必填 |
@@ -119,7 +119,7 @@
 
 ## 不保存的内容
 
-密钥、完整提示词、网页原始 HTML 和 RSS 原文不入库。日志文件也不写入这个库。国家中文名、大洲和坐标也不入库，展示时由对照数据换算。
+密钥、网页原始 HTML 和 RSS 原文不入库。日志文件也不写入这个库。目标任务的三段提示词存在 `goals`。地方的中文名、大洲和坐标存在 `indicators`，出厂文件只在第一次写入时种入。
 
 ## tags
 
@@ -143,4 +143,73 @@
 | tag_id | TEXT | 主键之一，参照 tags.id | 标签编号 |
 | vocab_version | INTEGER | 非空 | 打标时的词表版本 |
 
-`attributes` 仍是一层扩展字段，不是这套标签库。关注组和钉钉发送记录都不在这一版。
+`attributes` 仍是一层扩展字段，不是这套标签库。`tags` 和 `item_tags` 留给共用解析。阅读页上的标签、译文、要点和分数来自当前目标任务的解读。
+
+## indicators
+
+一条标签指标。两套词表分开存：`place` 是地方，`topic` 是主题。编号稳定。第一次打开时，把 `data/countries.json` 写成地方，并补上 `EU` / 欧盟。四个事件标签写成主题，上级先空着。已有行用 `INSERT OR IGNORE`，出厂文件不再覆盖。`UN` 不是指标，仍表示未知地点。
+
+| 列 | 类型 | 约束 | 含义 |
+|---|---|---|---|
+| id | TEXT | 主键 | 稳定编号。地方用国家代码或 `EU`，主题用 `war` 这类编号 |
+| vocabulary | TEXT | 非空 | `place` 或 `topic` |
+| name | TEXT | 非空 | 看板上的名称。`EU` 是欧盟 |
+| definition | TEXT | 非空，可为空串 | 边界说明。停用前仍交给模型的是在用主题 |
+| parent_id | TEXT | 可空，参照 indicators.id | 上级。必须属于同一套。地方的上层是市场，下层是国家或欧盟这类地区 |
+| status | TEXT | 非空 | `active` 或 `retired`。停用的编号不再交给模型 |
+| kind | TEXT | 非空，可为空串 | 地方可标 `country`、`region`、`market` |
+| continent | TEXT | 非空，可为空串 | 大洲。阅读页优先用这里的名称和坐标 |
+| lat | REAL | 可空 | 纬度 |
+| lon | REAL | 可空 | 经度 |
+
+有下级、已经被解读使用，或已有新闻把这个编号当作地点时，不能删除，只能停用。
+
+## goals
+
+一条目标任务。采集不按任务各抓一次；源的范围记在这里，轮询取启用任务的并集。
+
+| 列 | 类型 | 约束 | 含义 |
+|---|---|---|---|
+| id | TEXT | 主键 | 稳定编号。升级写入的是 `default` |
+| name | TEXT | 非空 | 名称。升级写入的是「默认任务」 |
+| enabled | INTEGER | 非空，默认 1 | 0 时不参与这一轮的源并集，也不做解读 |
+| feed_ids | TEXT | 非空 | JSON 数组。空数组表示不限制源 |
+| place_ids | TEXT | 非空 | JSON 数组。空数组表示不限制地点。否则地点必须落在所选指标或其下级 |
+| topic_ids | TEXT | 非空 | JSON 数组。空数组表示主题不限制。模型仍只能交在用主题 |
+| translate_model | TEXT | 非空，可为空串 | 翻译用的模型。空着则沿用轮询里的模型顺序 |
+| translate_prompt | TEXT | 非空，可为空串 | 翻译提示词 |
+| brief_model | TEXT | 非空，可为空串 | 要点用的模型 |
+| brief_prompt | TEXT | 非空，可为空串 | 要点提示词 |
+| score_model | TEXT | 非空，可为空串 | 评分用的模型 |
+| score_prompt | TEXT | 非空，可为空串 | 评分提示词。分值仍是 1 到 5，尺度写在这段提示词里 |
+
+`default` 不能删除。三段模型都空着或是同一个时，合成一次请求。三段模型不同时，按段调用再合并。
+
+## goal_readings
+
+一篇新闻在一个目标任务下的解读。每个 `(goal_id, item_id)` 至多一行。这一行已经是 `ok` 时不再覆盖。共用的 `analyses.status` 仍保护地点和旧稿。
+
+| 列 | 类型 | 约束 | 含义 |
+|---|---|---|---|
+| goal_id | TEXT | 主键之一，参照 goals.id | 目标任务 |
+| item_id | INTEGER | 主键之一，参照 items.id | 新闻 |
+| status | TEXT | 非空 | `ok`、`failed`、`unconfigured` |
+| title_zh | TEXT | 可空 | 这个任务下的中文标题 |
+| summary_zh | TEXT | 可空 | 这个任务下的要点 |
+| score | INTEGER | 可空 | 1 到 5 |
+| reason | TEXT | 可空 | 简短理由 |
+| model | TEXT | 非空，可为空串 | 实际用过的模型。分段时用逗号接起来 |
+| error | TEXT | 非空，可为空串 | 失败原因 |
+| analyzed_at | TEXT | 非空 | 写入时间 |
+
+## goal_reading_tags
+
+这个目标任务给这篇新闻打上的主题。地点不写在这里。
+
+| 列 | 类型 | 约束 | 含义 |
+|---|---|---|---|
+| goal_id | TEXT | 主键之一，参照 goal_readings | 目标任务 |
+| item_id | INTEGER | 主键之一，参照 goal_readings | 新闻 |
+| tag_id | TEXT | 主键之一，参照 indicators.id | 主题编号 |
+
+战争和地缘政治可以同时出现。钉钉发送记录仍不在这一版。
