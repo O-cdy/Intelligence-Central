@@ -169,6 +169,62 @@ def test_failed_analysis_can_be_replaced(tmp_path: Path):
     assert isinstance(sqlite3.connect(tmp_path / "board.sqlite"), sqlite3.Connection)
 
 
+def test_new_topic_stays_on_the_goal_reading(tmp_path: Path):
+    from news_board.store import save_goal_reading, save_indicator
+
+    conn = connect(tmp_path / "topics.sqlite")
+    init_db(conn)
+    sync_feeds(
+        conn,
+        [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
+    )
+    save_indicator(
+        conn,
+        {"id": "energy", "vocabulary": "topic", "name": "能源", "definition": "供电和燃料。"},
+    )
+    item_id = upsert_item(
+        conn,
+        {
+            "canonical_url": "https://example.com/energy",
+            "source_url": "https://example.com/energy",
+            "feed_id": "fox",
+            "title": "Energy",
+            "summary": "",
+            "published_at": None,
+        },
+        "2026-11-12T00:00:00Z",
+    )
+    result = {
+        "status": "ok",
+        "country_code": "FR",
+        "title_zh": "能源",
+        "summary_zh": "供电受影响。",
+        "score": 3,
+        "reason": "供电",
+        "tags": ["outage", "energy"],
+    }
+    assert save_analysis(conn, item_id, result, "2026-11-12T00:00:00Z") is True
+    shared = [
+        row["tag_id"]
+        for row in conn.execute("SELECT tag_id FROM item_tags WHERE item_id = ?", (item_id,))
+    ]
+    assert shared == ["outage"]
+    save_goal_reading(conn, "default", item_id, result, "2026-11-12T00:00:00Z")
+    stored = [
+        row["tag_id"]
+        for row in conn.execute(
+            """
+            SELECT tag_id FROM goal_reading_tags
+            WHERE goal_id = 'default' AND item_id = ?
+            ORDER BY tag_id
+            """,
+            (item_id,),
+        )
+    ]
+    assert stored == ["energy", "outage"]
+    conn.close()
+
+
 def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path):
     conn = connect(tmp_path / "legacy.sqlite")
     conn.executescript(

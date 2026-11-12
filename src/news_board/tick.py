@@ -12,8 +12,8 @@ from .jobs import UnknownJob, get_job
 from .overlay import (
     OverlayError,
     apply_overlay,
-    effective_prompts,
     endpoint_targets,
+    factory_prompts,
     load_overlay,
     read_model_keys,
     task_rows,
@@ -76,7 +76,7 @@ def tick(
                         client=client,
                         environ=environ,
                         now=now,
-                        prompt_text=_prompt(root, overlay, active_tags(conn)),
+                        prompt_text=_prompt(root, active_tags(conn)),
                         targets=endpoint_targets(config, overlay, read_model_keys(root)),
                         only_feed_ids=_only_feed_ids(plan),
                         task_id=plan["id"],
@@ -109,9 +109,9 @@ def _only_feed_ids(plan: dict) -> set[str] | None:
     return None
 
 
-def _prompt(root: Path, overlay: dict, tags: list[dict]) -> str | None:
+def _prompt(root: Path, tags: list[dict]) -> str | None:
     try:
-        return compose_prompt(effective_prompts(root, overlay), tags)
+        return compose_prompt(factory_prompts(root), tags)
     except OverlayError:
         return None
 

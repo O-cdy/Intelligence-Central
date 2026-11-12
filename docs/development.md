@@ -50,7 +50,7 @@ docs/development.md 本文
 | 链路、失败时怎样继续、目录职责 | `docs/design.md` |
 | 表、字段、去重 | `docs/db.md` |
 | 路径、上限、模型名单、源清单 | `config.yaml`，字段说明只改 `docs/config.md` |
-| 评分、翻译、要点用词 | `prompts/` 下对应文件。控制台改动在 `var/overlay.json` |
+| 评分、翻译、要点用词 | `prompts/` 下对应文件是出厂稿。控制台改动写在目标任务上 |
 | 命令退出码、报文形状、JSON 字段 | `docs/api.md` |
 | 版面、筛选、地图、列表 | `docs/ui.md` |
 | 实现顺序 | `docs/plans/` 新增或更新对应计划，不把顺序写进需求 |

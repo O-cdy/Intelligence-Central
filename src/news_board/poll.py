@@ -14,8 +14,8 @@ from .config import Config, ConfigError, load_config
 from .overlay import (
     OverlayError,
     apply_overlay,
-    effective_prompts,
     endpoint_targets,
+    factory_prompts,
     load_overlay,
     read_model_keys,
 )
@@ -639,7 +639,7 @@ def main(
             prompt_tags = store.active_tags(prompt_conn)
         finally:
             prompt_conn.close()
-        prompt_text = compose_prompt(effective_prompts(root, overlay), prompt_tags)
+        prompt_text = compose_prompt(factory_prompts(root), prompt_tags)
     except OverlayError:
         prompt_text = None
     try:

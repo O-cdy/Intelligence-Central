@@ -268,7 +268,8 @@ def test_task_plan_round_trip(tmp_path: Path, monkeypatch):
 
     state = app.state()
     assert state["ok"] is True
-    assert "feeds" in state and "models" in state and "prompts" in state
+    assert "feeds" in state and "models" in state and "factory_prompts" in state
+    assert "prompts" not in state
     assert state["tasks"][0]["name"] == "每日轮询"
     assert state["tasks"][0]["next_text"] == "每天 08:00"
     assert state["tasks"][0]["last_status"] == ""
@@ -441,6 +442,10 @@ def test_admin_page_has_poll_button_and_no_external_script():
     assert 'id="nav"' in page
     assert "概览" in page
     assert "提示词" in page
+    assert 'data-view="prompts"' not in page
+    assert 'data-panel="prompts"' not in page
+    assert "保存提示词" not in page
+    assert "factoryPrompts.translate" in page
     header, overview = page.split('data-panel="overview"', 1)
     assert "立即抓取" not in header
     assert 'id="poll"' in overview

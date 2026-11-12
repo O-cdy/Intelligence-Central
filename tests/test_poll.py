@@ -369,6 +369,40 @@ def _second_goal(config, prompts: dict | None = None):
     conn.close()
 
 
+def test_scheduled_prompt_uses_the_factory_files():
+    from news_board.tick import _prompt
+
+    text = _prompt(ROOT, [])
+    factory = (ROOT / "prompts" / "translate.md").read_text(encoding="utf-8").strip()
+    assert factory in text
+
+
+def test_blank_goal_prompts_use_the_supplied_factory_text(tmp_path: Path):
+    from news_board.store import get_goal, init_db, update_goal
+
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    conn = connect(config.database)
+    init_db(conn)
+    goal = get_goal(conn, "default")
+    goal["translate_prompt"] = ""
+    goal["brief_prompt"] = ""
+    goal["score_prompt"] = ""
+    update_goal(conn, goal)
+    conn.close()
+    net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, envelope(MODEL))
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        prompt_text="FACTORY-FALLBACK-SENTINEL",
+        now="2026-11-09T01:00:00Z",
+    )
+    assert net.posts
+    assert b"FACTORY-FALLBACK-SENTINEL" in net.posts[0]
+
+
 def test_two_goals_fetch_one_feed_and_reuse_the_same_prompt(tmp_path: Path):
     config = board_config(tmp_path)
     feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)

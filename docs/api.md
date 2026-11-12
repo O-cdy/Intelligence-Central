@@ -60,7 +60,7 @@ Content-Type: application/json
 
 超时和 HTTP 429 对当前模型重试，次数是该订阅自己的重试次数，然后换下一个。HTTP 400、401、403、404、503，以及响应表明模型不存在时，不重试，直接换下一个。名单用尽则该条 `analyses.status` 为 `failed`。
 
-`poll` 把翻译、要点速览和评分三段合成一条 system 消息。出厂文本在 `prompts/translate.md`、`prompts/brief.md`、`prompts/score.md`。本机 `var/overlay.json` 里有对应段落时用那段。字段名单和 `{title}`、`{content}` 由程序补上，不随三段正文删掉。直接调用解析且没有传入合成文本时，仍读 `prompts/analyze.md`。正文不存在时改为 RSS 摘要。送入长度不超过 `extract.max_chars`。提示词不写入日志和数据库。
+`poll` 把翻译、要点速览和评分三段合成一条 system 消息。每条目标任务用自己保存的三段。三段都空时，改读出厂文件 `prompts/translate.md`、`prompts/brief.md`、`prompts/score.md`。`var/overlay.json` 里的 `prompts` 不参与解读。字段名单和 `{title}`、`{content}` 由程序补上，不随三段正文删掉。直接调用解析且没有传入合成文本时，仍读 `prompts/analyze.md`。正文不存在时改为 RSS 摘要。送入长度不超过 `extract.max_chars`。提示词写在目标任务上，不写入日志。
 
 响应只读取 `choices[0].message.content`。从中解析一个 JSON 对象。前后若有多余文字，先取出第一个完整对象；取不出或校验失败，按坏 JSON 处理。
 

@@ -16,7 +16,6 @@ from .feeds import parse_rss
 from .jobs import job_types
 from .launch import apply_login_launch, launch_at_login
 from .overlay import (
-    SLOTS,
     OverlayError,
     add_endpoint,
     add_feed,
@@ -28,9 +27,9 @@ from .overlay import (
     delete_task,
     disable_feed,
     disable_task,
-    effective_prompts,
     endpoint_rows,
     endpoint_targets,
+    factory_prompts,
     feed_rows,
     limits_from_payload,
     load_overlay,
@@ -55,7 +54,6 @@ from .store import (
     create_goal,
     delete_goal,
     delete_indicator,
-    get_goal,
     init_db,
     latest_fire_statuses,
     list_goals,
@@ -182,7 +180,7 @@ class AdminApp:
             "source_types": source_types(),
             "models": public_endpoints(rows, read_model_keys(self.root)),
             "defaults": public_limits(config, overlay),
-            "prompts": effective_prompts(self.root, overlay),
+            "factory_prompts": factory_prompts(self.root),
             "tasks": [
                 {
                     **row,
@@ -405,30 +403,6 @@ class AdminApp:
             raise OverlayError("密钥未配置")
         return {"ok": True, "api_key": own}
 
-    def save_prompts(self, payload: dict) -> dict:
-        prompts = {}
-        for slot in SLOTS:
-            text = payload.get(slot)
-            if not isinstance(text, str) or not text.strip():
-                raise OverlayError(f"{slot} 不能为空")
-            prompts[slot] = text
-        overlay = load_overlay(self.root)
-        overlay["prompts"] = prompts
-        save_overlay(self.root, overlay)
-        config = self._config()
-        conn = connect(config.database)
-        try:
-            init_db(conn)
-            goal = get_goal(conn, "default")
-            if goal is not None:
-                goal["translate_prompt"] = prompts["translate"]
-                goal["brief_prompt"] = prompts["brief"]
-                goal["score_prompt"] = prompts["score"]
-                update_goal(conn, goal)
-        finally:
-            conn.close()
-        return {"ok": True}
-
     def _goals_conn(self):
         config = load_config(self.root / "config.yaml")
         overlay = load_overlay(self.root)
@@ -627,7 +601,6 @@ def make_handler(app: AdminApp):
                 "/api/models/move": lambda: app.move_model(payload),
                 "/api/models/reveal": lambda: app.reveal_model(payload),
                 "/api/models/list": lambda: app.list_models(payload),
-                "/api/prompts": lambda: app.save_prompts(payload),
                 "/api/tasks": lambda: app.save_task(payload),
                 "/api/tasks/update": lambda: app.save_task_edit(payload),
                 "/api/tasks/disable": lambda: app.stop_task(payload),
@@ -734,7 +707,7 @@ def _run_manual(root: Path, task_id: str, *, progress=None, should_stop=None) ->
             prompt_tags = active_tags(prompt_conn)
         finally:
             prompt_conn.close()
-        prompt_text = compose_prompt(effective_prompts(root, overlay), prompt_tags)
+        prompt_text = compose_prompt(factory_prompts(root), prompt_tags)
     except OverlayError:
         prompt_text = None
     only = _manual_scope(config, overlay, task_id)

@@ -494,7 +494,10 @@ def save_analysis(conn: sqlite3.Connection, item_id: int, result: dict, now: str
     )
     if result.get("status") == "ok" and isinstance(result.get("tags"), list):
         conn.execute("DELETE FROM item_tags WHERE item_id = ?", (item_id,))
+        known = {row["id"] for row in conn.execute("SELECT id FROM tags")}
         for tag_id in result["tags"]:
+            if not isinstance(tag_id, str) or tag_id not in known:
+                continue
             conn.execute(
                 """
                 INSERT INTO item_tags(item_id, tag_id, vocab_version)
