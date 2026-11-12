@@ -83,6 +83,19 @@
   .grid { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin-top:10px; }
   .stack { display:flex; flex-direction:column; gap:10px; }
   .tabs { display:flex; gap:8px; margin-bottom:10px; }
+  .lookup { max-width:320px; margin:0 0 12px; }
+  #indicators.directory { background:var(--card); border:1px solid var(--line); }
+  #indicators .group-label { margin:0; padding:14px 14px 6px; color:var(--muted); font-size:12px; letter-spacing:.14em; font-weight:normal; }
+  #indicators .group-items { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); }
+  #indicators .group-items.single { grid-template-columns:1fr; }
+  #indicators button.indicator { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; height:auto; min-height:36px; margin:0; padding:8px 12px; border:0; border-top:1px solid var(--line); border-left:1px solid var(--line); background:transparent; text-align:left; }
+  #indicators button.indicator:hover { background:#f6f1e7; }
+  #indicators .indicator-title { display:flex; gap:8px; align-items:baseline; min-width:0; max-width:100%; }
+  #indicators .indicator-title strong { font-weight:normal; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #indicators .code { flex:none; color:var(--muted); font-size:12px; letter-spacing:.06em; }
+  #indicators .definition { font-size:13px; white-space:normal; }
+  #indicators .indicator.retired strong { color:var(--muted); }
+  #indicators .empty { margin:0; padding:14px; }
   .tabs button.on { border-color:var(--accent); color:var(--accent); }
   .check { flex-direction:row; align-items:center; color:var(--text); font-size:16px; }
   .check input { width:auto; }
@@ -232,6 +245,7 @@
     <div class="section-head">
       <h2>标签指标</h2>
       <div class="actions">
+        <span id="indicator-count" class="muted"></span>
         <button type="button" id="new-indicator" class="primary">新建</button>
       </div>
     </div>
@@ -239,8 +253,8 @@
       <button type="button" class="on" data-vocabulary="place">地方</button>
       <button type="button" data-vocabulary="topic">主题</button>
     </div>
-    <label>查找<input id="indicator-query" placeholder="名称或编号"></label>
-    <div id="indicators"></div>
+    <label class="lookup">查找<input id="indicator-query" placeholder="名称或编号"></label>
+    <div id="indicators" class="directory"></div>
     <p id="indicator-note" class="note"></p>
   </section>
   <dialog id="indicator-dialog">
@@ -260,6 +274,8 @@
       <label class="check"><input id="indicator-active" type="checkbox" checked>在用</label>
       <p id="indicator-dialog-note" class="note"></p>
       <div class="actions">
+        <button type="button" id="indicator-delete" class="warn" hidden>删除</button>
+        <span class="grow"></span>
         <button type="button" id="indicator-cancel">取消</button>
         <button type="button" id="indicator-save" class="primary">保存</button>
       </div>
@@ -1478,36 +1494,54 @@ document.getElementById("goal-save").onclick = async () => {
     note(document.getElementById("goal-dialog-note"), error.message, true);
   }
 };
+const CONTINENTS = ["亚洲", "欧洲", "非洲", "北美洲", "南美洲", "大洋洲", "未归类"];
+function indicatorMatches(item, query) {
+  if (!query) return true;
+  return (item.name + " " + item.id + " " + (item.continent || "")).toLowerCase().includes(query);
+}
+function groupPlaces(rows) {
+  const buckets = new Map();
+  rows.forEach(item => {
+    const key = item.continent || "未归类";
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(item);
+  });
+  const ordered = CONTINENTS.filter(name => buckets.has(name)).map(name => [name, buckets.get(name)]);
+  buckets.forEach((items, name) => {
+    if (!CONTINENTS.includes(name)) ordered.push([name, items]);
+  });
+  ordered.forEach(([, items]) => items.sort((a, b) => a.name.localeCompare(b.name, "zh")));
+  return ordered;
+}
+function indicatorRow(item) {
+  const open = button("", item.status === "retired" ? "indicator retired" : "indicator", () => openIndicator(item));
+  open.setAttribute("aria-label", "编辑 " + item.name);
+  const title = el("span", "indicator-title");
+  title.append(el("strong", "", item.name), el("span", "code", item.id));
+  if (item.status === "retired") title.append(el("span", "pill off", "停用"));
+  open.append(title);
+  if (indicatorVocabulary === "topic" && item.definition) open.append(el("span", "muted definition", item.definition));
+  return open;
+}
 function renderIndicators() {
   const root = document.getElementById("indicators");
   if (!root) return;
   const query = (document.getElementById("indicator-query").value || "").trim().toLowerCase();
+  const rows = indicators.filter(item => item.vocabulary === indicatorVocabulary && indicatorMatches(item, query));
+  document.getElementById("indicator-count").textContent = rows.length + " 条";
   root.replaceChildren();
-  indicators.filter(item => item.vocabulary === indicatorVocabulary).filter(item => {
-    if (!query) return true;
-    return (item.name + item.id).toLowerCase().includes(query);
-  }).forEach(item => {
-    const row = el("div", "row");
-    const body = el("div", "row-body");
-    body.append(el("strong", "", item.name), el("span", "muted", item.id + (item.status === "retired" ? " · 停用" : "")));
-    const actions = el("div", "actions");
-    actions.append(
-      button("编辑", "", () => openIndicator(item)),
-      button("停用", "", async () => {
-        await api("/api/indicators/retire", {id: item.id});
-        applyBoard(await readState());
-      }),
-      button("删除", "danger", async () => {
-        try {
-          await api("/api/indicators/delete", {id: item.id});
-          applyBoard(await readState());
-        } catch (error) {
-          note(document.getElementById("indicator-note"), error.message, true);
-        }
-      })
-    );
-    row.append(body, actions);
-    root.append(row);
+  if (!rows.length) {
+    root.append(el("p", "muted empty", "没有匹配的指标。"));
+    return;
+  }
+  const groups = indicatorVocabulary === "place" ? groupPlaces(rows) : [["", rows]];
+  groups.forEach(([label, items]) => {
+    const block = el("div", "group");
+    if (label) block.append(el("h3", "group-label", label));
+    const grid = el("div", indicatorVocabulary === "place" ? "group-items" : "group-items single");
+    items.forEach(item => grid.append(indicatorRow(item)));
+    block.append(grid);
+    root.append(block);
   });
 }
 function openIndicator(item) {
@@ -1534,6 +1568,18 @@ function openIndicator(item) {
     parent.append(option);
   });
   parent.value = item && item.parent_id ? item.parent_id : "";
+  const remove = document.getElementById("indicator-delete");
+  remove.hidden = !item;
+  remove.onclick = async () => {
+    if (!item) return;
+    try {
+      await api("/api/indicators/delete", {id: item.id});
+      document.getElementById("indicator-dialog").close();
+      applyBoard(await readState());
+    } catch (error) {
+      note(document.getElementById("indicator-dialog-note"), error.message, true);
+    }
+  };
   note(document.getElementById("indicator-dialog-note"), "");
   document.getElementById("indicator-dialog").showModal();
 }
