@@ -124,15 +124,19 @@ def _signature(goal: dict, allowed: list[str]) -> tuple:
 
 
 def _models_diverge(goal: dict) -> bool:
-    names = [goal["translate_model"], goal["brief_model"], goal["score_model"]]
-    filled = [name for name in names if name]
+    keys = ("translate_model", "brief_model", "score_model")
+    filled = [tuple(store.goal_model_names(goal[key])) for key in keys]
+    filled = [item for item in filled if item]
     return len(set(filled)) > 1
 
 
-def _targets_for(ready: list[dict], model_name: str) -> list[dict]:
-    if not model_name:
-        return ready
-    return [item for item in ready if item.get("model") == model_name]
+def _targets_for(ready: list[dict], names: list[str]) -> list[dict]:
+    if not names:
+        return list(ready)
+    ordered = []
+    for name in names:
+        ordered.extend(item for item in ready if item.get("model") == name)
+    return ordered
 
 
 def _goals_for_feed(goals: list[dict], feed_id: str) -> list[dict]:
@@ -274,7 +278,8 @@ def _interpret_goal(config, goal, allowed, title, content, client, ready, tags):
             ("score", goal["score_model"], goal["score_prompt"]),
         )
         for stage, model_name, prompt_text in stages:
-            targets = _targets_for(ready, model_name)
+            names = store.goal_model_names(model_name)
+            targets = _targets_for(ready, names)
             if not targets:
                 return {"status": "failed", "error": "找不到模型", "attributes": {}}
             instruction = analyze.stage_instruction(prompt_text, stage, tags)
@@ -284,12 +289,17 @@ def _interpret_goal(config, goal, allowed, title, content, client, ready, tags):
             if parsed.get("status") != "ok":
                 return parsed
             merged.update(parsed)
-            models.append(str(parsed.get("model") or model_name))
+            used = parsed.get("model") or (names[0] if names else "")
+            models.append(str(used))
         merged["model"] = ",".join(models)
         merged["status"] = "ok"
         return merged
-    model_name = goal["score_model"] or goal["translate_model"] or goal["brief_model"]
-    targets = _targets_for(ready, model_name) if model_name else ready
+    names = (
+        store.goal_model_names(goal["score_model"])
+        or store.goal_model_names(goal["translate_model"])
+        or store.goal_model_names(goal["brief_model"])
+    )
+    targets = _targets_for(ready, names)
     if not targets:
         return {"status": "failed", "error": "找不到模型", "attributes": {}}
     slots = {

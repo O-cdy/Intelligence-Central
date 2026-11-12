@@ -225,6 +225,22 @@ def test_new_topic_stays_on_the_goal_reading(tmp_path: Path):
     conn.close()
 
 
+def test_goal_keeps_an_ordered_model_list(tmp_path: Path):
+    from news_board.store import get_goal, goal_model_names, update_goal
+
+    conn = connect(tmp_path / "models.sqlite")
+    init_db(conn)
+    goal = get_goal(conn, "default")
+    goal["translate_model"] = ["first", "second"]
+    update_goal(conn, goal)
+    stored = get_goal(conn, "default")["translate_model"]
+    assert goal_model_names(stored) == ["first", "second"]
+    goal["translate_model"] = "only-one"
+    update_goal(conn, goal)
+    assert get_goal(conn, "default")["translate_model"] == "only-one"
+    conn.close()
+
+
 def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path):
     conn = connect(tmp_path / "legacy.sqlite")
     conn.executescript(

@@ -54,6 +54,21 @@
   #model-catalog input, #task-feeds input { width:auto; }
   dialog { max-height:calc(100% - 32px); overflow:auto; }
   dialog { border:0; border-radius:12px; padding:16px; width:min(560px, calc(100% - 32px)); color:var(--text); background:#fff; }
+  #goal-dialog { width:min(640px, calc(100% - 32px)); }
+  .stack-label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:13px; }
+  .picker-toggle { width:100%; text-align:left; height:auto; min-height:34px; background:#fff; }
+  .picker-panel { border:1px solid var(--line); max-height:240px; overflow:auto; padding:8px 10px; background:#fff; }
+  .picker-panel[hidden] { display:none; }
+  .picker-query { margin-bottom:8px; }
+  .picker-option { display:flex; flex-direction:row; align-items:center; gap:8px; color:var(--text); font-size:14px; padding:3px 0; }
+  .picker-option input { width:auto; }
+  .picker-group { margin:8px 0 2px; color:var(--muted); font-size:12px; }
+  .chain { display:flex; flex-direction:column; gap:6px; }
+  .chain-row { display:flex; gap:8px; align-items:center; }
+  .chain-row span { flex:1; min-width:0; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chain-add { display:flex; gap:8px; align-items:center; }
+  .chain-add select { flex:1; }
+  .chain-empty { margin:0; }
   dialog::backdrop { background:rgba(15,23,42,.45); }
   h3 { margin:0; font-size:18px; }
   dialog .grid { grid-template-columns:1fr 1fr; }
@@ -222,16 +237,17 @@
     <form id="goal-form" class="stack">
       <h3 id="goal-dialog-title">新建目标任务</h3>
       <label>名称<input id="goal-name"></label>
-      <label>关心的源<select id="goal-feeds" multiple size="6"></select></label>
-      <label>地点范围<select id="goal-places" multiple size="6"></select></label>
-      <label>主题范围<select id="goal-topics" multiple size="4"></select></label>
-      <p class="muted">不选表示不限制。三段模型留空则按订阅里的顺序。</p>
-      <label>翻译模型<input id="goal-translate-model"></label>
+      <div class="stack-label">关心的源<div id="goal-feeds"></div></div>
+      <div class="stack-label">地点范围<div id="goal-places"></div></div>
+      <div class="stack-label">主题范围<div id="goal-topics"></div></div>
+      <p class="muted">选项来自订阅源和标签指标。选「全部」或「全球」时，那边以后新增的也会算进来。勾选具体项时，只保留勾中的。</p>
+      <div class="stack-label">翻译模型<div id="goal-translate-model"></div></div>
       <label>翻译提示词<textarea id="goal-translate-prompt"></textarea></label>
-      <label>要点模型<input id="goal-brief-model"></label>
+      <div class="stack-label">要点模型<div id="goal-brief-model"></div></div>
       <label>要点提示词<textarea id="goal-brief-prompt"></textarea></label>
-      <label>评分模型<input id="goal-score-model"></label>
+      <div class="stack-label">评分模型<div id="goal-score-model"></div></div>
       <label>评分提示词<textarea id="goal-score-prompt"></textarea></label>
+      <p class="muted">模型来自模型页已经添加的订阅。按从上到下的顺序尝试，失败就换下一个。不选则按订阅顺序，新加的模型也会排进去。</p>
       <label class="check" id="goal-enabled-wrap" hidden><input id="goal-enabled" type="checkbox">启用</label>
       <p id="goal-dialog-note" class="note"></p>
       <div class="actions">
@@ -1358,20 +1374,184 @@ readState().then(data => {
   if (data.poll_status && data.poll_status.running) watchPoll();
 }).catch(error => note(notes.feed, error.message, true));
 
-function selectedValues(id) {
-  return [...document.getElementById(id).selectedOptions].map(option => option.value).filter(Boolean);
+const pickerState = {"goal-feeds": [], "goal-places": [], "goal-topics": []};
+const chainState = {
+  "goal-translate-model": [],
+  "goal-brief-model": [],
+  "goal-score-model": []
+};
+function modelNames(value) {
+  if (Array.isArray(value)) return value.map(item => String(item).trim()).filter(Boolean);
+  const text = String(value || "").trim();
+  if (!text) return [];
+  if (text.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed)) return modelNames(parsed);
+    } catch (error) {
+      return [text];
+    }
+  }
+  return [text];
 }
-function fillMulti(id, rows, selected) {
-  const box = document.getElementById(id);
-  const chosen = new Set(selected || []);
-  box.replaceChildren();
-  rows.forEach(row => {
-    const option = document.createElement("option");
-    option.value = row.id;
-    option.textContent = row.name;
-    option.selected = chosen.has(row.id);
-    box.append(option);
+function feedChoices() {
+  return feeds.map(item => ({
+    id: item.id,
+    name: item.enabled ? item.name : item.name + "（停用）",
+    group: ""
+  }));
+}
+function placeChoices() {
+  return indicators
+    .filter(item => item.vocabulary === "place" && item.status === "active")
+    .map(item => ({id: item.id, name: item.name, group: item.continent || "未归类"}));
+}
+function topicChoices() {
+  return indicators
+    .filter(item => item.vocabulary === "topic" && item.status === "active")
+    .map(item => ({id: item.id, name: item.name, group: ""}));
+}
+function withMissing(rows, ids) {
+  const known = new Set(rows.map(row => row.id));
+  const extra = ids
+    .filter(id => !known.has(id))
+    .map(id => ({id, name: id + "（已不在订阅源里）", group: ""}));
+  return rows.concat(extra);
+}
+function pickerSummary(ids, allLabel, rows) {
+  if (!ids.length) return allLabel;
+  const names = ids.map(id => {
+    const row = rows.find(item => item.id === id);
+    return row ? row.name : id;
   });
+  if (names.length <= 3) return names.join("、");
+  return "已选 " + names.length + " 项";
+}
+function renderScope(id, allLabel, rows) {
+  const root = document.getElementById(id);
+  const choices = withMissing(rows, pickerState[id]);
+  root.replaceChildren();
+  const toggle = button(pickerSummary(pickerState[id], allLabel, choices), "picker-toggle", () => {
+    const next = root.querySelector(".picker-panel");
+    const opening = next.hidden;
+    document.querySelectorAll(".picker-panel").forEach(item => { item.hidden = true; });
+    next.hidden = !opening;
+    if (opening) root.querySelector(".picker-query").focus();
+  });
+  const box = el("div", "picker-panel");
+  box.hidden = true;
+  const query = document.createElement("input");
+  query.className = "picker-query";
+  query.placeholder = "查找";
+  query.addEventListener("input", () => paintOptions(id, allLabel, choices));
+  const options = el("div", "picker-options");
+  box.append(query, options);
+  root.append(toggle, box);
+  paintOptions(id, allLabel, choices);
+}
+function paintOptions(id, allLabel, choices) {
+  const root = document.getElementById(id);
+  const options = root.querySelector(".picker-options");
+  const needle = root.querySelector(".picker-query").value.trim().toLowerCase();
+  const visible = choices.filter(row => !needle || (row.name + " " + row.id).toLowerCase().includes(needle));
+  options.replaceChildren();
+  options.append(scopeOption("*", pickerState[id].length === 0, allLabel, () => {
+    pickerState[id] = [];
+    paintOptions(id, allLabel, choices);
+  }));
+  let group = null;
+  const grouped = visible.slice().sort((left, right) => {
+    const leftOrder = left.group ? CONTINENTS.indexOf(left.group) : 99;
+    const rightOrder = right.group ? CONTINENTS.indexOf(right.group) : 99;
+    const order = (leftOrder < 0 ? 99 : leftOrder) - (rightOrder < 0 ? 99 : rightOrder);
+    if (order) return order;
+    return left.name.localeCompare(right.name, "zh");
+  });
+  grouped.forEach(row => {
+    if (row.group && row.group !== group) {
+      group = row.group;
+      options.append(el("div", "picker-group", group));
+    }
+    options.append(scopeOption(row.id, pickerState[id].includes(row.id), row.name, () => {
+      const chosen = new Set(pickerState[id]);
+      if (chosen.has(row.id)) chosen.delete(row.id);
+      else chosen.add(row.id);
+      pickerState[id] = choices.map(item => item.id).filter(item => chosen.has(item));
+      paintOptions(id, allLabel, choices);
+    }));
+  });
+  root.querySelector(".picker-toggle").textContent = pickerSummary(pickerState[id], allLabel, choices);
+}
+function scopeOption(value, checked, text, onClick) {
+  const label = el("label", "picker-option");
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = checked;
+  input.addEventListener("change", onClick);
+  label.append(input, document.createTextNode(text));
+  return label;
+}
+function knownModels() {
+  const seen = new Map();
+  models.forEach(item => {
+    (item.models || []).forEach(name => {
+      const text = String(name || "").trim();
+      if (!text) return;
+      const via = item.enabled ? item.name : item.name + "（停用）";
+      if (!seen.has(text)) seen.set(text, []);
+      if (!seen.get(text).includes(via)) seen.get(text).push(via);
+    });
+  });
+  return [...seen.entries()].map(([id, via]) => ({id, via: via.join("、")}));
+}
+function renderChain(id) {
+  const root = document.getElementById(id);
+  const names = chainState[id];
+  root.className = "chain";
+  root.replaceChildren();
+  if (!names.length) root.append(el("p", "muted chain-empty", "按订阅顺序。失败就换下一个。"));
+  names.forEach((name, index) => {
+    const row = el("div", "chain-row");
+    row.append(el("span", "", (index + 1) + ". " + name));
+    if (index > 0) row.append(button("上移", "", () => moveChain(id, index, -1)));
+    if (index + 1 < names.length) row.append(button("下移", "", () => moveChain(id, index, 1)));
+    row.append(button("移除", "", () => {
+      chainState[id] = chainState[id].filter(item => item !== name);
+      renderChain(id);
+    }));
+    root.append(row);
+  });
+  const add = el("div", "chain-add");
+  const select = document.createElement("select");
+  const blank = document.createElement("option");
+  blank.value = "";
+  const catalog = knownModels();
+  blank.textContent = catalog.length ? "选择已添加的模型" : "模型页还没有可用模型";
+  select.append(blank);
+  catalog.forEach(item => {
+    if (names.includes(item.id)) return;
+    const option = document.createElement("option");
+    option.value = item.id;
+    option.textContent = item.via ? item.id + " · " + item.via : item.id;
+    select.append(option);
+  });
+  add.append(select, button("加入", "", () => {
+    const name = select.value;
+    if (!name || chainState[id].includes(name)) return;
+    chainState[id] = chainState[id].concat(name);
+    renderChain(id);
+  }));
+  root.append(add);
+}
+function moveChain(id, index, step) {
+  const names = chainState[id].slice();
+  const next = index + step;
+  if (next < 0 || next >= names.length) return;
+  const swap = names[index];
+  names[index] = names[next];
+  names[next] = swap;
+  chainState[id] = names;
+  renderChain(id);
 }
 function renderGoals() {
   const root = document.getElementById("goals");
@@ -1408,39 +1588,54 @@ function renderGoals() {
     root.append(row);
   });
 }
-function openGoal(goal) {
-  goalDialogId = goal ? goal.id : "";
-  document.getElementById("goal-dialog-title").textContent = goal ? "编辑目标任务" : "新建目标任务";
-  document.getElementById("goal-name").value = goal ? goal.name : "";
-  fillMulti("goal-feeds", feeds, goal ? goal.feed_ids : []);
-  fillMulti("goal-places", indicators.filter(item => item.vocabulary === "place" && item.status === "active"), goal ? goal.place_ids : []);
-  fillMulti("goal-topics", indicators.filter(item => item.vocabulary === "topic" && item.status === "active"), goal ? goal.topic_ids : []);
-  document.getElementById("goal-translate-model").value = goal ? goal.translate_model : "";
-  document.getElementById("goal-translate-prompt").value = goal ? goal.translate_prompt : factoryPrompts.translate;
-  document.getElementById("goal-brief-model").value = goal ? goal.brief_model : "";
-  document.getElementById("goal-brief-prompt").value = goal ? goal.brief_prompt : factoryPrompts.brief;
-  document.getElementById("goal-score-model").value = goal ? goal.score_model : "";
-  document.getElementById("goal-score-prompt").value = goal ? goal.score_prompt : factoryPrompts.score;
-  document.getElementById("goal-enabled-wrap").hidden = !goal;
-  document.getElementById("goal-enabled").checked = goal ? !!goal.enabled : true;
-  document.getElementById("goal-save").textContent = goal ? "保存" : "添加";
+async function openGoal(goal) {
+  const goalId = goal ? goal.id : "";
+  try {
+    applyBoard(await readState());
+  } catch (error) {
+    note(document.getElementById("goal-note"), error.message, true);
+    return;
+  }
+  const current = goalId ? (goals.find(item => item.id === goalId) || goal) : null;
+  goalDialogId = current ? current.id : "";
+  document.getElementById("goal-dialog-title").textContent = current ? "编辑目标任务" : "新建目标任务";
+  document.getElementById("goal-name").value = current ? current.name : "";
+  pickerState["goal-feeds"] = current ? current.feed_ids.slice() : [];
+  pickerState["goal-places"] = current ? current.place_ids.slice() : [];
+  pickerState["goal-topics"] = current ? current.topic_ids.slice() : [];
+  chainState["goal-translate-model"] = modelNames(current ? current.translate_model : "");
+  chainState["goal-brief-model"] = modelNames(current ? current.brief_model : "");
+  chainState["goal-score-model"] = modelNames(current ? current.score_model : "");
+  renderScope("goal-feeds", "全部", feedChoices());
+  renderScope("goal-places", "全球", placeChoices());
+  renderScope("goal-topics", "全部", topicChoices());
+  renderChain("goal-translate-model");
+  renderChain("goal-brief-model");
+  renderChain("goal-score-model");
+  document.getElementById("goal-translate-prompt").value = current ? current.translate_prompt : factoryPrompts.translate;
+  document.getElementById("goal-brief-prompt").value = current ? current.brief_prompt : factoryPrompts.brief;
+  document.getElementById("goal-score-prompt").value = current ? current.score_prompt : factoryPrompts.score;
+  document.getElementById("goal-enabled-wrap").hidden = !current;
+  document.getElementById("goal-enabled").checked = current ? !!current.enabled : true;
+  document.getElementById("goal-save").textContent = current ? "保存" : "添加";
   note(document.getElementById("goal-dialog-note"), "");
   document.getElementById("goal-dialog").showModal();
 }
+document.getElementById("goal-form").addEventListener("submit", event => event.preventDefault());
 document.getElementById("new-goal").onclick = () => openGoal(null);
 document.getElementById("goal-cancel").onclick = () => document.getElementById("goal-dialog").close();
 document.getElementById("goal-save").onclick = async () => {
   const payload = {
     name: document.getElementById("goal-name").value.trim(),
     enabled: document.getElementById("goal-enabled").checked,
-    feed_ids: selectedValues("goal-feeds"),
-    place_ids: selectedValues("goal-places"),
-    topic_ids: selectedValues("goal-topics"),
-    translate_model: document.getElementById("goal-translate-model").value.trim(),
+    feed_ids: pickerState["goal-feeds"].slice(),
+    place_ids: pickerState["goal-places"].slice(),
+    topic_ids: pickerState["goal-topics"].slice(),
+    translate_model: chainState["goal-translate-model"].slice(),
     translate_prompt: document.getElementById("goal-translate-prompt").value,
-    brief_model: document.getElementById("goal-brief-model").value.trim(),
+    brief_model: chainState["goal-brief-model"].slice(),
     brief_prompt: document.getElementById("goal-brief-prompt").value,
-    score_model: document.getElementById("goal-score-model").value.trim(),
+    score_model: chainState["goal-score-model"].slice(),
     score_prompt: document.getElementById("goal-score-prompt").value
   };
   if (goalDialogId) payload.id = goalDialogId;

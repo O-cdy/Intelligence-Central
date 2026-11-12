@@ -446,6 +446,10 @@ def test_admin_page_has_poll_button_and_no_external_script():
     assert 'data-panel="prompts"' not in page
     assert "保存提示词" not in page
     assert "factoryPrompts.translate" in page
+    assert "订阅源和标签指标" in page
+    assert "全球" in page
+    assert "失败就换下一个" in page
+    assert 'multiple size="6"' not in page
     header, overview = page.split('data-panel="overview"', 1)
     assert "立即抓取" not in header
     assert 'id="poll"' in overview

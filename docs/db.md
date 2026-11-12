@@ -173,17 +173,17 @@
 | id | TEXT | 主键 | 稳定编号。升级写入的是 `default` |
 | name | TEXT | 非空 | 名称。升级写入的是「默认任务」 |
 | enabled | INTEGER | 非空，默认 1 | 0 时不参与这一轮的源并集，也不做解读 |
-| feed_ids | TEXT | 非空 | JSON 数组。空数组表示不限制源 |
-| place_ids | TEXT | 非空 | JSON 数组。空数组表示不限制地点。否则地点必须落在所选指标或其下级 |
-| topic_ids | TEXT | 非空 | JSON 数组。空数组表示主题不限制。模型仍只能交在用主题 |
-| translate_model | TEXT | 非空，可为空串 | 翻译用的模型。空着则沿用轮询里的模型顺序 |
+| feed_ids | TEXT | 非空 | JSON 数组。空数组是「全部」，含以后新增的启用源 |
+| place_ids | TEXT | 非空 | JSON 数组。空数组是「全球」。否则地点必须落在所选指标或其下级 |
+| topic_ids | TEXT | 非空 | JSON 数组。空数组是「全部」。模型仍只能交在用主题 |
+| translate_model | TEXT | 非空，可为空串 | 翻译模型。一个编号，或按顺序排列的 JSON 数组。空着则沿用订阅顺序 |
 | translate_prompt | TEXT | 非空，可为空串 | 翻译提示词 |
-| brief_model | TEXT | 非空，可为空串 | 要点用的模型 |
+| brief_model | TEXT | 非空，可为空串 | 要点模型。形状同翻译模型 |
 | brief_prompt | TEXT | 非空，可为空串 | 要点提示词 |
-| score_model | TEXT | 非空，可为空串 | 评分用的模型 |
+| score_model | TEXT | 非空，可为空串 | 评分模型。形状同翻译模型 |
 | score_prompt | TEXT | 非空，可为空串 | 评分提示词。分值仍是 1 到 5，尺度写在这段提示词里 |
 
-`default` 不能删除。三段模型都空着或是同一个时，合成一次请求。三段模型不同时，按段调用再合并。
+`default` 不能删除。三段模型都空着，或排出来的顺序相同，就合成一次请求。顺序不同时，按段调用再合并。某一段排了多个模型时，当前这个失败就换下一个。
 
 ## goal_readings
 

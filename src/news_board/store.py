@@ -285,21 +285,16 @@ def _ensure_default_goal(conn: sqlite3.Connection) -> None:
     found = conn.execute("SELECT id FROM goals WHERE id = ?", (DEFAULT_GOAL_ID,)).fetchone()
     if found is not None:
         return
-    feeds = [
-        row["id"]
-        for row in conn.execute("SELECT id FROM feeds WHERE enabled = 1 ORDER BY id")
-    ]
     conn.execute(
         """
         INSERT INTO goals(
             id, name, enabled, feed_ids, place_ids, topic_ids,
             translate_model, translate_prompt, brief_model, brief_prompt,
             score_model, score_prompt
-        ) VALUES (?, '默认任务', 1, ?, '[]', '[]', '', ?, '', ?, '', ?)
+        ) VALUES (?, '默认任务', 1, '[]', '[]', '[]', '', ?, '', ?, '', ?)
         """,
         (
             DEFAULT_GOAL_ID,
-            _dumps(feeds),
             _read_prompt("translate.md"),
             _read_prompt("brief.md"),
             _read_prompt("score.md"),
@@ -698,6 +693,38 @@ def list_board_records(conn: sqlite3.Connection) -> list[dict]:
     return records
 
 
+def goal_model_names(value) -> list[str]:
+    if isinstance(value, list):
+        raw = value
+    else:
+        text = str(value or "").strip()
+        if not text:
+            return []
+        if text.startswith("["):
+            try:
+                parsed = json.loads(text)
+            except json.JSONDecodeError:
+                return [text]
+            raw = parsed if isinstance(parsed, list) else [text]
+        else:
+            return [text]
+    names: list[str] = []
+    for item in raw:
+        name = str(item).strip()
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
+def _model_text(value) -> str:
+    names = goal_model_names(value)
+    if not names:
+        return ""
+    if len(names) == 1:
+        return names[0]
+    return json.dumps(names, ensure_ascii=False)
+
+
 def _goal_row(row: sqlite3.Row) -> dict:
     return {
         "id": row["id"],
@@ -1057,11 +1084,11 @@ def _save_goal_row(
         _dumps(_json_list(payload.get("feed_ids"))),
         _dumps(_json_list(payload.get("place_ids"))),
         _dumps(_json_list(payload.get("topic_ids"))),
-        str(payload.get("translate_model") or "").strip(),
+        _model_text(payload.get("translate_model")),
         str(payload.get("translate_prompt") or "").strip(),
-        str(payload.get("brief_model") or "").strip(),
+        _model_text(payload.get("brief_model")),
         str(payload.get("brief_prompt") or "").strip(),
-        str(payload.get("score_model") or "").strip(),
+        _model_text(payload.get("score_model")),
         str(payload.get("score_prompt") or "").strip(),
         goal_id,
     )

@@ -403,6 +403,47 @@ def test_blank_goal_prompts_use_the_supplied_factory_text(tmp_path: Path):
     assert b"FACTORY-FALLBACK-SENTINEL" in net.posts[0]
 
 
+def test_chosen_model_order_skips_a_failed_model(tmp_path: Path):
+    from news_board.store import get_goal, init_db, update_goal
+
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    conn = connect(config.database)
+    init_db(conn)
+    goal = get_goal(conn, "default")
+    chain = ["Qwen/Qwen2.5-7B-Instruct", "gpt-4o-mini"]
+    goal["translate_model"] = chain
+    goal["brief_model"] = chain
+    goal["score_model"] = chain
+    update_goal(conn, goal)
+    conn.close()
+    seen = []
+
+    def client(method, url, *, timeout, headers, data=None):
+        if method == "GET":
+            if url == FEED_A:
+                return 200, rss(ARTICLE)
+            return 200, article()
+        seen.append(json.loads(data)["model"])
+        if seen[-1] == "Qwen/Qwen2.5-7B-Instruct":
+            return 500, b""
+        return 200, envelope(MODEL)
+
+    execute(
+        config,
+        client=client,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        prompt_text="keep",
+        now="2026-11-09T01:00:00Z",
+    )
+    assert seen == ["Qwen/Qwen2.5-7B-Instruct", "gpt-4o-mini"]
+    conn = connect(config.database)
+    model = conn.execute("SELECT model FROM goal_readings").fetchone()["model"]
+    conn.close()
+    assert model == "gpt-4o-mini"
+
+
 def test_two_goals_fetch_one_feed_and_reuse_the_same_prompt(tmp_path: Path):
     config = board_config(tmp_path)
     feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
