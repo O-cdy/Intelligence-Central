@@ -39,11 +39,10 @@ board:
   title: 新闻日报
   recent_days: 7
   page_size: 10
-  attribute_filters:
-    - news_type
+  attribute_filters: []
   flag:
-    enabled: true
-    label: 利好储能
+    enabled: false
+    label: ""
 
 log:
   retention_days: 14

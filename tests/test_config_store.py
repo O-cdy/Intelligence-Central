@@ -48,10 +48,19 @@ def test_duplicate_feed_id_is_rejected():
 def test_real_config_loads_attribute_filters():
     config = load_config(ROOT / "config.yaml")
     assert config.title == "新闻日报"
-    assert config.flag_enabled is True
-    assert config.flag_label == "利好储能"
-    assert config.attribute_filters == ("news_type",)
-    assert len(config.feeds) == 5
+    assert config.flag_enabled is False
+    assert config.flag_label == ""
+    assert config.attribute_filters == ()
+    ids = {feed.id for feed in config.feeds}
+    assert {
+        "ercc_echo_flash",
+        "france24_weather",
+        "thelocal_weather",
+        "foxweather_weather_news",
+        "foxweather_extreme",
+    } <= ids
+    assert any(feed.url.startswith("https://news.google.com/rss/search") for feed in config.feeds)
+    assert len(config.feeds) > 100
 
 
 def test_same_canonical_url_does_not_duplicate_or_overwrite_success(tmp_path: Path):

@@ -103,6 +103,45 @@ def _int(value, label: str) -> int:
     return value
 
 
+def _catalog_rows(config_path: Path, existing: list) -> list:
+    """Extra RSS rows beside config.yaml. Missing file means no extras."""
+    catalog = config_path.parent / "data" / "source-feeds.yaml"
+    if not catalog.is_file():
+        return []
+    loaded = yaml.safe_load(catalog.read_text(encoding="utf-8"))
+    if loaded is None:
+        return []
+    if not isinstance(loaded, list):
+        raise ConfigError("data/source-feeds.yaml must be a list")
+    seen_ids: set[str] = set()
+    seen_urls: set[str] = set()
+    for item in existing:
+        if not isinstance(item, dict):
+            continue
+        feed_id = item.get("id")
+        url = item.get("url")
+        if isinstance(feed_id, str):
+            seen_ids.add(feed_id)
+        if isinstance(url, str):
+            seen_urls.add(url.strip())
+    extra: list = []
+    for item in loaded:
+        if not isinstance(item, dict):
+            raise ConfigError("data/source-feeds.yaml entries must be mappings")
+        feed_id = item.get("id")
+        url = item.get("url")
+        if isinstance(url, str) and url.strip() in seen_urls:
+            continue
+        if isinstance(feed_id, str) and feed_id in seen_ids:
+            continue
+        if isinstance(feed_id, str):
+            seen_ids.add(feed_id)
+        if isinstance(url, str):
+            seen_urls.add(url.strip())
+        extra.append(item)
+    return extra
+
+
 def load_config(path: Path) -> Config:
     path = Path(path)
     if not path.is_file():
@@ -129,6 +168,7 @@ def load_config(path: Path) -> Config:
     feeds_raw = _require(data, "feeds", "config")
     if not isinstance(feeds_raw, list) or not feeds_raw:
         raise ConfigError("feeds must be a non-empty list")
+    feeds_raw = [*feeds_raw, *_catalog_rows(path, feeds_raw)]
 
     models = _require(newapi, "models", "newapi")
     models_ok = (

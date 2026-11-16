@@ -18,7 +18,7 @@
 
 ## 源怎样进数据库
 
-`feeds` 是期望清单。每条可以带 `kind`，不写时当作 `rss`。当前只注册了 RSS / Atom。每次轮询按 `id` 写入或更新 `feeds` 表的名称、地址和是否启用。从清单里去掉的 id 只把 `enabled` 设为 0，不删除已有新闻。已成功的解析不因源地址变更而重算。不认识的 `kind` 只让该源失败，其他源继续。
+`feeds` 是期望清单。每条可以带 `kind`，不写时当作 `rss`。当前只注册了 RSS / Atom。同目录的 `data/source-feeds.yaml` 若存在，会接在这份清单后面。地址或编号已经在 `config.yaml` 里的不重复加入。这份附加清单来自 World Monitor 的 `src/config/feeds.ts`：各家 RSS，以及其中的 Google News 搜索 RSS。一种语言有多条地址时只取英文。代理地址不入库，入库的是源站地址。`var/overlay.json` 的 `feeds` 仍为 `null` 时，轮询用的是合并后的整份。每次轮询按 `id` 写入或更新 `feeds` 表的名称、地址和是否启用。从清单里去掉的 id 只把 `enabled` 设为 0，不删除已有新闻。已成功的解析不因源地址变更而重算。不认识的 `kind` 只让该源失败，其他源继续。
 
 同一规范链接再次出现时，可以更新 RSS 标题和摘要，不覆盖 `analyses.status` 为 `ok` 的行。
 
@@ -32,7 +32,7 @@
 
 ## 看板
 
-`board.title` 是页面标题。`board.recent_days` 是打开页面时的默认日期长度，含今天。`board.page_size` 是列表每页条数。页面里仍然带上库中全部条目，日期筛选只改变可见范围。`board.attribute_filters` 列出要在看板上做下拉筛选的扩展属性键，选项来自当前快照。`board.flag.enabled` 为真时，页面用 `board.flag.label` 显示旧的 `storage_positive` 标记；关掉后，这个旧标记的筛选、角标和占比都不出现。事件标签来自数据库，不写在这里。高分继续用分数列筛选。版面见 `ui.md`。评分用词和源清单决定这一份内容的主题。
+`board.title` 是页面标题。`board.recent_days` 是打开页面时的默认日期长度，含今天。`board.page_size` 是列表每页条数。页面里仍然带上库中全部条目，日期筛选只改变可见范围。`board.attribute_filters` 列出要在看板上做下拉筛选的扩展属性键，选项来自当前快照。出厂是空列表，主题筛选用标签胶囊，不在这里写行业。`board.flag.enabled` 为真时，页面用 `board.flag.label` 显示旧的 `storage_positive` 标记；关掉后，这个旧标记的筛选、角标和占比都不出现。出厂关掉。事件标签来自数据库，不写在这里。高分勾选只看当前目标任务自己的 4 分和 5 分。版面见 `ui.md`。评分用词写在各条目标任务上，源清单不决定产品只看哪一个行业。
 
 ## 模型
 

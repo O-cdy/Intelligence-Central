@@ -273,7 +273,7 @@ function visible(item) {
   if (state.country && state.country !== "UNRESOLVED" && item.country_code !== state.country) return false;
   if (snapshot.flag_label && state.storage && !item.storage_positive) return false;
   if (state.tag && !(item.tags || []).some(tag => tag.id === state.tag)) return false;
-  if (state.high && !(Number(item.score) >= 3)) return false;
+  if (state.high && !(Number(item.score) >= 4)) return false;
   for (const key of Object.keys(state.attributes)) {
     if (state.attributes[key] && String((item.attributes || {})[key] || "") !== state.attributes[key]) return false;
   }
@@ -321,6 +321,11 @@ function updatedText(iso) {
   return "更新 " + (local.getUTCMonth() + 1) + "月" + local.getUTCDate() + "日 " + hh + ":" + mm;
 }
 
+function currentGoalName() {
+  const goal = (snapshot.goals || []).find(item => item.id === state.goal);
+  return goal && goal.name ? goal.name : "当前任务";
+}
+
 function filterLabel(key) {
   return { news_type: "新闻类型", province: "省", city: "市", district: "区" }[key] || key;
 }
@@ -345,7 +350,7 @@ function drawFilters() {
     <label>结束<input id="end" type="date" value="${escapeAttr(state.end)}"></label>
     ${attributeHtml}
     ${snapshot.flag_label ? `<label class="check"><input id="storage" type="checkbox" ${state.storage ? "checked" : ""}>只看${escapeHtml(snapshot.flag_label)}</label>` : ""}
-    <label class="check"><input id="high" type="checkbox" ${state.high ? "checked" : ""}>只看高分</label>
+    <label class="check" title="分数由这条目标任务自己的评分提示词打出，4 分和 5 分算高分"><input id="high" type="checkbox" ${state.high ? "checked" : ""}>只看「${escapeHtml(currentGoalName())}」的高分</label>
     <label class="check"><input id="undated" type="checkbox" ${state.undated ? "checked" : ""}>包含未注明日期</label>`;
   document.getElementById("country").onchange = (event) => { state.country = event.target.value; state.page = 1; render(); };
   document.getElementById("start").onchange = (event) => { state.start = event.target.value; state.range = "custom"; state.page = 1; render(); };
@@ -476,7 +481,7 @@ function drawList(items) {
     const link = item.source_url
       ? `<div class="card-actions"><a class="cta" href="${escapeAttr(item.source_url)}" target="_blank" rel="noopener">查看原文</a></div>`
       : "";
-    const score = item.score == null || item.score === "" ? "" : `<span class="score">评分 ${escapeHtml(item.score)}</span>`;
+    const score = item.score == null || item.score === "" ? "" : `<span class="score" title="这条目标任务的分数">${escapeHtml(currentGoalName())} ${escapeHtml(item.score)} 分</span>`;
     return `${heading}<div class="entry"><div class="time">${escapeHtml(item.published_time || "")}</div><article class="item"><div class="card-top"><span class="source">${escapeHtml(item.source_name || "")}</span>${score}</div><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p><div class="tags">${tags.join("")}</div>${link}</article></div>`;
   }).join("");
   document.getElementById("list").innerHTML = html || `<p class="empty">当前筛选下没有新闻</p>`;

@@ -1,0 +1,2677 @@
+# RSS addresses taken from World Monitor src/config/feeds.ts.
+# English URL when a source lists several languages. Proxy hosts are not stored.
+- id: wm_bbc_world
+  name: BBC World
+  url: https://feeds.bbci.co.uk/news/world/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_guardian_world
+  name: Guardian World
+  url: https://www.theguardian.com/world/rss
+  enabled: true
+  kind: rss
+- id: wm_ap_news
+  name: AP News
+  url: https://news.google.com/rss/search?q=site:apnews.com&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_reuters_world
+  name: Reuters World
+  url: https://news.google.com/rss/search?q=site:reuters.com+world&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_cnn_world
+  name: CNN World
+  url: https://news.google.com/rss/search?q=site:cnn.com+world+news+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_reuters_us
+  name: Reuters US
+  url: https://news.google.com/rss/search?q=site:reuters.com+US&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_npr_news
+  name: NPR News
+  url: https://feeds.npr.org/1001/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_pbs_newshour
+  name: PBS NewsHour
+  url: https://www.pbs.org/newshour/feeds/rss/headlines
+  enabled: true
+  kind: rss
+- id: wm_abc_news
+  name: ABC News
+  url: https://feeds.abcnews.com/abcnews/topstories
+  enabled: true
+  kind: rss
+- id: wm_cbs_news
+  name: CBS News
+  url: https://www.cbsnews.com/latest/rss/main
+  enabled: true
+  kind: rss
+- id: wm_nbc_news
+  name: NBC News
+  url: https://feeds.nbcnews.com/nbcnews/public/news
+  enabled: true
+  kind: rss
+- id: wm_wall_street_journal
+  name: Wall Street Journal
+  url: https://feeds.content.dowjones.io/public/rss/RSSUSnews
+  enabled: true
+  kind: rss
+- id: wm_politico
+  name: Politico
+  url: https://rss.politico.com/politics-news.xml
+  enabled: true
+  kind: rss
+- id: wm_the_hill
+  name: The Hill
+  url: https://thehill.com/news/feed
+  enabled: true
+  kind: rss
+- id: wm_axios
+  name: Axios
+  url: https://api.axios.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_fox_news
+  name: Fox News
+  url: https://moxie.foxnews.com/google-publisher/us.xml
+  enabled: true
+  kind: rss
+- id: wm_france_24
+  name: France 24
+  url: https://www.france24.com/en/rss
+  enabled: true
+  kind: rss
+- id: wm_euronews
+  name: EuroNews
+  url: https://www.euronews.com/rss?format=xml
+  enabled: true
+  kind: rss
+- id: wm_le_monde
+  name: Le Monde
+  url: https://www.lemonde.fr/en/rss/une.xml
+  enabled: true
+  kind: rss
+- id: wm_dw_news
+  name: DW News
+  url: https://rss.dw.com/xml/rss-en-all
+  enabled: true
+  kind: rss
+- id: wm_el_pa_s
+  name: El País
+  url: https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada
+  enabled: true
+  kind: rss
+- id: wm_el_mundo
+  name: El Mundo
+  url: https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml
+  enabled: true
+  kind: rss
+- id: wm_bbc_mundo
+  name: BBC Mundo
+  url: https://www.bbc.com/mundo/index.xml
+  enabled: true
+  kind: rss
+- id: wm_tagesschau
+  name: Tagesschau
+  url: https://www.tagesschau.de/xml/rss2/
+  enabled: true
+  kind: rss
+- id: wm_bild
+  name: Bild
+  url: https://www.bild.de/feed/alles.xml
+  enabled: true
+  kind: rss
+- id: wm_der_spiegel
+  name: Der Spiegel
+  url: https://www.spiegel.de/schlagzeilen/tops/index.rss
+  enabled: true
+  kind: rss
+- id: wm_die_zeit
+  name: Die Zeit
+  url: https://newsfeed.zeit.de/index
+  enabled: true
+  kind: rss
+- id: wm_ansa
+  name: ANSA
+  url: https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml
+  enabled: true
+  kind: rss
+- id: wm_corriere_della_sera
+  name: Corriere della Sera
+  url: https://www.corriere.it/rss/homepage.xml
+  enabled: true
+  kind: rss
+- id: wm_repubblica
+  name: Repubblica
+  url: https://www.repubblica.it/rss/homepage/rss2.0.xml
+  enabled: true
+  kind: rss
+- id: wm_nos_nieuws
+  name: NOS Nieuws
+  url: https://feeds.nos.nl/nosnieuwsalgemeen
+  enabled: true
+  kind: rss
+- id: wm_nrc
+  name: NRC
+  url: https://www.nrc.nl/rss/
+  enabled: true
+  kind: rss
+- id: wm_de_telegraaf
+  name: De Telegraaf
+  url: https://news.google.com/rss/search?q=site:telegraaf.nl+when:1d&hl=nl&gl=NL&ceid=NL:nl
+  enabled: true
+  kind: rss
+- id: wm_svt_nyheter
+  name: SVT Nyheter
+  url: https://www.svt.se/nyheter/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_dagens_nyheter
+  name: Dagens Nyheter
+  url: https://www.dn.se/rss/
+  enabled: true
+  kind: rss
+- id: wm_svenska_dagbladet
+  name: Svenska Dagbladet
+  url: https://www.svd.se/feed/articles.rss
+  enabled: true
+  kind: rss
+- id: wm_bbc_turkce
+  name: BBC Turkce
+  url: https://feeds.bbci.co.uk/turkce/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_dw_turkish
+  name: DW Turkish
+  url: https://rss.dw.com/xml/rss-tur-all
+  enabled: true
+  kind: rss
+- id: wm_hurriyet
+  name: Hurriyet
+  url: https://www.hurriyet.com.tr/rss/anasayfa
+  enabled: true
+  kind: rss
+- id: wm_tvn24
+  name: TVN24
+  url: https://tvn24.pl/swiat.xml
+  enabled: true
+  kind: rss
+- id: wm_polsat_news
+  name: Polsat News
+  url: https://www.polsatnews.pl/rss/wszystkie.xml
+  enabled: true
+  kind: rss
+- id: wm_rzeczpospolita
+  name: Rzeczpospolita
+  url: https://www.rp.pl/rss_main
+  enabled: true
+  kind: rss
+- id: wm_telex
+  name: Telex
+  url: https://telex.hu/rss
+  enabled: true
+  kind: rss
+- id: wm_index_hu
+  name: Index.hu
+  url: https://index.hu/24ora/rss
+  enabled: true
+  kind: rss
+- id: wm_hvg
+  name: HVG
+  url: https://hvg.hu/rss
+  enabled: true
+  kind: rss
+- id: wm_444_hu
+  name: 444.hu
+  url: https://444.hu/feed
+  enabled: true
+  kind: rss
+- id: wm_24_hu
+  name: 24.hu
+  url: https://24.hu/feed/
+  enabled: true
+  kind: rss
+- id: wm_h_rad
+  name: Híradó
+  url: https://news.google.com/rss/search?q=site:hirado.hu+when:2d&hl=hu&gl=HU&ceid=HU:hu
+  enabled: true
+  kind: rss
+- id: wm_portfolio_hu
+  name: Portfolio.hu
+  url: https://portfolio.hu/rss/all.xml
+  enabled: true
+  kind: rss
+- id: wm_atv
+  name: ATV
+  url: https://www.atv.hu/rss
+  enabled: true
+  kind: rss
+- id: wm_n1_croatia
+  name: N1 Croatia
+  url: https://n1info.hr/feed/
+  enabled: true
+  kind: rss
+- id: wm_index_hr
+  name: Index.hr
+  url: https://www.index.hr/rss
+  enabled: true
+  kind: rss
+- id: wm_jutarnji_list
+  name: Jutarnji list
+  url: https://www.jutarnji.hr/feed
+  enabled: true
+  kind: rss
+- id: wm_balkan_insight
+  name: Balkan Insight
+  url: https://balkaninsight.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_kathimerini
+  name: Kathimerini
+  url: https://news.google.com/rss/search?q=site:kathimerini.gr+when:2d&hl=el&gl=GR&ceid=GR:el
+  enabled: true
+  kind: rss
+- id: wm_naftemporiki
+  name: Naftemporiki
+  url: https://www.naftemporiki.gr/feed/
+  enabled: true
+  kind: rss
+- id: wm_in_gr
+  name: in.gr
+  url: https://www.in.gr/feed/
+  enabled: true
+  kind: rss
+- id: wm_iefimerida
+  name: iefimerida
+  url: https://www.iefimerida.gr/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_proto_thema
+  name: Proto Thema
+  url: https://news.google.com/rss/search?q=site:protothema.gr+when:2d&hl=el&gl=GR&ceid=GR:el
+  enabled: true
+  kind: rss
+- id: wm_bbc_russian
+  name: BBC Russian
+  url: https://feeds.bbci.co.uk/russian/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_meduza
+  name: Meduza
+  url: https://meduza.io/rss/all
+  enabled: true
+  kind: rss
+- id: wm_novaya_gazeta_europe
+  name: Novaya Gazeta Europe
+  url: https://novayagazeta.eu/feed/rss
+  enabled: true
+  kind: rss
+- id: wm_tass
+  name: TASS
+  url: https://news.google.com/rss/search?q=site:tass.com+OR+TASS+Russia+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_rt
+  name: RT
+  url: https://www.rt.com/rss/
+  enabled: true
+  kind: rss
+- id: wm_rt_russia
+  name: RT Russia
+  url: https://www.rt.com/rss/russia/
+  enabled: true
+  kind: rss
+- id: wm_kyiv_independent
+  name: Kyiv Independent
+  url: https://news.google.com/rss/search?q=site:kyivindependent.com+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_moscow_times
+  name: Moscow Times
+  url: https://www.themoscowtimes.com/rss/news
+  enabled: true
+  kind: rss
+- id: wm_bbc_middle_east
+  name: BBC Middle East
+  url: https://feeds.bbci.co.uk/news/world/middle_east/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_al_jazeera
+  name: Al Jazeera
+  url: https://www.aljazeera.com/xml/rss/all.xml
+  enabled: true
+  kind: rss
+- id: wm_al_arabiya
+  name: Al Arabiya
+  url: https://news.google.com/rss/search?q=site:english.alarabiya.net+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_guardian_me
+  name: Guardian ME
+  url: https://www.theguardian.com/world/middleeast/rss
+  enabled: true
+  kind: rss
+- id: wm_bbc_persian
+  name: BBC Persian
+  url: https://feeds.bbci.co.uk/persian/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_iran_international
+  name: Iran International
+  url: https://news.google.com/rss/search?q=site:iranintl.com+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_fars_news
+  name: Fars News
+  url: https://news.google.com/rss/search?q=site:farsnews.ir+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_irna
+  name: IRNA
+  url: https://en.irna.ir/rss
+  enabled: true
+  kind: rss
+- id: wm_mehr_news
+  name: Mehr News
+  url: https://en.mehrnews.com/rss
+  enabled: true
+  kind: rss
+- id: wm_haaretz
+  name: Haaretz
+  url: https://news.google.com/rss/search?q=site:haaretz.com+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_jerusalem_post
+  name: Jerusalem Post
+  url: https://www.jpost.com/rss/rssfeedsheadlines.aspx
+  enabled: true
+  kind: rss
+- id: wm_ynetnews
+  name: Ynetnews
+  url: https://www.ynetnews.com/Integration/StoryRss3089.xml
+  enabled: true
+  kind: rss
+- id: wm_arab_news
+  name: Arab News
+  url: https://news.google.com/rss/search?q=site:arabnews.com+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_the_national
+  name: The National
+  url: https://news.google.com/rss/search?q=site:thenationalnews.com+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_oman_observer
+  name: Oman Observer
+  url: https://www.omanobserver.om/rssFeed/1
+  enabled: true
+  kind: rss
+- id: wm_asharq_business
+  name: Asharq Business
+  url: https://asharqbusiness.com/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_asharq_news
+  name: Asharq News
+  url: https://asharq.com/snapchat/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_rudaw
+  name: Rudaw
+  url: https://news.google.com/rss/search?q=site:rudaw.net+when:7d&hl=en&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_hacker_news
+  name: Hacker News
+  url: https://hnrss.org/frontpage
+  enabled: true
+  kind: rss
+- id: wm_ars_technica
+  name: Ars Technica
+  url: https://feeds.arstechnica.com/arstechnica/technology-lab
+  enabled: true
+  kind: rss
+- id: wm_the_verge
+  name: The Verge
+  url: https://www.theverge.com/rss/index.xml
+  enabled: true
+  kind: rss
+- id: wm_mit_tech_review
+  name: MIT Tech Review
+  url: https://www.technologyreview.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_ai_news
+  name: AI News
+  url: https://news.google.com/rss/search?q=(OpenAI+OR+Anthropic+OR+Google+AI+OR+"large+language+model"+OR+ChatGPT)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_venturebeat_ai
+  name: VentureBeat AI
+  url: https://venturebeat.com/category/ai/feed/
+  enabled: true
+  kind: rss
+- id: wm_the_verge_ai
+  name: The Verge AI
+  url: https://www.theverge.com/rss/ai-artificial-intelligence/index.xml
+  enabled: true
+  kind: rss
+- id: wm_mit_tech_review_2
+  name: MIT Tech Review
+  url: https://www.technologyreview.com/topic/artificial-intelligence/feed
+  enabled: true
+  kind: rss
+- id: wm_arxiv_ai
+  name: ArXiv AI
+  url: https://export.arxiv.org/rss/cs.AI
+  enabled: true
+  kind: rss
+- id: wm_cnbc
+  name: CNBC
+  url: https://www.cnbc.com/id/100003114/device/rss/rss.html
+  enabled: true
+  kind: rss
+- id: wm_marketwatch
+  name: MarketWatch
+  url: https://news.google.com/rss/search?q=site:marketwatch.com+markets+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_yahoo_finance
+  name: Yahoo Finance
+  url: https://finance.yahoo.com/news/rssindex
+  enabled: true
+  kind: rss
+- id: wm_financial_times
+  name: Financial Times
+  url: https://www.ft.com/rss/home
+  enabled: true
+  kind: rss
+- id: wm_reuters_business
+  name: Reuters Business
+  url: https://news.google.com/rss/search?q=site:reuters.com+business+markets&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_white_house
+  name: White House
+  url: https://news.google.com/rss/search?q=site:whitehouse.gov&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_state_dept
+  name: State Dept
+  url: https://news.google.com/rss/search?q=site:state.gov+OR+"State+Department"&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_pentagon
+  name: Pentagon
+  url: https://news.google.com/rss/search?q=site:defense.gov+OR+Pentagon&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_treasury
+  name: Treasury
+  url: https://news.google.com/rss/search?q=site:treasury.gov+OR+"Treasury+Department"&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_doj
+  name: DOJ
+  url: https://news.google.com/rss/search?q=site:justice.gov+OR+"Justice+Department"+DOJ&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_federal_reserve
+  name: Federal Reserve
+  url: https://www.federalreserve.gov/feeds/press_all.xml
+  enabled: true
+  kind: rss
+- id: wm_sec
+  name: SEC
+  url: https://www.sec.gov/news/pressreleases.rss
+  enabled: true
+  kind: rss
+- id: wm_cdc
+  name: CDC
+  url: https://news.google.com/rss/search?q=site:cdc.gov+OR+CDC+health&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_fema
+  name: FEMA
+  url: https://news.google.com/rss/search?q=site:fema.gov+OR+FEMA+emergency&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_dhs
+  name: DHS
+  url: https://news.google.com/rss/search?q=site:dhs.gov+OR+"Homeland+Security"&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_un_news
+  name: UN News
+  url: https://news.un.org/feed/subscribe/en/news/all/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_cisa
+  name: CISA
+  url: https://www.cisa.gov/cybersecurity-advisories/all.xml
+  enabled: true
+  kind: rss
+- id: wm_layoffs_fyi
+  name: Layoffs.fyi
+  url: https://news.google.com/rss/search?q=tech+company+layoffs+announced&hl=en&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_techcrunch_layoffs
+  name: TechCrunch Layoffs
+  url: https://techcrunch.com/tag/layoffs/feed/
+  enabled: true
+  kind: rss
+- id: wm_layoffs_news
+  name: Layoffs News
+  url: https://news.google.com/rss/search?q=(layoffs+OR+"job+cuts"+OR+"workforce+reduction")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_foreign_policy
+  name: Foreign Policy
+  url: https://foreignpolicy.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_atlantic_council
+  name: Atlantic Council
+  url: https://www.atlanticcouncil.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_foreign_affairs
+  name: Foreign Affairs
+  url: https://www.foreignaffairs.com/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_csis
+  name: CSIS
+  url: https://news.google.com/rss/search?q=site:csis.org+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_rand
+  name: RAND
+  url: https://www.rand.org/pubs/articles.xml
+  enabled: true
+  kind: rss
+- id: wm_brookings
+  name: Brookings
+  url: https://news.google.com/rss/search?q=site:brookings.edu+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_carnegie
+  name: Carnegie
+  url: https://news.google.com/rss/search?q=site:carnegieendowment.org+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_war_on_the_rocks
+  name: War on the Rocks
+  url: https://warontherocks.com/feed
+  enabled: true
+  kind: rss
+- id: wm_responsible_statecraft
+  name: Responsible Statecraft
+  url: https://responsiblestatecraft.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_rusi
+  name: RUSI
+  url: https://news.google.com/rss/search?q=site:rusi.org+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_fpri
+  name: FPRI
+  url: https://www.fpri.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_jamestown
+  name: Jamestown
+  url: https://jamestown.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_crisiswatch
+  name: CrisisWatch
+  url: https://www.crisisgroup.org/rss
+  enabled: true
+  kind: rss
+- id: wm_iaea
+  name: IAEA
+  url: https://www.iaea.org/feeds/topnews
+  enabled: true
+  kind: rss
+- id: wm_who
+  name: WHO
+  url: https://www.who.int/rss-feeds/news-english.xml
+  enabled: true
+  kind: rss
+- id: wm_unhcr
+  name: UNHCR
+  url: https://news.google.com/rss/search?q=site:unhcr.org+OR+UNHCR+refugees+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_africa_news
+  name: Africa News
+  url: https://news.google.com/rss/search?q=(Africa+OR+Nigeria+OR+Kenya+OR+"South+Africa"+OR+Ethiopia)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_sahel_crisis
+  name: Sahel Crisis
+  url: https://news.google.com/rss/search?q=(Sahel+OR+Mali+OR+Niger+OR+"Burkina+Faso"+OR+Wagner)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_news24
+  name: News24
+  url: https://feeds.news24.com/articles/news24/TopStories/rss
+  enabled: true
+  kind: rss
+- id: wm_bbc_africa
+  name: BBC Africa
+  url: https://feeds.bbci.co.uk/news/world/africa/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_jeune_afrique
+  name: Jeune Afrique
+  url: https://www.jeuneafrique.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_africanews
+  name: Africanews
+  url: https://www.africanews.com/feed/rss
+  enabled: true
+  kind: rss
+- id: wm_bbc_afrique
+  name: BBC Afrique
+  url: https://www.bbc.com/afrique/index.xml
+  enabled: true
+  kind: rss
+- id: wm_premium_times
+  name: Premium Times
+  url: https://www.premiumtimesng.com/feed
+  enabled: true
+  kind: rss
+- id: wm_vanguard_nigeria
+  name: Vanguard Nigeria
+  url: https://www.vanguardngr.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_channels_tv
+  name: Channels TV
+  url: https://www.channelstv.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_daily_trust
+  name: Daily Trust
+  url: https://dailytrust.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_thisday
+  name: ThisDay
+  url: https://www.thisdaylive.com/feed
+  enabled: true
+  kind: rss
+- id: wm_latin_america
+  name: Latin America
+  url: https://news.google.com/rss/search?q=(Brazil+OR+Mexico+OR+Argentina+OR+Venezuela+OR+Colombia)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_bbc_latin_america
+  name: BBC Latin America
+  url: https://feeds.bbci.co.uk/news/world/latin_america/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_reuters_latam
+  name: Reuters LatAm
+  url: https://news.google.com/rss/search?q=site:reuters.com+(Brazil+OR+Mexico+OR+Argentina)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_guardian_americas
+  name: Guardian Americas
+  url: https://www.theguardian.com/world/americas/rss
+  enabled: true
+  kind: rss
+- id: wm_clar_n
+  name: Clarín
+  url: https://www.clarin.com/rss/lo-ultimo/
+  enabled: true
+  kind: rss
+- id: wm_o_globo
+  name: O Globo
+  url: https://news.google.com/rss/search?q=site:oglobo.globo.com+when:1d&hl=pt-BR&gl=BR&ceid=BR:pt-419
+  enabled: true
+  kind: rss
+- id: wm_folha_de_s_paulo
+  name: Folha de S.Paulo
+  url: https://feeds.folha.uol.com.br/emcimadahora/rss091.xml
+  enabled: true
+  kind: rss
+- id: wm_brasil_paralelo
+  name: Brasil Paralelo
+  url: https://www.brasilparalelo.com.br/noticias/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_el_tiempo
+  name: El Tiempo
+  url: https://www.eltiempo.com/rss/mundo_latinoamerica.xml
+  enabled: true
+  kind: rss
+- id: wm_la_silla_vac_a
+  name: La Silla Vacía
+  url: https://www.lasillavacia.com/rss
+  enabled: true
+  kind: rss
+- id: wm_primicias
+  name: Primicias
+  url: https://www.primicias.ec/feed/
+  enabled: true
+  kind: rss
+- id: wm_infobae_americas
+  name: Infobae Americas
+  url: https://www.infobae.com/arc/outboundfeeds/rss/
+  enabled: true
+  kind: rss
+- id: wm_el_universo
+  name: El Universo
+  url: https://www.eluniverso.com/arc/outboundfeeds/rss/category/noticias/?outputType=xml
+  enabled: true
+  kind: rss
+- id: wm_mexico_news_daily
+  name: Mexico News Daily
+  url: https://mexiconewsdaily.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_mexico_security
+  name: Mexico Security
+  url: https://news.google.com/rss/search?q=(Mexico+cartel+OR+Mexico+violence+OR+Mexico+troops+OR+narco+Mexico)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_ap_mexico
+  name: AP Mexico
+  url: https://news.google.com/rss/search?q=site:apnews.com+Mexico+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_insight_crime
+  name: InSight Crime
+  url: https://insightcrime.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_france_24_latam
+  name: France 24 LatAm
+  url: https://www.france24.com/en/americas/rss
+  enabled: true
+  kind: rss
+- id: wm_asia_news
+  name: Asia News
+  url: https://news.google.com/rss/search?q=(China+OR+Japan+OR+Korea+OR+India+OR+ASEAN)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_bbc_asia
+  name: BBC Asia
+  url: https://feeds.bbci.co.uk/news/world/asia/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_the_diplomat
+  name: The Diplomat
+  url: https://thediplomat.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_south_china_morning_post
+  name: South China Morning Post
+  url: https://www.scmp.com/rss/91/feed/
+  enabled: true
+  kind: rss
+- id: wm_reuters_asia
+  name: Reuters Asia
+  url: https://news.google.com/rss/search?q=site:reuters.com+(China+OR+Japan+OR+Taiwan+OR+Korea)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_xinhua
+  name: Xinhua
+  url: https://news.google.com/rss/search?q=site:xinhuanet.com+OR+Xinhua+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_japan_today
+  name: Japan Today
+  url: https://japantoday.com/feed/atom
+  enabled: true
+  kind: rss
+- id: wm_nikkei_asia
+  name: Nikkei Asia
+  url: https://news.google.com/rss/search?q=site:asia.nikkei.com+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_asahi_shimbun
+  name: Asahi Shimbun
+  url: https://www.asahi.com/rss/asahi/newsheadlines.rdf
+  enabled: true
+  kind: rss
+- id: wm_the_hindu
+  name: The Hindu
+  url: https://www.thehindu.com/news/national/feeder/default.rss
+  enabled: true
+  kind: rss
+- id: wm_indian_express
+  name: Indian Express
+  url: https://indianexpress.com/section/india/feed/
+  enabled: true
+  kind: rss
+- id: wm_ndtv
+  name: NDTV
+  url: https://feeds.feedburner.com/ndtvnews-top-stories
+  enabled: true
+  kind: rss
+- id: wm_india_news_network
+  name: India News Network
+  url: https://news.google.com/rss/search?q=India+diplomacy+foreign+policy+news&hl=en&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_bbc_hindi
+  name: BBC Hindi
+  url: https://feeds.bbci.co.uk/hindi/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_aaj_tak
+  name: Aaj Tak
+  url: https://www.aajtak.in/rssfeeds/?id=home
+  enabled: true
+  kind: rss
+- id: wm_ndtv_india
+  name: NDTV India
+  url: https://feeds.feedburner.com/ndtvkhabar-latest
+  enabled: true
+  kind: rss
+- id: wm_amar_ujala
+  name: Amar Ujala
+  url: https://www.amarujala.com/rss/national.xml
+  enabled: true
+  kind: rss
+- id: wm_cna
+  name: CNA
+  url: https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml
+  enabled: true
+  kind: rss
+- id: wm_miit_china
+  name: MIIT (China)
+  url: https://news.google.com/rss/search?q=site:miit.gov.cn+when:7d&hl=zh-CN&gl=CN&ceid=CN:zh-Hans
+  enabled: true
+  kind: rss
+- id: wm_mofcom_china
+  name: MOFCOM (China)
+  url: https://news.google.com/rss/search?q=site:mofcom.gov.cn+when:7d&hl=zh-CN&gl=CN&ceid=CN:zh-Hans
+  enabled: true
+  kind: rss
+- id: wm_bangkok_post
+  name: Bangkok Post
+  url: https://news.google.com/rss/search?q=site:bangkokpost.com+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_thai_pbs
+  name: Thai PBS
+  url: https://news.google.com/rss/search?q=Thai+PBS+World+news&hl=en&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_vnexpress
+  name: VnExpress
+  url: https://vnexpress.net/rss/tin-moi-nhat.rss
+  enabled: true
+  kind: rss
+- id: wm_tuoi_tre_news
+  name: Tuoi Tre News
+  url: https://tuoitrenews.vn/rss
+  enabled: true
+  kind: rss
+- id: wm_yonhap_news
+  name: Yonhap News
+  url: https://www.yonhapnewstv.co.kr/browse/feed/
+  enabled: true
+  kind: rss
+- id: wm_chosun_ilbo
+  name: Chosun Ilbo
+  url: https://www.chosun.com/arc/outboundfeeds/rss/?outputType=xml
+  enabled: true
+  kind: rss
+- id: wm_abc_news_australia
+  name: ABC News Australia
+  url: https://www.abc.net.au/news/feed/2942460/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_guardian_australia
+  name: Guardian Australia
+  url: https://www.theguardian.com/australia-news/rss
+  enabled: true
+  kind: rss
+- id: wm_island_times_palau
+  name: Island Times (Palau)
+  url: https://islandtimes.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_oil_and_gas
+  name: Oil & Gas
+  url: https://news.google.com/rss/search?q=(oil+price+OR+OPEC+OR+"natural+gas"+OR+pipeline+OR+LNG)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_nuclear_energy
+  name: Nuclear Energy
+  url: https://news.google.com/rss/search?q=("nuclear+energy"+OR+"nuclear+power"+OR+uranium+OR+IAEA)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_reuters_energy
+  name: Reuters Energy
+  url: https://news.google.com/rss/search?q=site:reuters.com+(oil+OR+gas+OR+energy+OR+OPEC)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_mining_and_resources
+  name: Mining & Resources
+  url: https://news.google.com/rss/search?q=(lithium+OR+"rare+earth"+OR+cobalt+OR+mining)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_techcrunch
+  name: TechCrunch
+  url: https://techcrunch.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_zdnet
+  name: ZDNet
+  url: https://www.zdnet.com/news/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_techmeme
+  name: TechMeme
+  url: https://www.techmeme.com/feed.xml
+  enabled: true
+  kind: rss
+- id: wm_engadget
+  name: Engadget
+  url: https://www.engadget.com/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_fast_company
+  name: Fast Company
+  url: https://feeds.feedburner.com/fastcompany/headlines
+  enabled: true
+  kind: rss
+- id: wm_ai_news_2
+  name: AI News
+  url: https://news.google.com/rss/search?q=(OpenAI+OR+Anthropic+OR+Google+AI+OR+"large+language+model"+OR+ChatGPT+OR+Claude+OR+"AI+model")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_mit_research
+  name: MIT Research
+  url: https://news.mit.edu/rss/research
+  enabled: true
+  kind: rss
+- id: wm_arxiv_ml
+  name: ArXiv ML
+  url: https://export.arxiv.org/rss/cs.LG
+  enabled: true
+  kind: rss
+- id: wm_ai_weekly
+  name: AI Weekly
+  url: https://news.google.com/rss/search?q="artificial+intelligence"+OR+"machine+learning"+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_anthropic_news
+  name: Anthropic News
+  url: https://news.google.com/rss/search?q=Anthropic+Claude+AI+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_openai_news
+  name: OpenAI News
+  url: https://news.google.com/rss/search?q=OpenAI+ChatGPT+GPT-4+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_techcrunch_startups
+  name: TechCrunch Startups
+  url: https://techcrunch.com/category/startups/feed/
+  enabled: true
+  kind: rss
+- id: wm_venturebeat
+  name: VentureBeat
+  url: https://venturebeat.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_crunchbase_news
+  name: Crunchbase News
+  url: https://news.crunchbase.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_saastr
+  name: SaaStr
+  url: https://www.saastr.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_angellist_news
+  name: AngelList News
+  url: https://news.google.com/rss/search?q=site:angellist.com+OR+"AngelList"+funding+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_techcrunch_venture
+  name: TechCrunch Venture
+  url: https://techcrunch.com/category/venture/feed/
+  enabled: true
+  kind: rss
+- id: wm_the_information
+  name: The Information
+  url: https://news.google.com/rss/search?q=site:theinformation.com+startup+OR+funding+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_fortune_term_sheet
+  name: Fortune Term Sheet
+  url: https://news.google.com/rss/search?q="Term+Sheet"+venture+capital+OR+startup+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_pitchbook_news
+  name: PitchBook News
+  url: https://news.google.com/rss/search?q=site:pitchbook.com+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_cb_insights
+  name: CB Insights
+  url: https://www.cbinsights.com/research/feed/
+  enabled: true
+  kind: rss
+- id: wm_y_combinator_blog
+  name: Y Combinator Blog
+  url: https://www.ycombinator.com/blog/rss/
+  enabled: true
+  kind: rss
+- id: wm_a16z_blog
+  name: a16z Blog
+  url: https://news.google.com/rss/search?q=site:a16z.com+OR+"Andreessen+Horowitz"+blog+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_sequoia_blog
+  name: Sequoia Blog
+  url: https://news.google.com/rss/search?q=site:sequoiacap.com+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_paul_graham_essays
+  name: Paul Graham Essays
+  url: https://news.google.com/rss/search?q="Paul+Graham"+essay+OR+blog+when:30d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_vc_insights
+  name: VC Insights
+  url: https://news.google.com/rss/search?q=("venture+capital"+insights+OR+"VC+trends"+OR+"startup+advice")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_lenny_s_newsletter
+  name: Lenny's Newsletter
+  url: https://www.lennysnewsletter.com/feed
+  enabled: true
+  kind: rss
+- id: wm_stratechery
+  name: Stratechery
+  url: https://stratechery.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_eu_startups
+  name: EU Startups
+  url: https://news.google.com/rss/search?q=site:eu-startups.com+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_tech_eu
+  name: Tech.eu
+  url: https://tech.eu/feed/
+  enabled: true
+  kind: rss
+- id: wm_sifted_europe
+  name: Sifted (Europe)
+  url: https://sifted.eu/feed
+  enabled: true
+  kind: rss
+- id: wm_the_next_web
+  name: The Next Web
+  url: https://news.google.com/rss/search?q=site:thenextweb.com+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_tech_in_asia
+  name: Tech in Asia
+  url: https://news.google.com/rss/search?q=site:techinasia.com+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_krasia
+  name: KrASIA
+  url: https://news.google.com/rss/search?q=site:kr-asia.com+OR+KrASIA+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_sea_startups
+  name: SEA Startups
+  url: https://news.google.com/rss/search?q=(Singapore+OR+Indonesia+OR+Vietnam+OR+Thailand+OR+Malaysia)+startup+funding+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_asia_vc_news
+  name: Asia VC News
+  url: https://news.google.com/rss/search?q=("Southeast+Asia"+OR+ASEAN)+venture+capital+OR+funding+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_china_startups
+  name: China Startups
+  url: https://news.google.com/rss/search?q=China+startup+funding+OR+"Chinese+startup"+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_36kr_english
+  name: 36Kr English
+  url: https://news.google.com/rss/search?q=site:36kr.com+OR+"36Kr"+startup+china+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_china_tech_giants
+  name: China Tech Giants
+  url: https://news.google.com/rss/search?q=(Alibaba+OR+Tencent+OR+ByteDance+OR+Baidu+OR+JD.com+OR+Xiaomi+OR+Huawei)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_japan_startups
+  name: Japan Startups
+  url: https://news.google.com/rss/search?q=Japan+startup+funding+OR+"Japanese+startup"+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_japan_tech_news
+  name: Japan Tech News
+  url: https://news.google.com/rss/search?q=(Japan+startup+OR+Japan+tech+OR+SoftBank+OR+Rakuten+OR+Sony)+funding+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_nikkei_tech
+  name: Nikkei Tech
+  url: https://news.google.com/rss/search?q=site:asia.nikkei.com+technology+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_korea_tech_news
+  name: Korea Tech News
+  url: https://news.google.com/rss/search?q=(Korea+startup+OR+Korean+tech+OR+Samsung+OR+Kakao+OR+Naver+OR+Coupang)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_korea_startups
+  name: Korea Startups
+  url: https://news.google.com/rss/search?q=Korea+startup+funding+OR+"Korean+unicorn"+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_inc42_india
+  name: Inc42 (India)
+  url: https://inc42.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_yourstory
+  name: YourStory
+  url: https://yourstory.com/feed
+  enabled: true
+  kind: rss
+- id: wm_india_startups
+  name: India Startups
+  url: https://news.google.com/rss/search?q=India+startup+funding+OR+"Indian+startup"+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_india_tech_news
+  name: India Tech News
+  url: https://news.google.com/rss/search?q=(Flipkart+OR+Razorpay+OR+Zerodha+OR+Zomato+OR+Paytm+OR+PhonePe)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_sea_tech_news
+  name: SEA Tech News
+  url: https://news.google.com/rss/search?q=(Grab+OR+GoTo+OR+Sea+Limited+OR+Shopee+OR+Tokopedia)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_vietnam_tech
+  name: Vietnam Tech
+  url: https://news.google.com/rss/search?q=Vietnam+startup+OR+Vietnam+tech+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_indonesia_tech
+  name: Indonesia Tech
+  url: https://news.google.com/rss/search?q=Indonesia+startup+OR+Indonesia+tech+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_taiwan_tech
+  name: Taiwan Tech
+  url: https://news.google.com/rss/search?q=(Taiwan+startup+OR+TSMC+OR+MediaTek+OR+Foxconn)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_lavca_latam
+  name: LAVCA (LATAM)
+  url: https://news.google.com/rss/search?q=site:lavca.org+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_latam_startups
+  name: LATAM Startups
+  url: https://news.google.com/rss/search?q=("Latin+America"+startup+OR+LATAM+funding)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_startups_latam
+  name: Startups LATAM
+  url: https://news.google.com/rss/search?q=(startup+Brazil+OR+startup+Mexico+OR+startup+Argentina+OR+startup+Colombia+OR+startup+Chile)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_brazil_tech
+  name: Brazil Tech
+  url: https://news.google.com/rss/search?q=(Nubank+OR+iFood+OR+Mercado+Libre+OR+Rappi+OR+VTEX)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_fintech_latam
+  name: FinTech LATAM
+  url: https://news.google.com/rss/search?q=fintech+(Brazil+OR+Mexico+OR+Argentina+OR+"Latin+America")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_techcabal_africa
+  name: TechCabal (Africa)
+  url: https://techcabal.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_africa_startups
+  name: Africa Startups
+  url: https://news.google.com/rss/search?q=Africa+startup+funding+OR+"African+startup"+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_africa_tech_news
+  name: Africa Tech News
+  url: https://news.google.com/rss/search?q=(Flutterwave+OR+Paystack+OR+Jumia+OR+Andela+OR+"Africa+startup")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_mena_startups
+  name: MENA Startups
+  url: https://news.google.com/rss/search?q=(MENA+startup+OR+"Middle+East"+funding+OR+Gulf+startup)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_mena_tech_news
+  name: MENA Tech News
+  url: https://news.google.com/rss/search?q=(UAE+startup+OR+Saudi+tech+OR+Dubai+startup+OR+NEOM+tech)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_github_blog
+  name: GitHub Blog
+  url: https://github.blog/feed/
+  enabled: true
+  kind: rss
+- id: wm_github_trending
+  name: GitHub Trending
+  url: https://mshibanami.github.io/GitHubTrendingRSS/daily/all.xml
+  enabled: true
+  kind: rss
+- id: wm_show_hn
+  name: Show HN
+  url: https://hnrss.org/show
+  enabled: true
+  kind: rss
+- id: wm_yc_launches
+  name: YC Launches
+  url: https://news.google.com/rss/search?q=("Y+Combinator"+OR+"YC+launch"+OR+"YC+W25"+OR+"YC+S25")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_dev_events
+  name: Dev Events
+  url: https://news.google.com/rss/search?q=("developer+conference"+OR+"tech+summit"+OR+"devcon"+OR+"developer+event")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_open_source_news
+  name: Open Source News
+  url: https://news.google.com/rss/search?q="open+source"+project+release+OR+launch+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_ipo_news
+  name: IPO News
+  url: https://news.google.com/rss/search?q=(IPO+OR+"initial+public+offering"+OR+SPAC)+tech+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_renaissance_ipo
+  name: Renaissance IPO
+  url: https://news.google.com/rss/search?q=site:renaissancecapital.com+IPO+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_tech_ipo_news
+  name: Tech IPO News
+  url: https://news.google.com/rss/search?q=tech+IPO+OR+"tech+company"+IPO+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_sec_filings
+  name: SEC Filings
+  url: https://news.google.com/rss/search?q=(S-1+OR+"IPO+filing"+OR+"SEC+filing")+startup+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_vc_news
+  name: VC News
+  url: https://news.google.com/rss/search?q=("Series+A"+OR+"Series+B"+OR+"Series+C"+OR+"funding+round"+OR+"venture+capital")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_seed_and_pre_seed
+  name: Seed & Pre-Seed
+  url: https://news.google.com/rss/search?q=("seed+round"+OR+"pre-seed"+OR+"angel+round"+OR+"seed+funding")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_startup_funding
+  name: Startup Funding
+  url: https://news.google.com/rss/search?q=("startup+funding"+OR+"raised+funding"+OR+"raised+$"+OR+"funding+announced")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_product_hunt
+  name: Product Hunt
+  url: https://www.producthunt.com/feed
+  enabled: true
+  kind: rss
+- id: wm_aws_status
+  name: AWS Status
+  url: https://news.google.com/rss/search?q=AWS+outage+OR+"Amazon+Web+Services"+down+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_cloud_outages
+  name: Cloud Outages
+  url: https://news.google.com/rss/search?q=(Azure+OR+GCP+OR+Cloudflare+OR+Slack+OR+GitHub)+outage+OR+down+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_krebs_security
+  name: Krebs Security
+  url: https://krebsonsecurity.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_the_hacker_news
+  name: The Hacker News
+  url: https://feeds.feedburner.com/TheHackersNews
+  enabled: true
+  kind: rss
+- id: wm_dark_reading
+  name: Dark Reading
+  url: https://www.darkreading.com/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_schneier
+  name: Schneier
+  url: https://www.schneier.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_politico_tech
+  name: Politico Tech
+  url: https://rss.politico.com/technology.xml
+  enabled: true
+  kind: rss
+- id: wm_ai_regulation
+  name: AI Regulation
+  url: https://news.google.com/rss/search?q=AI+regulation+OR+"artificial+intelligence"+law+OR+policy+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_tech_antitrust
+  name: Tech Antitrust
+  url: https://news.google.com/rss/search?q=tech+antitrust+OR+FTC+Google+OR+FTC+Apple+OR+FTC+Amazon+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_eff_news
+  name: EFF News
+  url: https://news.google.com/rss/search?q=site:eff.org+OR+"Electronic+Frontier+Foundation"+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_eu_digital_policy
+  name: EU Digital Policy
+  url: https://news.google.com/rss/search?q=("Digital+Services+Act"+OR+"Digital+Markets+Act"+OR+"EU+AI+Act"+OR+"GDPR")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_euractiv_digital
+  name: Euractiv Digital
+  url: https://news.google.com/rss/search?q=site:euractiv.com+digital+OR+tech+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_eu_commission_digital
+  name: EU Commission Digital
+  url: https://news.google.com/rss/search?q=site:ec.europa.eu+digital+OR+technology+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_china_tech_policy
+  name: China Tech Policy
+  url: https://news.google.com/rss/search?q=(China+tech+regulation+OR+China+AI+policy+OR+MIIT+technology)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_uk_tech_policy
+  name: UK Tech Policy
+  url: https://news.google.com/rss/search?q=(UK+AI+safety+OR+"Online+Safety+Bill"+OR+UK+tech+regulation)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_india_tech_policy
+  name: India Tech Policy
+  url: https://news.google.com/rss/search?q=(India+tech+regulation+OR+India+data+protection+OR+India+AI+policy)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_brookings_tech
+  name: Brookings Tech
+  url: https://news.google.com/rss/search?q=site:brookings.edu+technology+OR+AI+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_csis_tech
+  name: CSIS Tech
+  url: https://news.google.com/rss/search?q=site:csis.org+technology+OR+AI+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_mit_tech_policy
+  name: MIT Tech Policy
+  url: https://news.google.com/rss/search?q=%22Tech+Policy+Press%22&hl=en&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_stanford_hai
+  name: Stanford HAI
+  url: https://news.google.com/rss/search?q=site:hai.stanford.edu+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_ai_now_institute
+  name: AI Now Institute
+  url: https://news.google.com/rss/search?q=%22AI+Now+Institute%22&hl=en&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_oecd_digital
+  name: OECD Digital
+  url: https://news.google.com/rss/search?q=site:oecd.org+digital+OR+AI+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_eu_tech_policy
+  name: EU Tech Policy
+  url: https://news.google.com/rss/search?q=("EU+tech+policy"+OR+"European+digital"+OR+Bruegel+tech)+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_chatham_house_tech
+  name: Chatham House Tech
+  url: https://news.google.com/rss/search?q=site:chathamhouse.org+technology+OR+AI+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_iseas_singapore
+  name: ISEAS (Singapore)
+  url: https://news.google.com/rss/search?q=site:iseas.edu.sg+technology+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_orf_tech_india
+  name: ORF Tech (India)
+  url: https://news.google.com/rss/search?q=(India+tech+policy+OR+ORF+technology+OR+"Observer+Research+Foundation"+tech)+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_rieti_japan
+  name: RIETI (Japan)
+  url: https://news.google.com/rss/search?q=site:rieti.go.jp+technology+when:30d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_asia_pacific_tech
+  name: Asia Pacific Tech
+  url: https://news.google.com/rss/search?q=("Asia+Pacific"+tech+policy+OR+"Lowy+Institute"+technology)+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_china_tech_analysis
+  name: China Tech Analysis
+  url: https://news.google.com/rss/search?q=("China+tech+strategy"+OR+"Chinese+AI"+OR+"China+semiconductor")+analysis+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_digichina
+  name: DigiChina
+  url: https://news.google.com/rss/search?q=DigiChina+Stanford+China+technology&hl=en&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_cnbc_tech
+  name: CNBC Tech
+  url: https://www.cnbc.com/id/19854910/device/rss/rss.html
+  enabled: true
+  kind: rss
+- id: wm_marketwatch_tech
+  name: MarketWatch Tech
+  url: https://news.google.com/rss/search?q=site:marketwatch.com+technology+markets+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_yahoo_finance_2
+  name: Yahoo Finance
+  url: https://finance.yahoo.com/rss/topstories
+  enabled: true
+  kind: rss
+- id: wm_seeking_alpha_tech
+  name: Seeking Alpha Tech
+  url: https://seekingalpha.com/market_currents.xml
+  enabled: true
+  kind: rss
+- id: wm_tom_s_hardware
+  name: Tom's Hardware
+  url: https://www.tomshardware.com/feeds.xml
+  enabled: true
+  kind: rss
+- id: wm_semianalysis
+  name: SemiAnalysis
+  url: https://news.google.com/rss/search?q=site:semianalysis.com+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_semiconductor_news
+  name: Semiconductor News
+  url: https://news.google.com/rss/search?q=semiconductor+OR+chip+OR+TSMC+OR+NVIDIA+OR+Intel+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_infoq
+  name: InfoQ
+  url: https://feed.infoq.com/
+  enabled: true
+  kind: rss
+- id: wm_the_new_stack
+  name: The New Stack
+  url: https://thenewstack.io/feed/
+  enabled: true
+  kind: rss
+- id: wm_devops_com
+  name: DevOps.com
+  url: https://devops.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_dev_to
+  name: Dev.to
+  url: https://dev.to/feed
+  enabled: true
+  kind: rss
+- id: wm_lobsters
+  name: Lobsters
+  url: https://lobste.rs/rss
+  enabled: true
+  kind: rss
+- id: wm_changelog
+  name: Changelog
+  url: https://changelog.com/feed
+  enabled: true
+  kind: rss
+- id: wm_layoffs_fyi_2
+  name: Layoffs.fyi
+  url: https://news.google.com/rss/search?q=tech+layoffs+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_unicorn_news
+  name: Unicorn News
+  url: https://news.google.com/rss/search?q=("unicorn+startup"+OR+"unicorn+valuation"+OR+"$1+billion+valuation")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_cb_insights_unicorn
+  name: CB Insights Unicorn
+  url: https://news.google.com/rss/search?q=site:cbinsights.com+unicorn+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_decacorn_news
+  name: Decacorn News
+  url: https://news.google.com/rss/search?q=("decacorn"+OR+"$10+billion+valuation"+OR+"$10B+valuation")+startup+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_new_unicorns
+  name: New Unicorns
+  url: https://news.google.com/rss/search?q=("becomes+unicorn"+OR+"joins+unicorn"+OR+"reaches+unicorn"+OR+"achieved+unicorn")+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_techstars_news
+  name: Techstars News
+  url: https://news.google.com/rss/search?q=Techstars+accelerator+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_500_global_news
+  name: 500 Global News
+  url: https://news.google.com/rss/search?q="500+Global"+OR+"500+Startups"+accelerator+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_demo_day_news
+  name: Demo Day News
+  url: https://news.google.com/rss/search?q=("demo+day"+OR+"YC+batch"+OR+"accelerator+batch")+startup+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_startup_school
+  name: Startup School
+  url: https://news.google.com/rss/search?q="Startup+School"+OR+"YC+Startup+School"+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_acquired_episodes
+  name: Acquired Episodes
+  url: https://news.google.com/rss/search?q="Acquired+podcast"+episode+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_all_in_podcast
+  name: All-In Podcast
+  url: https://news.google.com/rss/search?q="All-In+podcast"+(Chamath+OR+Sacks+OR+Friedberg)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_a16z_insights
+  name: a16z Insights
+  url: https://news.google.com/rss/search?q=("a16z"+OR+"Andreessen+Horowitz")+podcast+OR+interview+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_twist_episodes
+  name: TWIST Episodes
+  url: https://news.google.com/rss/search?q="This+Week+in+Startups"+Jason+Calacanis+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_20vc_episodes
+  name: 20VC Episodes
+  url: https://rss.libsyn.com/shows/61840/destinations/240976.xml
+  enabled: true
+  kind: rss
+- id: wm_lex_fridman_tech
+  name: Lex Fridman Tech
+  url: https://news.google.com/rss/search?q=("Lex+Fridman"+interview)+(AI+OR+tech+OR+startup+OR+CEO)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_verge_shows
+  name: Verge Shows
+  url: https://news.google.com/rss/search?q=("Vergecast"+OR+"Decoder+podcast"+Verge)+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_hard_fork_nyt
+  name: Hard Fork (NYT)
+  url: https://news.google.com/rss/search?q="Hard+Fork"+podcast+NYT+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_pivot_podcast
+  name: Pivot Podcast
+  url: https://feeds.megaphone.fm/pivot
+  enabled: true
+  kind: rss
+- id: wm_tech_newsletters
+  name: Tech Newsletters
+  url: https://news.google.com/rss/search?q=("Benedict+Evans"+OR+"Pragmatic+Engineer"+OR+Stratechery)+tech+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_ai_podcasts
+  name: AI Podcasts
+  url: https://news.google.com/rss/search?q=("AI+podcast"+OR+"artificial+intelligence+podcast")+episode+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_ai_interviews
+  name: AI Interviews
+  url: https://news.google.com/rss/search?q=(NVIDIA+OR+OpenAI+OR+Anthropic+OR+DeepMind)+interview+OR+podcast+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_how_i_built_this
+  name: How I Built This
+  url: https://news.google.com/rss/search?q="How+I+Built+This"+Guy+Raz+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_masters_of_scale
+  name: Masters of Scale
+  url: https://rss.art19.com/masters-of-scale
+  enabled: true
+  kind: rss
+- id: wm_reuters_markets
+  name: Reuters Markets
+  url: https://news.google.com/rss/search?q=site:reuters.com+markets+stocks+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_bloomberg_markets
+  name: Bloomberg Markets
+  url: https://news.google.com/rss/search?q=site:bloomberg.com+markets+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_investing_com_news
+  name: Investing.com News
+  url: https://news.google.com/rss/search?q=site:investing.com+markets+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_forex_news
+  name: Forex News
+  url: https://news.google.com/rss/search?q=("forex"+OR+"currency"+OR+"FX+market")+trading+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_dollar_watch
+  name: Dollar Watch
+  url: https://news.google.com/rss/search?q=("dollar+index"+OR+DXY+OR+"US+dollar"+OR+"euro+dollar")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_central_bank_rates
+  name: Central Bank Rates
+  url: https://news.google.com/rss/search?q=("central+bank"+OR+"interest+rate"+OR+"rate+decision"+OR+"monetary+policy")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_bond_market
+  name: Bond Market
+  url: https://news.google.com/rss/search?q=("bond+market"+OR+"treasury+yields"+OR+"bond+yields"+OR+"fixed+income")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_treasury_watch
+  name: Treasury Watch
+  url: https://news.google.com/rss/search?q=("US+Treasury"+OR+"Treasury+auction"+OR+"10-year+yield"+OR+"2-year+yield")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_corporate_bonds
+  name: Corporate Bonds
+  url: https://news.google.com/rss/search?q=("corporate+bond"+OR+"high+yield"+OR+"investment+grade"+OR+"credit+spread")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_oil_and_gas_2
+  name: Oil & Gas
+  url: https://news.google.com/rss/search?q=(oil+price+OR+OPEC+OR+"natural+gas"+OR+"crude+oil"+OR+WTI+OR+Brent)+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_gold_and_metals
+  name: Gold & Metals
+  url: https://news.google.com/rss/search?q=(gold+price+OR+silver+price+OR+copper+OR+platinum+OR+"precious+metals")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_agriculture
+  name: Agriculture
+  url: https://news.google.com/rss/search?q=(wheat+OR+corn+OR+soybeans+OR+coffee+OR+sugar)+price+OR+commodity+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_commodity_trading
+  name: Commodity Trading
+  url: https://news.google.com/rss/search?q=("commodity+trading"+OR+"futures+market"+OR+CME+OR+NYMEX+OR+COMEX)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_coindesk
+  name: CoinDesk
+  url: https://www.coindesk.com/arc/outboundfeeds/rss/
+  enabled: true
+  kind: rss
+- id: wm_cointelegraph
+  name: Cointelegraph
+  url: https://cointelegraph.com/rss
+  enabled: true
+  kind: rss
+- id: wm_the_block
+  name: The Block
+  url: https://news.google.com/rss/search?q=site:theblock.co+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_crypto_news
+  name: Crypto News
+  url: https://news.google.com/rss/search?q=(bitcoin+OR+ethereum+OR+crypto+OR+"digital+assets")+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_defi_news
+  name: DeFi News
+  url: https://news.google.com/rss/search?q=(DeFi+OR+"decentralized+finance"+OR+DEX+OR+"yield+farming")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_decrypt
+  name: Decrypt
+  url: https://decrypt.co/feed
+  enabled: true
+  kind: rss
+- id: wm_the_defiant
+  name: The Defiant
+  url: https://thedefiant.io/feed
+  enabled: true
+  kind: rss
+- id: wm_bitcoin_magazine
+  name: Bitcoin Magazine
+  url: https://bitcoinmagazine.com/feed
+  enabled: true
+  kind: rss
+- id: wm_dl_news
+  name: DL News
+  url: https://news.google.com/rss/search?q=site:dlnews.com+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_cryptoslate
+  name: CryptoSlate
+  url: https://cryptoslate.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_unchained
+  name: Unchained
+  url: https://unchainedcrypto.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_wu_blockchain
+  name: Wu Blockchain
+  url: https://news.google.com/rss/search?q=site:wublockchain.com+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_messari
+  name: Messari
+  url: https://news.google.com/rss/search?q=site:messari.io+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_bloomberg_crypto
+  name: Bloomberg Crypto
+  url: https://news.google.com/rss/search?q=bloomberg+crypto+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_reuters_crypto
+  name: Reuters Crypto
+  url: https://news.google.com/rss/search?q=reuters+crypto+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_nft_news
+  name: NFT News
+  url: https://news.google.com/rss/search?q=(NFT+OR+"non-fungible")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_stablecoin_policy
+  name: Stablecoin Policy
+  url: https://news.google.com/rss/search?q=(stablecoin+regulation+OR+"stablecoin+bill")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_ecb_watch
+  name: ECB Watch
+  url: https://news.google.com/rss/search?q=("European+Central+Bank"+OR+ECB+OR+Lagarde)+monetary+policy+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_boj_watch
+  name: BoJ Watch
+  url: https://news.google.com/rss/search?q=("Bank+of+Japan"+OR+BoJ)+monetary+policy+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_boe_watch
+  name: BoE Watch
+  url: https://news.google.com/rss/search?q=("Bank+of+England"+OR+BoE)+monetary+policy+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_pboc_watch
+  name: PBoC Watch
+  url: https://news.google.com/rss/search?q=("People%27s+Bank+of+China"+OR+PBoC+OR+PBOC)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_global_central_banks
+  name: Global Central Banks
+  url: https://news.google.com/rss/search?q=("rate+hike"+OR+"rate+cut"+OR+"interest+rate+decision")+central+bank+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_economic_data
+  name: Economic Data
+  url: https://news.google.com/rss/search?q=(CPI+OR+inflation+OR+GDP+OR+"jobs+report"+OR+"nonfarm+payrolls"+OR+PMI)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_trade_and_tariffs
+  name: Trade & Tariffs
+  url: https://news.google.com/rss/search?q=(tariff+OR+"trade+war"+OR+"trade+deficit"+OR+sanctions)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_housing_market
+  name: Housing Market
+  url: https://news.google.com/rss/search?q=("housing+market"+OR+"home+prices"+OR+"mortgage+rates"+OR+REIT)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_ipo_news_2
+  name: IPO News
+  url: https://news.google.com/rss/search?q=(IPO+OR+"initial+public+offering"+OR+SPAC+OR+"direct+listing")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_earnings_reports
+  name: Earnings Reports
+  url: https://news.google.com/rss/search?q=("earnings+report"+OR+"quarterly+earnings"+OR+"revenue+beat"+OR+"earnings+miss")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_m_and_a_news
+  name: M&A News
+  url: https://news.google.com/rss/search?q=("merger"+OR+"acquisition"+OR+"takeover+bid"+OR+"buyout")+billion+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_options_market
+  name: Options Market
+  url: https://news.google.com/rss/search?q=("options+market"+OR+"options+trading"+OR+"put+call+ratio"+OR+VIX)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_futures_trading
+  name: Futures Trading
+  url: https://news.google.com/rss/search?q=("futures+trading"+OR+"S%26P+500+futures"+OR+"Nasdaq+futures")+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_fintech_news
+  name: Fintech News
+  url: https://news.google.com/rss/search?q=(fintech+OR+"payment+technology"+OR+"neobank"+OR+"digital+banking")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_trading_tech
+  name: Trading Tech
+  url: https://news.google.com/rss/search?q=("algorithmic+trading"+OR+"trading+platform"+OR+"quantitative+finance")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_blockchain_finance
+  name: Blockchain Finance
+  url: https://news.google.com/rss/search?q=("blockchain+finance"+OR+"tokenization"+OR+"digital+securities"+OR+CBDC)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_financial_regulation
+  name: Financial Regulation
+  url: https://news.google.com/rss/search?q=(SEC+OR+CFTC+OR+FINRA+OR+FCA)+regulation+OR+enforcement+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_banking_rules
+  name: Banking Rules
+  url: https://news.google.com/rss/search?q=(Basel+OR+"capital+requirements"+OR+"banking+regulation")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_crypto_regulation
+  name: Crypto Regulation
+  url: https://news.google.com/rss/search?q=(crypto+regulation+OR+"digital+asset"+regulation+OR+"stablecoin"+regulation)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_hedge_fund_news
+  name: Hedge Fund News
+  url: https://news.google.com/rss/search?q=("hedge+fund"+OR+"Bridgewater"+OR+"Citadel"+OR+"Renaissance")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_private_equity
+  name: Private Equity
+  url: https://news.google.com/rss/search?q=("private+equity"+OR+Blackstone+OR+KKR+OR+Apollo+OR+Carlyle)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_sovereign_wealth
+  name: Sovereign Wealth
+  url: https://news.google.com/rss/search?q=("sovereign+wealth+fund"+OR+"pension+fund"+OR+"institutional+investor")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_market_outlook
+  name: Market Outlook
+  url: https://news.google.com/rss/search?q=("market+outlook"+OR+"stock+market+forecast"+OR+"bull+market"+OR+"bear+market")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_risk_and_volatility
+  name: Risk & Volatility
+  url: https://news.google.com/rss/search?q=(VIX+OR+"market+volatility"+OR+"risk+off"+OR+"market+correction")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_bank_research
+  name: Bank Research
+  url: https://news.google.com/rss/search?q=("Goldman+Sachs"+OR+"JPMorgan"+OR+"Morgan+Stanley")+forecast+OR+outlook+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_arabian_business
+  name: Arabian Business
+  url: https://news.google.com/rss/search?q=site:arabianbusiness.com+(Saudi+Arabia+OR+UAE+OR+GCC)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_the_national_2
+  name: The National
+  url: https://news.google.com/rss/search?q=site:thenationalnews.com+(Abu+Dhabi+OR+UAE+OR+Saudi)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_arab_news_2
+  name: Arab News
+  url: https://news.google.com/rss/search?q=site:arabnews.com+(Saudi+Arabia+OR+investment+OR+infrastructure)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_gulf_fdi
+  name: Gulf FDI
+  url: https://news.google.com/rss/search?q=(PIF+OR+"DP+World"+OR+Mubadala+OR+ADNOC+OR+Masdar+OR+"ACWA+Power")+infrastructure+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_gulf_investments
+  name: Gulf Investments
+  url: https://news.google.com/rss/search?q=("Saudi+Arabia"+OR+"UAE"+OR+"Abu+Dhabi")+investment+infrastructure+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_vision_2030
+  name: Vision 2030
+  url: https://news.google.com/rss/search?q="Vision+2030"+(project+OR+investment+OR+announced)+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_good_news_network
+  name: Good News Network
+  url: https://www.goodnewsnetwork.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_positive_news
+  name: Positive.News
+  url: https://www.positive.news/feed/
+  enabled: true
+  kind: rss
+- id: wm_reasons_to_be_cheerful
+  name: Reasons to be Cheerful
+  url: https://reasonstobecheerful.world/feed/
+  enabled: true
+  kind: rss
+- id: wm_optimist_daily
+  name: Optimist Daily
+  url: https://www.optimistdaily.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_upworthy
+  name: Upworthy
+  url: https://www.upworthy.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_dailygood
+  name: DailyGood
+  url: https://www.dailygood.org/feed
+  enabled: true
+  kind: rss
+- id: wm_good_good_good
+  name: Good Good Good
+  url: https://www.goodgoodgood.co/articles/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_good_magazine
+  name: GOOD Magazine
+  url: https://www.good.is/feed/
+  enabled: true
+  kind: rss
+- id: wm_sunny_skyz
+  name: Sunny Skyz
+  url: https://www.sunnyskyz.com/rss_tebow.php
+  enabled: true
+  kind: rss
+- id: wm_the_better_india
+  name: The Better India
+  url: https://thebetterindia.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_gnn_science
+  name: GNN Science
+  url: https://www.goodnewsnetwork.org/category/news/science/feed/
+  enabled: true
+  kind: rss
+- id: wm_sciencedaily
+  name: ScienceDaily
+  url: https://www.sciencedaily.com/rss/all.xml
+  enabled: true
+  kind: rss
+- id: wm_nature_news
+  name: Nature News
+  url: https://feeds.nature.com/nature/rss/current
+  enabled: true
+  kind: rss
+- id: wm_live_science
+  name: Live Science
+  url: https://www.livescience.com/feeds.xml
+  enabled: true
+  kind: rss
+- id: wm_new_scientist
+  name: New Scientist
+  url: https://www.newscientist.com/feed/home/
+  enabled: true
+  kind: rss
+- id: wm_singularity_hub
+  name: Singularity Hub
+  url: https://singularityhub.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_human_progress
+  name: Human Progress
+  url: https://humanprogress.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_greater_good_berkeley
+  name: Greater Good (Berkeley)
+  url: https://greatergood.berkeley.edu/site/rss/articles
+  enabled: true
+  kind: rss
+- id: wm_gnn_animals
+  name: GNN Animals
+  url: https://www.goodnewsnetwork.org/category/news/animals/feed/
+  enabled: true
+  kind: rss
+- id: wm_gnn_earth
+  name: GNN Earth
+  url: https://www.goodnewsnetwork.org/category/news/earth/feed/
+  enabled: true
+  kind: rss
+- id: wm_mongabay
+  name: Mongabay
+  url: https://news.mongabay.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_conservation_optimism
+  name: Conservation Optimism
+  url: https://conservationoptimism.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_gnn_health
+  name: GNN Health
+  url: https://www.goodnewsnetwork.org/category/news/health/feed/
+  enabled: true
+  kind: rss
+- id: wm_gnn_heroes
+  name: GNN Heroes
+  url: https://www.goodnewsnetwork.org/category/news/inspiring/feed/
+  enabled: true
+  kind: rss
+- id: wm_gnn_heroes_spotlight
+  name: GNN Heroes Spotlight
+  url: https://www.goodnewsnetwork.org/category/news/heroes/feed/
+  enabled: true
+  kind: rss
+- id: wm_shareable
+  name: Shareable
+  url: https://www.shareable.net/feed/
+  enabled: true
+  kind: rss
+- id: wm_yes_magazine
+  name: Yes! Magazine
+  url: https://www.yesmagazine.org/feed
+  enabled: true
+  kind: rss
+- id: wm_kitco_news
+  name: Kitco News
+  url: https://news.google.com/rss/search?q=site:kitco.com+(gold+OR+silver+OR+metals)+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_mining_com
+  name: Mining.com
+  url: https://www.mining.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_bloomberg_commodities
+  name: Bloomberg Commodities
+  url: https://news.google.com/rss/search?q=site:bloomberg.com+commodities+OR+metals+OR+mining+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_reuters_commodities
+  name: Reuters Commodities
+  url: https://news.google.com/rss/search?q=site:reuters.com+commodities+OR+metals+OR+mining+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_s_and_p_global_commodity
+  name: S&P Global Commodity
+  url: https://news.google.com/rss/search?q=site:spglobal.com+commodities+metals+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_cnbc_commodities
+  name: CNBC Commodities
+  url: https://news.google.com/rss/search?q=site:cnbc.com+(commodities+OR+metals+OR+gold+OR+copper)+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_kitco_gold
+  name: Kitco Gold
+  url: https://news.google.com/rss/search?q=site:kitco.com+gold+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_gold_price_news
+  name: Gold Price News
+  url: https://news.google.com/rss/search?q=(gold+price+OR+"gold+market"+OR+bullion+OR+LBMA)+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_silver_price_news
+  name: Silver Price News
+  url: https://news.google.com/rss/search?q=(silver+price+OR+"silver+market"+OR+"silver+futures")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_precious_metals
+  name: Precious Metals
+  url: https://news.google.com/rss/search?q=("precious+metals"+OR+platinum+OR+palladium+OR+"gold+ETF"+OR+GLD+OR+SLV)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_world_gold_council
+  name: World Gold Council
+  url: https://news.google.com/rss/search?q="World+Gold+Council"+OR+"central+bank+gold"+OR+"gold+reserves"+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_goldseek
+  name: GoldSeek
+  url: https://www.goldseek.com/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_silverseek
+  name: SilverSeek
+  url: https://www.silverseek.com/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_gold_silver_worlds
+  name: Gold Silver Worlds
+  url: https://goldsilverworlds.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_fx_empire_gold
+  name: FX Empire Gold
+  url: https://news.google.com/rss/search?q=site:fxempire.com+gold+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_oilprice_com
+  name: OilPrice.com
+  url: https://oilprice.com/rss/main
+  enabled: true
+  kind: rss
+- id: wm_rigzone
+  name: Rigzone
+  url: https://www.rigzone.com/news/rss/rigzone_latest.aspx
+  enabled: true
+  kind: rss
+- id: wm_eia_reports
+  name: EIA Reports
+  url: https://www.eia.gov/rss/press_room.xml
+  enabled: true
+  kind: rss
+- id: wm_opec_news
+  name: OPEC News
+  url: https://news.google.com/rss/search?q=(OPEC+OR+"oil+price"+OR+"crude+oil"+OR+WTI+OR+Brent+OR+"oil+production")+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_natural_gas_news
+  name: Natural Gas News
+  url: https://news.google.com/rss/search?q=("natural+gas"+OR+LNG+OR+"gas+price"+OR+"Henry+Hub")+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_energy_intel
+  name: Energy Intel
+  url: https://news.google.com/rss/search?q=(energy+commodities+OR+"energy+market"+OR+"energy+prices")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_reuters_energy_2
+  name: Reuters Energy
+  url: https://news.google.com/rss/search?q=site:reuters.com+(oil+OR+gas+OR+energy)+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_mining_journal
+  name: Mining Journal
+  url: https://news.google.com/rss/search?q=site:mining-journal.com+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_northern_miner
+  name: Northern Miner
+  url: https://www.northernminer.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_mining_weekly
+  name: Mining Weekly
+  url: https://news.google.com/rss/search?q=site:miningweekly.com+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_mining_technology
+  name: Mining Technology
+  url: https://www.mining-technology.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_australian_mining
+  name: Australian Mining
+  url: https://www.australianmining.com.au/feed/
+  enabled: true
+  kind: rss
+- id: wm_mine_web_snl
+  name: Mine Web (SNL)
+  url: https://news.google.com/rss/search?q=("mining+company"+OR+"mine+production"+OR+"mining+operations")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_resource_world
+  name: Resource World
+  url: https://news.google.com/rss/search?q=("mining+project"+OR+"mineral+exploration"+OR+"mine+development")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_benchmark_mineral
+  name: Benchmark Mineral
+  url: https://news.google.com/rss/search?q=("critical+minerals"+OR+"battery+metals"+OR+lithium+OR+cobalt+OR+"rare+earths")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_lithium_market
+  name: Lithium Market
+  url: https://news.google.com/rss/search?q=(lithium+price+OR+"lithium+market"+OR+"lithium+supply"+OR+spodumene+OR+LCE)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_cobalt_market
+  name: Cobalt Market
+  url: https://news.google.com/rss/search?q=(cobalt+price+OR+"cobalt+market"+OR+"DRC+cobalt"+OR+"battery+cobalt")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_rare_earths_news
+  name: Rare Earths News
+  url: https://news.google.com/rss/search?q=("rare+earth"+OR+"rare+earths"+OR+"REE"+OR+neodymium+OR+praseodymium)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_ev_battery_supply
+  name: EV Battery Supply
+  url: https://news.google.com/rss/search?q=("EV+battery"+OR+"battery+supply+chain"+OR+"battery+materials")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_iea_critical_minerals
+  name: IEA Critical Minerals
+  url: https://news.google.com/rss/search?q=site:iea.org+(minerals+OR+critical+OR+battery)+when:14d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_uranium_market
+  name: Uranium Market
+  url: https://news.google.com/rss/search?q=(uranium+price+OR+"uranium+market"+OR+U3O8+OR+nuclear+fuel)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_lme_metals
+  name: LME Metals
+  url: https://news.google.com/rss/search?q=(LME+OR+"London+Metal+Exchange")+copper+OR+aluminum+OR+zinc+OR+nickel+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_copper_market
+  name: Copper Market
+  url: https://news.google.com/rss/search?q=(copper+price+OR+"copper+market"+OR+"copper+supply"+OR+COMEX+copper)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_nickel_news
+  name: Nickel News
+  url: https://news.google.com/rss/search?q=(nickel+price+OR+"nickel+market"+OR+"nickel+supply"+OR+Indonesia+nickel)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_aluminum_and_zinc
+  name: Aluminum & Zinc
+  url: https://news.google.com/rss/search?q=(aluminum+price+OR+aluminium+OR+zinc+price+OR+"base+metals")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_iron_ore_market
+  name: Iron Ore Market
+  url: https://news.google.com/rss/search?q=("iron+ore"+price+OR+"iron+ore+market"+OR+"steel+raw+materials")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_metals_bulletin
+  name: Metals Bulletin
+  url: https://news.google.com/rss/search?q=("metals+market"+OR+"base+metals"+OR+SHFE+OR+"Shanghai+Futures")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_bhp_news
+  name: BHP News
+  url: https://news.google.com/rss/search?q=BHP+(mining+OR+production+OR+results+OR+copper+OR+"iron+ore")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_rio_tinto_news
+  name: Rio Tinto News
+  url: https://news.google.com/rss/search?q="Rio+Tinto"+(mining+OR+production+OR+results+OR+Pilbara)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_glencore_and_vale
+  name: Glencore & Vale
+  url: https://news.google.com/rss/search?q=(Glencore+OR+Vale)+(mining+OR+production+OR+cobalt+OR+"iron+ore")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_gold_majors
+  name: Gold Majors
+  url: https://news.google.com/rss/search?q=(Newmont+OR+Barrick+OR+AngloGold+OR+Agnico)+(gold+mine+OR+production+OR+results)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_freeport_and_copper_miners
+  name: Freeport & Copper Miners
+  url: https://news.google.com/rss/search?q=(Freeport+McMoRan+OR+Southern+Copper+OR+Teck+OR+Antofagasta)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_critical_mineral_companies
+  name: Critical Mineral Companies
+  url: https://news.google.com/rss/search?q=(Albemarle+OR+SQM+OR+"MP+Materials"+OR+Lynas+OR+Cameco)+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_shipping_and_freight
+  name: Shipping & Freight
+  url: https://news.google.com/rss/search?q=("bulk+carrier"+OR+"dry+bulk"+OR+"commodity+shipping"+OR+"Port+Hedland"+OR+"Strait+of+Hormuz")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_trade_routes
+  name: Trade Routes
+  url: https://news.google.com/rss/search?q=("trade+route"+OR+"supply+chain"+OR+"commodity+export"+OR+"mineral+export")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_china_commodity_imports
+  name: China Commodity Imports
+  url: https://news.google.com/rss/search?q=(China+imports+copper+OR+iron+ore+OR+lithium+OR+cobalt+OR+"rare+earth")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_port_and_logistics
+  name: Port & Logistics
+  url: https://news.google.com/rss/search?q=("iron+ore+port"+OR+"copper+port"+OR+"commodity+port"+OR+"mineral+logistics")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_mining_regulation
+  name: Mining Regulation
+  url: https://news.google.com/rss/search?q=("mining+regulation"+OR+"mining+policy"+OR+"mining+permit"+OR+"mining+ban")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_esg_in_mining
+  name: ESG in Mining
+  url: https://news.google.com/rss/search?q=("mining+ESG"+OR+"responsible+mining"+OR+"mine+closure"+OR+"tailings")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_trade_and_tariffs_2
+  name: Trade & Tariffs
+  url: https://news.google.com/rss/search?q=("mineral+tariff"+OR+"metals+tariff"+OR+"critical+mineral+policy"+OR+"mining+export+ban")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_indonesia_nickel_policy
+  name: Indonesia Nickel Policy
+  url: https://news.google.com/rss/search?q=(Indonesia+nickel+OR+"nickel+export"+OR+"nickel+ban"+OR+"nickel+processing")+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_china_mineral_policy
+  name: China Mineral Policy
+  url: https://news.google.com/rss/search?q=(China+"rare+earth"+OR+"mineral+export"+OR+"critical+mineral")+policy+OR+restriction+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_seeking_alpha_metals
+  name: Seeking Alpha Metals
+  url: https://news.google.com/rss/search?q=site:seekingalpha.com+(gold+OR+silver+OR+copper+OR+mining)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_commodity_futures
+  name: Commodity Futures
+  url: https://news.google.com/rss/search?q=(COMEX+OR+NYMEX+OR+"commodity+futures"+OR+CME+commodities)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_reuters_energy_3
+  name: Reuters Energy
+  url: https://news.google.com/rss/search?q=site:reuters.com+(oil+OR+gas+OR+energy+OR+OPEC+OR+pipeline+OR+LNG)+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_bloomberg_energy
+  name: Bloomberg Energy
+  url: https://news.google.com/rss/search?q=site:bloomberg.com+(oil+OR+gas+OR+energy+OR+pipeline+OR+LNG)+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_ft_energy
+  name: FT Energy
+  url: https://news.google.com/rss/search?q=site:ft.com+(oil+OR+gas+OR+energy+OR+LNG+OR+OPEC)+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_iea_news
+  name: IEA News
+  url: https://news.google.com/rss/search?q=site:iea.org+(oil+OR+gas+OR+energy)+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_s_and_p_global_platts
+  name: S&P Global Platts
+  url: https://news.google.com/rss/search?q=site:spglobal.com+(oil+OR+gas+OR+LNG+OR+pipeline)+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_opec_and_crude
+  name: OPEC & Crude
+  url: https://news.google.com/rss/search?q=(OPEC+OR+"oil+price"+OR+"crude+oil"+OR+WTI+OR+Brent+OR+"oil+production"+OR+"oil+inventory")+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_natural_gas_and_lng
+  name: Natural Gas & LNG
+  url: https://news.google.com/rss/search?q=("natural+gas"+OR+LNG+OR+"gas+price"+OR+"Henry+Hub"+OR+TTF+OR+JKM+OR+"LNG+cargo")+when:1d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_pipelines_and_chokepoints
+  name: Pipelines & Chokepoints
+  url: https://news.google.com/rss/search?q=(pipeline+OR+Druzhba+OR+"Nord+Stream"+OR+TurkStream+OR+"Strait+of+Hormuz"+OR+"Bab+el-Mandeb"+OR+"Suez+Canal"+OR+"Power+of+Siberia")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_energy_crisis_and_shortages
+  name: Energy Crisis & Shortages
+  url: https://news.google.com/rss/search?q=("fuel+shortage"+OR+"gas+shortage"+OR+"diesel+shortage"+OR+"jet+fuel+shortage"+OR+"energy+crisis"+OR+rationing+OR+"petrol+shortage")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_refinery_and_disruptions
+  name: Refinery & Disruptions
+  url: https://news.google.com/rss/search?q=(refinery+OR+"refinery+outage"+OR+"force+majeure"+OR+"pipeline+sabotage"+OR+"pipeline+attack")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_energy_intel_2
+  name: Energy Intel
+  url: https://news.google.com/rss/search?q=(energy+commodities+OR+"energy+market"+OR+"energy+prices"+OR+"energy+security")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_tanker_and_shipping
+  name: Tanker & Shipping
+  url: https://news.google.com/rss/search?q=(tanker+OR+VLCC+OR+Suezmax+OR+Aframax+OR+"oil+shipping"+OR+"LNG+carrier"+OR+"shadow+fleet")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_strategic_chokepoints
+  name: Strategic Chokepoints
+  url: https://news.google.com/rss/search?q=("Strait+of+Hormuz"+OR+"Strait+of+Malacca"+OR+"Bab+el-Mandeb"+OR+"Suez+Canal"+OR+"Panama+Canal"+OR+"Turkish+Straits"+OR+"Danish+Straits")+when:2d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_energy_sanctions
+  name: Energy Sanctions
+  url: https://news.google.com/rss/search?q=("oil+sanctions"+OR+"gas+sanctions"+OR+"price+cap"+OR+"energy+embargo"+OR+"LNG+sanctions")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_port_and_terminal
+  name: Port & Terminal
+  url: https://news.google.com/rss/search?q=("LNG+terminal"+OR+"crude+terminal"+OR+"oil+port"+OR+"Ras+Laffan"+OR+"Sabine+Pass"+OR+"Rotterdam+oil")+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_defense_one
+  name: Defense One
+  url: https://www.defenseone.com/rss/all/
+  enabled: true
+  kind: rss
+- id: wm_the_war_zone
+  name: The War Zone
+  url: https://www.twz.com/feed
+  enabled: true
+  kind: rss
+- id: wm_defense_news
+  name: Defense News
+  url: https://www.defensenews.com/arc/outboundfeeds/rss/?outputType=xml
+  enabled: true
+  kind: rss
+- id: wm_janes
+  name: Janes
+  url: https://news.google.com/rss/search?q=site:janes.com+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_military_times
+  name: Military Times
+  url: https://www.militarytimes.com/arc/outboundfeeds/rss/?outputType=xml
+  enabled: true
+  kind: rss
+- id: wm_task_and_purpose
+  name: Task & Purpose
+  url: https://taskandpurpose.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_usni_news
+  name: USNI News
+  url: https://news.google.com/rss/search?q=site:news.usni.org+when:3d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_gcaptain
+  name: gCaptain
+  url: https://gcaptain.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_oryx_osint
+  name: Oryx OSINT
+  url: https://www.oryxspioenkop.com/feeds/posts/default?alt=rss
+  enabled: true
+  kind: rss
+- id: wm_uk_mod
+  name: UK MOD
+  url: https://www.gov.uk/government/organisations/ministry-of-defence.atom
+  enabled: true
+  kind: rss
+- id: wm_csis_2
+  name: CSIS
+  url: https://news.google.com/rss/search?q=site:csis.org&hl=en&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_chatham_house
+  name: Chatham House
+  url: https://news.google.com/rss/search?q=site:chathamhouse.org+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_ecfr
+  name: ECFR
+  url: https://news.google.com/rss/search?q=site:ecfr.eu+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_middle_east_institute
+  name: Middle East Institute
+  url: https://news.google.com/rss/search?q=site:mei.edu+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_brookings_2
+  name: Brookings
+  url: https://news.google.com/rss/search?q=site:brookings.edu&hl=en&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_carnegie_2
+  name: Carnegie
+  url: https://news.google.com/rss/search?q=site:carnegieendowment.org&hl=en&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_fas
+  name: FAS
+  url: https://news.google.com/rss/search?q=site:fas.org+nuclear+weapons+security&hl=en&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_nti
+  name: NTI
+  url: https://news.google.com/rss/search?q=site:nti.org+when:30d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_rusi_2
+  name: RUSI
+  url: https://news.google.com/rss/search?q=site:rusi.org+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_wilson_center
+  name: Wilson Center
+  url: https://news.google.com/rss/search?q=site:wilsoncenter.org+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_gmf
+  name: GMF
+  url: https://news.google.com/rss/search?q=site:gmfus.org+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_stimson_center
+  name: Stimson Center
+  url: https://www.stimson.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_cnas
+  name: CNAS
+  url: https://news.google.com/rss/search?q=site:cnas.org+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_lowy_institute
+  name: Lowy Institute
+  url: https://news.google.com/rss/search?q=site:lowyinstitute.org+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_arms_control_assn
+  name: Arms Control Assn
+  url: https://news.google.com/rss/search?q=site:armscontrol.org+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_bulletin_of_atomic_scientists
+  name: Bulletin of Atomic Scientists
+  url: https://news.google.com/rss/search?q=site:thebulletin.org+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_bellingcat
+  name: Bellingcat
+  url: https://news.google.com/rss/search?q=site:bellingcat.com+when:30d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_ransomware_live
+  name: Ransomware.live
+  url: https://www.ransomware.live/rss.xml
+  enabled: true
+  kind: rss
+- id: wm_fao_news
+  name: FAO News
+  url: https://www.fao.org/feeds/fao-newsroom-rss
+  enabled: true
+  kind: rss
+- id: wm_fao_giews
+  name: FAO GIEWS
+  url: https://news.google.com/rss/search?q=site:fao.org+GIEWS+food+security+when:30d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
+- id: wm_occrp
+  name: OCCRP
+  url: https://www.occrp.org/en/feed
+  enabled: true
+  kind: rss
+- id: wm_dfrlab
+  name: DFRLab
+  url: https://dfrlab.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_lighthouse_reports
+  name: Lighthouse Reports
+  url: https://www.lighthousereports.com/feed/
+  enabled: true
+  kind: rss
+- id: wm_the_sentry
+  name: The Sentry
+  url: https://thesentry.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_gitoc
+  name: GITOC
+  url: https://globalinitiative.net/feed/
+  enabled: true
+  kind: rss
+- id: wm_vsquare
+  name: VSquare
+  url: https://vsquare.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_correctiv
+  name: Correctiv
+  url: https://correctiv.org/feed/
+  enabled: true
+  kind: rss
+- id: wm_eu_iss
+  name: EU ISS
+  url: https://news.google.com/rss/search?q=site:iss.europa.eu+when:7d&hl=en-US&gl=US&ceid=US:en
+  enabled: true
+  kind: rss
