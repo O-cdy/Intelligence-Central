@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import geo
 from .tags import SEED_TAGS, VOCAB_VERSION
+from .topics import load_seed, match_title
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -94,7 +95,8 @@ CREATE TABLE IF NOT EXISTS indicators (
     kind TEXT NOT NULL DEFAULT '',
     continent TEXT NOT NULL DEFAULT '',
     lat REAL,
-    lon REAL
+    lon REAL,
+    terms TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS goals (
     id TEXT PRIMARY KEY,
@@ -108,7 +110,8 @@ CREATE TABLE IF NOT EXISTS goals (
     brief_model TEXT NOT NULL DEFAULT '',
     brief_prompt TEXT NOT NULL DEFAULT '',
     score_model TEXT NOT NULL DEFAULT '',
-    score_prompt TEXT NOT NULL DEFAULT ''
+    score_prompt TEXT NOT NULL DEFAULT '',
+    read_with_model INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS goal_readings (
     goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
@@ -121,6 +124,7 @@ CREATE TABLE IF NOT EXISTS goal_readings (
     model TEXT,
     error TEXT,
     analyzed_at TEXT NOT NULL,
+    tag_source TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (goal_id, item_id)
 );
 CREATE TABLE IF NOT EXISTS goal_reading_tags (
@@ -291,8 +295,8 @@ def _ensure_default_goal(conn: sqlite3.Connection) -> None:
         INSERT INTO goals(
             id, name, enabled, feed_ids, place_ids, topic_ids,
             translate_model, translate_prompt, brief_model, brief_prompt,
-            score_model, score_prompt
-        ) VALUES (?, '默认任务', 1, '[]', '[]', '[]', '', ?, '', ?, '', ?)
+            score_model, score_prompt, read_with_model
+        ) VALUES (?, '默认任务', 1, '[]', '[]', '[]', '', ?, '', ?, '', ?, 0)
         """,
         (
             DEFAULT_GOAL_ID,
@@ -310,20 +314,111 @@ def _backfill_countries(conn: sqlite3.Connection, now: str) -> None:
         assign_country(conn, int(row["id"]), geo.match_country(row["title"] or ""), now)
 
 
+def _column_names(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _ensure_v6_columns(conn: sqlite3.Connection) -> None:
+    if "terms" not in _column_names(conn, "indicators"):
+        conn.execute("ALTER TABLE indicators ADD COLUMN terms TEXT NOT NULL DEFAULT '[]'")
+    if "read_with_model" not in _column_names(conn, "goals"):
+        conn.execute(
+            "ALTER TABLE goals ADD COLUMN read_with_model INTEGER NOT NULL DEFAULT 0"
+        )
+    if "tag_source" not in _column_names(conn, "goal_readings"):
+        conn.execute(
+            "ALTER TABLE goal_readings ADD COLUMN tag_source TEXT NOT NULL DEFAULT ''"
+        )
+
+
+def _parse_terms(value) -> list[str]:
+    if isinstance(value, list):
+        raw = value
+    else:
+        text = str(value or "").strip()
+        if not text:
+            return []
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            return []
+        raw = parsed if isinstance(parsed, list) else []
+    terms: list[str] = []
+    for item in raw:
+        word = str(item).strip()
+        if word and word not in terms:
+            terms.append(word)
+    return terms
+
+
+def _seed_topic_terms(conn: sqlite3.Connection) -> None:
+    seed = load_seed()["topics"]
+    rows = conn.execute(
+        """
+        SELECT id, terms FROM indicators
+        WHERE vocabulary = 'topic'
+        """
+    ).fetchall()
+    for row in rows:
+        if _parse_terms(row["terms"]):
+            continue
+        words = seed.get(row["id"]) or []
+        if not words:
+            continue
+        conn.execute(
+            "UPDATE indicators SET terms = ? WHERE id = ?",
+            (json.dumps(words, ensure_ascii=False), row["id"]),
+        )
+
+
+def _backfill_rule_readings(conn: sqlite3.Connection, now: str) -> None:
+    """Give items without a successful reading a rule card. Successful rows stay."""
+    goals = list_goals(conn)
+    rows = conn.execute(
+        """
+        SELECT items.id, items.title, analyses.status AS analysis_status,
+               analyses.country_code
+        FROM items
+        LEFT JOIN analyses ON analyses.item_id = items.id
+        """
+    ).fetchall()
+    for row in rows:
+        if row["analysis_status"] == "ok":
+            continue
+        item_id = int(row["id"])
+        country = row["country_code"] or ""
+        for goal in goals:
+            if reading_status(conn, goal["id"], item_id) == "ok":
+                continue
+            if not place_matches(conn, goal, country):
+                continue
+            save_rule_reading(
+                conn, goal["id"], item_id, rule_tags_for_goal(conn, goal, row["title"] or ""), now
+            )
+
+
 def init_db(conn: sqlite3.Connection) -> None:
     version = _stored_version(conn)
-    if version not in (None, 1, 2, 3, 4, 5):
+    if version not in (None, 1, 2, 3, 4, 5, 6):
         raise RuntimeError(f"unsupported schema version: {version}")
     conn.executescript(SCHEMA)
     _ensure_run_v2(conn)
+    _ensure_v6_columns(conn)
     _seed_tags(conn)
     _seed_indicators(conn)
+    _seed_topic_terms(conn)
     _ensure_default_goal(conn)
     if version is None:
-        conn.execute("INSERT INTO schema_meta(version) VALUES (5)")
-    elif version < 5:
-        _backfill_countries(conn, "1970-01-01T00:00:00Z")
-        conn.execute("UPDATE schema_meta SET version = 5")
+        conn.execute("INSERT INTO schema_meta(version) VALUES (6)")
+    elif version < 6:
+        if version < 5:
+            _backfill_countries(conn, "1970-01-01T00:00:00Z")
+        conn.execute(
+            "UPDATE goal_readings SET tag_source = 'model' WHERE status = 'ok'"
+        )
+        conn.execute("UPDATE goals SET read_with_model = 0")
+        _backfill_rule_readings(conn, "1970-01-01T00:00:00Z")
+        conn.execute("UPDATE schema_meta SET version = 6")
     conn.commit()
 
 
@@ -762,6 +857,7 @@ def _goal_row(row: sqlite3.Row) -> dict:
         "brief_prompt": row["brief_prompt"],
         "score_model": row["score_model"],
         "score_prompt": row["score_prompt"],
+        "read_with_model": bool(row["read_with_model"]),
     }
 
 
@@ -805,11 +901,52 @@ def get_reading(conn: sqlite3.Connection, goal_id: str, item_id: int) -> dict | 
         "title_zh": row["title_zh"] or "",
         "summary_zh": row["summary_zh"] or "",
         "score": row["score"],
-        "reason": row["reason"] or "",
-        "model": row["model"] or "",
-        "error": row["error"] or "",
-        "tags": [{"id": tag["id"], "name": tag["name"]} for tag in tags],
+            "reason": row["reason"] or "",
+            "model": row["model"] or "",
+            "error": row["error"] or "",
+            "tag_source": row["tag_source"] or "",
+            "tags": [{"id": tag["id"], "name": tag["name"]} for tag in tags],
     }
+
+
+def save_rule_reading(
+    conn: sqlite3.Connection, goal_id: str, item_id: int, tag_ids: list[str], now: str
+) -> None:
+    """Write a rule card. A successful reading is left untouched."""
+    if reading_status(conn, goal_id, item_id) == "ok":
+        return
+    conn.execute(
+        """
+        INSERT INTO goal_readings(
+            goal_id, item_id, status, title_zh, summary_zh, score, reason,
+            model, error, analyzed_at, tag_source
+        ) VALUES (?, ?, 'rule', NULL, NULL, NULL, NULL, '', '', ?, 'rule')
+        ON CONFLICT(goal_id, item_id) DO UPDATE SET
+            status = 'rule',
+            title_zh = NULL,
+            summary_zh = NULL,
+            score = NULL,
+            reason = NULL,
+            model = '',
+            error = '',
+            analyzed_at = excluded.analyzed_at,
+            tag_source = 'rule'
+        """,
+        (goal_id, item_id, now),
+    )
+    conn.execute(
+        "DELETE FROM goal_reading_tags WHERE goal_id = ? AND item_id = ?",
+        (goal_id, item_id),
+    )
+    for tag_id in tag_ids:
+        conn.execute(
+            """
+            INSERT INTO goal_reading_tags(goal_id, item_id, tag_id)
+            VALUES (?, ?, ?)
+            """,
+            (goal_id, item_id, tag_id),
+        )
+    conn.commit()
 
 
 def save_goal_reading(
@@ -817,11 +954,13 @@ def save_goal_reading(
 ) -> None:
     if reading_status(conn, goal_id, item_id) == "ok":
         return
+    source = "model" if result.get("status") == "ok" else ""
     conn.execute(
         """
         INSERT INTO goal_readings(
-            goal_id, item_id, status, title_zh, summary_zh, score, reason, model, error, analyzed_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            goal_id, item_id, status, title_zh, summary_zh, score, reason,
+            model, error, analyzed_at, tag_source
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(goal_id, item_id) DO UPDATE SET
             status = excluded.status,
             title_zh = excluded.title_zh,
@@ -830,7 +969,11 @@ def save_goal_reading(
             reason = excluded.reason,
             model = excluded.model,
             error = excluded.error,
-            analyzed_at = excluded.analyzed_at
+            analyzed_at = excluded.analyzed_at,
+            tag_source = CASE
+                WHEN excluded.status = 'ok' THEN 'model'
+                ELSE goal_readings.tag_source
+            END
         """,
         (
             goal_id,
@@ -843,6 +986,7 @@ def save_goal_reading(
             result.get("model"),
             result.get("error"),
             now,
+            source,
         ),
     )
     if result.get("status") == "ok" and isinstance(result.get("tags"), list):
@@ -916,6 +1060,7 @@ def _attach_readings(conn: sqlite3.Connection, by_id: dict) -> None:
             "summary_zh": row["summary_zh"] or "",
             "score": row["score"],
             "reason": row["reason"] or "",
+            "tag_source": row["tag_source"] or "",
             "tags": tags.get((row["goal_id"], item_id), []),
         }
         by_id[item_id]["readings"][row["goal_id"]] = reading
@@ -925,7 +1070,10 @@ def _attach_readings(conn: sqlite3.Connection, by_id: dict) -> None:
             by_id[item_id]["score"] = reading["score"]
             by_id[item_id]["reason"] = reading["reason"]
             by_id[item_id]["tags"] = list(reading["tags"])
+            by_id[item_id]["tag_source"] = reading["tag_source"]
             by_id[item_id]["status"] = "ok"
+        elif row["goal_id"] == DEFAULT_GOAL_ID and not by_id[item_id].get("tag_source"):
+            by_id[item_id]["tag_source"] = reading["tag_source"]
 
 
 def list_indicators(conn: sqlite3.Connection, vocabulary: str | None = None) -> list[dict]:
@@ -952,6 +1100,7 @@ def list_indicators(conn: sqlite3.Connection, vocabulary: str | None = None) -> 
             "continent": row["continent"],
             "lat": row["lat"],
             "lon": row["lon"],
+            "terms": _parse_terms(row["terms"]) if row["vocabulary"] == "topic" else [],
         }
         for row in rows
     ]
@@ -984,6 +1133,23 @@ def topic_ids_for_goal(conn: sqlite3.Connection, goal: dict) -> list[str]:
         return active
     expanded = _descendant_ids(conn, goal["topic_ids"])
     return [tag_id for tag_id in active if tag_id in expanded]
+
+
+def rule_tags_for_goal(conn: sqlite3.Connection, goal: dict, title: str) -> list[str]:
+    allowed = topic_ids_for_goal(conn, goal)
+    if not allowed:
+        return []
+    marks = ",".join("?" for _ in allowed)
+    rows = conn.execute(
+        f"""
+        SELECT id, terms FROM indicators
+        WHERE vocabulary = 'topic' AND status = 'active' AND id IN ({marks})
+        """,
+        tuple(allowed),
+    ).fetchall()
+    by_id = {row["id"]: _parse_terms(row["terms"]) for row in rows}
+    catalog = [{"id": topic_id, "terms": by_id.get(topic_id, [])} for topic_id in allowed]
+    return match_title(title, catalog)
 
 
 def place_matches(conn: sqlite3.Connection, goal: dict, code: str | None) -> bool:
@@ -1029,12 +1195,19 @@ def save_indicator(conn: sqlite3.Connection, payload: dict) -> None:
     continent = str(payload.get("continent") or (existing["continent"] if existing else "") or "")
     lat = existing["lat"] if existing else None
     lon = existing["lon"] if existing else None
+    if vocabulary == "topic" and "terms" in payload:
+        terms = json.dumps(_parse_terms(payload.get("terms")), ensure_ascii=False)
+    elif existing is not None and vocabulary == "topic":
+        terms = existing["terms"] or "[]"
+    else:
+        terms = "[]"
     if existing is None:
         conn.execute(
             """
             INSERT INTO indicators(
-                id, vocabulary, name, definition, parent_id, status, kind, continent, lat, lon
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                id, vocabulary, name, definition, parent_id, status, kind,
+                continent, lat, lon, terms
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 indicator_id,
@@ -1047,16 +1220,25 @@ def save_indicator(conn: sqlite3.Connection, payload: dict) -> None:
                 continent,
                 lat,
                 lon,
+                terms,
             ),
         )
     else:
         conn.execute(
             """
             UPDATE indicators
-            SET name = ?, definition = ?, parent_id = ?, status = ?, kind = ?
+            SET name = ?, definition = ?, parent_id = ?, status = ?, kind = ?, terms = ?
             WHERE id = ?
             """,
-            (name, definition, parent_id, status, kind or existing["kind"], indicator_id),
+            (
+                name,
+                definition,
+                parent_id,
+                status,
+                kind or existing["kind"],
+                terms,
+                indicator_id,
+            ),
         )
     conn.commit()
 
@@ -1102,6 +1284,13 @@ def _save_goal_row(
     if not name:
         raise ValueError("名称不能为空")
     enabled = 1 if payload.get("enabled", True) else 0
+    current = None if creating else get_goal(conn, goal_id)
+    if "read_with_model" in payload:
+        read_with_model = 1 if payload.get("read_with_model") else 0
+    elif current is not None:
+        read_with_model = 1 if current["read_with_model"] else 0
+    else:
+        read_with_model = 0
     fields = (
         name,
         enabled,
@@ -1114,6 +1303,7 @@ def _save_goal_row(
         str(payload.get("brief_prompt") or "").strip(),
         _model_text(payload.get("score_model")),
         str(payload.get("score_prompt") or "").strip(),
+        read_with_model,
         goal_id,
     )
     if creating:
@@ -1122,8 +1312,8 @@ def _save_goal_row(
             INSERT INTO goals(
                 name, enabled, feed_ids, place_ids, topic_ids,
                 translate_model, translate_prompt, brief_model, brief_prompt,
-                score_model, score_prompt, id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                score_model, score_prompt, read_with_model, id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             fields,
         )
@@ -1133,7 +1323,8 @@ def _save_goal_row(
             UPDATE goals SET
                 name = ?, enabled = ?, feed_ids = ?, place_ids = ?, topic_ids = ?,
                 translate_model = ?, translate_prompt = ?, brief_model = ?,
-                brief_prompt = ?, score_model = ?, score_prompt = ?
+                brief_prompt = ?, score_model = ?, score_prompt = ?,
+                read_with_model = ?
             WHERE id = ?
             """,
             fields,

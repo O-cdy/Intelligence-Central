@@ -71,6 +71,16 @@ def board_config(tmp_path: Path):
     )
 
 
+def use_model(config):
+    from news_board.store import init_db
+
+    conn = connect(config.database)
+    init_db(conn)
+    conn.execute("UPDATE goals SET read_with_model = 1")
+    conn.commit()
+    conn.close()
+
+
 def test_failed_feed_still_writes_the_board(tmp_path: Path):
     config = board_config(tmp_path)
     feeds = (
@@ -83,6 +93,7 @@ def test_failed_feed_still_writes_the_board(tmp_path: Path):
         envelope(MODEL),
         fail={FEED_B},
     )
+    use_model(config)
     code = execute(
         config,
         client=net,
@@ -122,6 +133,7 @@ def test_model_failure_keeps_the_item_and_the_title_country(tmp_path: Path):
     feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
     config = replace(config, feeds=(feed,))
     net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, b"not-json")
+    use_model(config)
     execute(
         config,
         client=net,
@@ -148,6 +160,7 @@ def test_model_country_does_not_replace_the_title_country(tmp_path: Path):
         {FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())},
         envelope(wrong),
     )
+    use_model(config)
     execute(
         config,
         client=net,
@@ -167,6 +180,7 @@ def test_successful_analysis_is_not_sent_again(tmp_path: Path):
     config = replace(config, feeds=(feed,))
     net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, envelope(MODEL))
     env = {"NEWSBOARD_NEWAPI_API_KEY": "test"}
+    use_model(config)
     execute(config, client=net, environ=env, now="2026-11-09T01:00:00Z")
     assert len(net.posts) == 1
     execute(config, client=net, environ=env, now="2026-11-09T02:00:00Z")
@@ -189,6 +203,7 @@ def test_same_canonical_url_from_two_feeds_is_one_item(tmp_path: Path):
         ARTICLE: (200, article()),
     }
     net = FakeNet(pages, envelope(MODEL))
+    use_model(config)
     execute(
         config,
         client=net,
@@ -211,6 +226,7 @@ def test_subscription_limits_are_sent_with_that_request(tmp_path: Path):
         calls.append((method, timeout, data))
         return net(method, url, timeout=timeout, headers=headers, data=data)
 
+    use_model(config)
     execute(
         config,
         client=client,
@@ -353,6 +369,7 @@ def test_pause_stops_before_the_next_item(tmp_path: Path):
             seen["stop"] = True
 
     net = FakeNet({FEED_A: (200, body), ARTICLE: (200, article())}, envelope(MODEL))
+    use_model(config)
     code = execute(
         config,
         client=net,
@@ -435,6 +452,7 @@ def test_blank_goal_prompts_use_the_supplied_factory_text(tmp_path: Path):
     goal["score_prompt"] = ""
     update_goal(conn, goal)
     conn.close()
+    use_model(config)
     net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, envelope(MODEL))
     execute(
         config,
@@ -462,6 +480,7 @@ def test_chosen_model_order_skips_a_failed_model(tmp_path: Path):
     goal["score_model"] = chain
     update_goal(conn, goal)
     conn.close()
+    use_model(config)
     seen = []
 
     def client(method, url, *, timeout, headers, data=None):
@@ -493,6 +512,7 @@ def test_two_goals_fetch_one_feed_and_reuse_the_same_prompt(tmp_path: Path):
     feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
     config = replace(config, feeds=(feed,))
     _second_goal(config)
+    use_model(config)
     net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, envelope(MODEL))
     execute(
         config,
@@ -520,6 +540,7 @@ def test_different_goal_prompts_call_the_model_again_without_recrawling(tmp_path
             "score_prompt": "另一套评分",
         },
     )
+    use_model(config)
     net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, envelope(MODEL))
     execute(
         config,
@@ -530,3 +551,103 @@ def test_different_goal_prompts_call_the_model_again_without_recrawling(tmp_path
     assert net.gets.count(FEED_A) == 1
     assert net.gets.count(ARTICLE) == 1
     assert len(net.posts) == 2
+
+
+def _feed(*entries: tuple[str, str, str]) -> bytes:
+    items = []
+    for link, title, published in entries:
+        date = f"<pubDate>{published}</pubDate>" if published else ""
+        items.append(f"<item><title>{title}</title><link>{link}</link>{date}</item>")
+    body = "".join(items)
+    return f'<?xml version="1.0"?><rss><channel>{body}</channel></rss>'.encode()
+
+
+def test_model_off_writes_rule_tags_without_calling_the_model(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    page = _feed(
+        ("https://example.com/out", "Power outage in Texas", "Mon, 09 Nov 2026 01:00:00 GMT")
+    )
+    net = FakeNet({FEED_A: (200, page), ARTICLE: (200, article())}, envelope(MODEL))
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    assert net.posts == []
+    assert ARTICLE not in net.gets
+    snapshot = json.loads((tmp_path / "board-data.json").read_text(encoding="utf-8"))
+    assert snapshot["goals"][0]["read_with_model"] is False
+    item = snapshot["items"][0]
+    reading = item["readings"]["default"]
+    assert reading["status"] == "rule"
+    assert reading["tag_source"] == "rule"
+    assert reading["score"] is None
+    assert reading["tags"] == [{"id": "outage", "name": "停电"}]
+    assert "未读完" not in json.dumps(item, ensure_ascii=False)
+
+
+def test_model_failure_keeps_the_rule_tag(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    page = _feed(
+        ("https://example.com/out", "Power outage in Texas", "Mon, 09 Nov 2026 01:00:00 GMT")
+    )
+    net = FakeNet(
+        {FEED_A: (200, page), "https://example.com/out": (200, article())},
+        b"not-json",
+    )
+    use_model(config)
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    conn = connect(config.database)
+    row = conn.execute(
+        "SELECT status, tag_source, score FROM goal_readings"
+    ).fetchone()
+    tags = [item["tag_id"] for item in conn.execute("SELECT tag_id FROM goal_reading_tags")]
+    conn.close()
+    assert row["status"] == "failed"
+    assert row["tag_source"] == "rule"
+    assert row["score"] is None
+    assert tags == ["outage"]
+    assert "Power outage in Texas" in (tmp_path / "board.html").read_text(encoding="utf-8")
+
+
+def test_each_feed_upgrades_only_three_dated_items_and_tags_go_first(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,), model_items_per_feed=2)
+    page = _feed(
+        ("https://example.com/market", "Markets wobble", "Mon, 09 Nov 2026 03:00:00 GMT"),
+        ("https://example.com/out", "Power outage in Texas", "Mon, 09 Nov 2026 02:00:00 GMT"),
+        ("https://example.com/war", "Airstrike near the port", "Mon, 09 Nov 2026 01:00:00 GMT"),
+        ("https://example.com/old", "Power outage overnight", ""),
+    )
+    net = FakeNet(
+        {
+            FEED_A: (200, page),
+            "https://example.com/out": (200, article()),
+            "https://example.com/war": (200, article()),
+        },
+        envelope(MODEL),
+    )
+    use_model(config)
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    sent = b" ".join(net.posts)
+    assert len(net.posts) == 2
+    assert b"Power outage in Texas" in sent
+    assert b"Airstrike near the port" in sent
+    assert b"Markets wobble" not in sent
+    assert b"Power outage overnight" not in sent

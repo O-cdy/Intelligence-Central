@@ -28,7 +28,7 @@ python -m news_board admin
 
 `POST /api/tasks` 新建定时计划。`POST /api/tasks/update` 修改。`POST /api/tasks/disable` 停用。`POST /api/tasks/delete` 只删计划。定时计划只决定何时跑，不再用它上面的源勾选过滤这一轮。
 
-`POST /api/goals` 新建目标任务。`POST /api/goals/update` 修改。`POST /api/goals/disable` 停用。`POST /api/goals/enable` 重新启用。`POST /api/goals/delete` 删除。`default` 不能删。请求体含名称、源、地点、主题，以及翻译、要点、评分各自的模型和提示词。范围空着表示不限制。
+`POST /api/goals` 新建目标任务。`POST /api/goals/update` 修改。`POST /api/goals/disable` 停用。`POST /api/goals/enable` 重新启用。`POST /api/goals/delete` 删除。`default` 不能删。请求体含名称、源、地点、主题，以及翻译、要点、评分各自的模型和提示词。`read_with_model` 为真时，才用模型阅读之后的新稿；缺省和已有任务都是关。范围空着表示不限制。主题指标可以带 `terms`，一行一个命中词。
 
 `POST /api/indicators` 新建或修改一条指标。`POST /api/indicators/retire` 停用。`POST /api/indicators/delete` 删除。有下级、已经被解读使用，或已有新闻用这个地点时，删除被拒绝，只能停用。
 

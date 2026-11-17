@@ -84,6 +84,7 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
                 "summary_zh": reading.get("summary_zh") or "",
                 "score": reading.get("score"),
                 "reason": reading.get("reason") or "",
+                "tag_source": reading.get("tag_source") or "",
                 "tags": [
                     {"id": str(tag["id"]), "name": str(tag["name"])}
                     for tag in (reading.get("tags") or [])
@@ -129,7 +130,11 @@ def build_snapshot(
         ],
         "failed_feeds": failed_feeds or [],
         "goals": [
-            {"id": str(goal["id"]), "name": str(goal["name"])}
+            {
+                "id": str(goal["id"]),
+                "name": str(goal["name"]),
+                "read_with_model": bool(goal.get("read_with_model")),
+            }
             for goal in (goals or [])
             if goal.get("id") and goal.get("name")
         ],

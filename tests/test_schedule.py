@@ -348,6 +348,13 @@ def test_tick_runs_a_due_plan_once(tmp_path: Path):
     assert _rows(root, "items") == []
     assert net.gets == []
     assert net.posts == []
+    from news_board.store import init_db
+
+    conn = connect(root / "var" / "board.sqlite")
+    init_db(conn)
+    conn.execute("UPDATE goals SET read_with_model = 1")
+    conn.commit()
+    conn.close()
 
     due = tick(root, "2026-11-10T00:00:00Z", client=net, environ=env)
     assert due == {"ok": True, "skipped": False}

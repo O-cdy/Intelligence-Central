@@ -9,7 +9,7 @@
 - 时间存 UTC，格式 `YYYY-MM-DDTHH:MM:SSZ`。页面上的北京时间由界面换算，不入库。配置里的 `Asia/Shanghai` 就是北京时间。
 - 布尔值用整数，0 为否，1 为是。
 - 主键为整数时由数据库自增。源的主键用稳定的文本 id。
-- 当前结构版本写入 `schema_meta.version`，现在是第 5 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的译文、分数和标签。第 5 版打开时，用 RSS 标题对名录重写每条 `country_code`：唯一命中写成该代码，否则写成 `UN`。不调用模型，不改译文、分数和标签。然后写成第 5 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
+- 当前结构版本写入 `schema_meta.version`，现在是第 6 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的译文、分数和标签。第 5 版打开时，用 RSS 标题对名录重写每条 `country_code`：唯一命中写成该代码，否则写成 `UN`。不调用模型，不改译文、分数和标签。第 6 版给任务加上 `read_with_model`，已有任务写成关闭；给主题加上命中词，空着的才写入 `data/topic-terms.json`；给解读加上 `tag_source`。已经成功的解读标成 `model`，不改译文、分数和标签。还没有成功解析的稿子按标题写一条 `rule` 阅读。然后写成第 6 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
 
 ## schema_meta
 
@@ -161,6 +161,7 @@
 | continent | TEXT | 非空，可为空串 | 大洲。阅读页优先用这里的名称和坐标 |
 | lat | REAL | 可空 | 纬度 |
 | lon | REAL | 可空 | 经度 |
+| terms | TEXT | 非空，默认 `[]` | 主题命中词的 JSON 数组。地方留空数组。只匹配 RSS 标题 |
 
 有下级、已经被解读使用，或已有新闻把这个编号当作地点时，不能删除，只能停用。
 
@@ -182,6 +183,7 @@
 | brief_prompt | TEXT | 非空，可为空串 | 要点提示词 |
 | score_model | TEXT | 非空，可为空串 | 评分模型。形状同翻译模型 |
 | score_prompt | TEXT | 非空，可为空串 | 评分提示词。分值仍是 1 到 5，尺度写在这段提示词里 |
+| read_with_model | INTEGER | 非空，默认 0 | 1 时才用模型阅读之后的新稿。已有任务升级时写成 0 |
 
 `default` 不能删除。三段模型都空着，或排出来的顺序相同，就合成一次请求。顺序不同时，按段调用再合并。某一段排了多个模型时，当前这个失败就换下一个。
 
@@ -193,7 +195,7 @@
 |---|---|---|---|
 | goal_id | TEXT | 主键之一，参照 goals.id | 目标任务 |
 | item_id | INTEGER | 主键之一，参照 items.id | 新闻 |
-| status | TEXT | 非空 | `ok`、`failed`、`unconfigured` |
+| status | TEXT | 非空 | `ok`、`rule`、`failed`、`unconfigured`。`rule` 是命中词写的底，没有译文和分数 |
 | title_zh | TEXT | 可空 | 这个任务下的中文标题 |
 | summary_zh | TEXT | 可空 | 这个任务下的要点 |
 | score | INTEGER | 可空 | 1 到 5 |
@@ -201,6 +203,7 @@
 | model | TEXT | 非空，可为空串 | 实际用过的模型。分段时用逗号接起来 |
 | error | TEXT | 非空，可为空串 | 失败原因 |
 | analyzed_at | TEXT | 非空 | 写入时间 |
+| tag_source | TEXT | 非空，可为空串 | `rule` 或 `model`。成功的模型阅读是 `model` |
 
 ## goal_reading_tags
 

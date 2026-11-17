@@ -14,6 +14,7 @@ from news_board.store import (
     list_recent_runs,
     record_feed,
     save_analysis,
+    save_goal_reading,
     start_run,
     sync_feeds,
     upsert_item,
@@ -67,7 +68,7 @@ def test_same_canonical_url_does_not_duplicate_or_overwrite_success(tmp_path: Pa
     conn = connect(tmp_path / "board.sqlite")
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 5
+    assert version == 6
     sync_feeds(
         conn,
         [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
@@ -297,7 +298,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     )
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 5
+    assert version == 6
     run = conn.execute("SELECT * FROM poll_runs WHERE id = 4").fetchone()
     assert run["started_at"] == "2026-11-09T01:00:00Z"
     assert run["finished_at"] is None
@@ -308,7 +309,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     item = conn.execute("SELECT title FROM items").fetchone()
     assert item["title"] == "Storm"
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 5
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 6
     again = conn.execute("SELECT task_id, trigger FROM poll_runs WHERE id = 4").fetchone()
     assert again["task_id"] == ""
     assert again["trigger"] == ""
@@ -355,7 +356,7 @@ def test_version_2_upgrade_seeds_tags_without_retagging(tmp_path: Path):
     conn.execute("DELETE FROM item_tags")
     conn.commit()
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 5
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 6
     names = {row["name"] for row in conn.execute("SELECT name FROM tags")}
     assert names == {"极端天气", "战争", "地缘政治", "停电"}
     assert "利好储能" not in names
@@ -525,7 +526,7 @@ def test_version_5_backfill_rewrites_country_and_keeps_the_score(tmp_path: Path)
         "2026-11-09T01:00:00Z",
     )
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 5
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 6
     kept = conn.execute(
         "SELECT country_code, score, title_zh FROM analyses WHERE item_id = ?",
         (texas,),
@@ -580,3 +581,76 @@ def test_start_run_stores_plan_and_fire_slot_is_once(tmp_path: Path):
         {"feed_id": "fox", "status": "ok", "error": "", "item_count": 2}
     ]
     assert recent[1]["feeds"] == []
+
+
+def test_version_6_keeps_a_finished_reading_and_rules_the_rest(tmp_path: Path):
+    conn = connect(tmp_path / "v6.sqlite")
+    init_db(conn)
+    conn.execute("UPDATE schema_meta SET version = 5")
+    conn.execute("UPDATE goals SET read_with_model = 1")
+    conn.commit()
+    sync_feeds(
+        conn,
+        [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
+    )
+    done = upsert_item(
+        conn,
+        {
+            "canonical_url": "https://example.com/done",
+            "source_url": "https://example.com/done",
+            "feed_id": "fox",
+            "title": "Storm hits Texas",
+            "summary": "",
+            "published_at": "2026-11-09T00:00:00Z",
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    save_goal_reading(
+        conn,
+        "default",
+        done,
+        {
+            "status": "ok",
+            "title_zh": "德克萨斯风暴",
+            "summary_zh": "已经写好。",
+            "score": 4,
+            "reason": "风暴",
+            "tags": [],
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    fresh = upsert_item(
+        conn,
+        {
+            "canonical_url": "https://example.com/out",
+            "source_url": "https://example.com/out",
+            "feed_id": "fox",
+            "title": "Power outage in Texas",
+            "summary": "",
+            "published_at": "2026-11-09T02:00:00Z",
+        },
+        "2026-11-09T02:00:00Z",
+    )
+    init_db(conn)
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 6
+    assert conn.execute("SELECT read_with_model FROM goals").fetchone()["read_with_model"] == 0
+    kept = conn.execute(
+        "SELECT status, score, title_zh, tag_source FROM goal_readings WHERE item_id = ?",
+        (done,),
+    ).fetchone()
+    assert kept["status"] == "ok"
+    assert kept["score"] == 4
+    assert kept["title_zh"] == "德克萨斯风暴"
+    assert kept["tag_source"] == "model"
+    ruled = conn.execute(
+        "SELECT status, score, tag_source FROM goal_readings WHERE item_id = ?",
+        (fresh,),
+    ).fetchone()
+    assert ruled["status"] == "rule"
+    assert ruled["score"] is None
+    assert ruled["tag_source"] == "rule"
+    tags = conn.execute(
+        "SELECT tag_id FROM goal_reading_tags WHERE item_id = ?",
+        (fresh,),
+    ).fetchall()
+    assert [row["tag_id"] for row in tags] == ["outage"]

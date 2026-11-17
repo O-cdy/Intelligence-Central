@@ -12,6 +12,7 @@ paths:
 
 poll:
   max_items_per_feed: 30
+  model_items_per_feed: 3
 
 http:
   timeout_seconds: 30

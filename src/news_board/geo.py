@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-_UNRESOLVED = {"continent": "未解析", "country_name": "未解析", "lat": None, "lon": None}
+_UNRESOLVED = {"continent": "无地点", "country_name": "无地点", "lat": None, "lon": None}
 
 
 def _load() -> dict[str, tuple[str, str, float, float]]:

@@ -9,7 +9,7 @@ import yaml
 
 TOP_KEYS = {"timezone", "paths", "poll", "http", "extract", "newapi", "board", "log", "feeds"}
 PATH_KEYS = {"database", "board", "logs", "lock"}
-POLL_KEYS = {"max_items_per_feed"}
+POLL_KEYS = {"max_items_per_feed", "model_items_per_feed"}
 HTTP_KEYS = {"timeout_seconds", "user_agent", "proxy"}
 EXTRACT_KEYS = {"min_chars", "max_chars"}
 NEWAPI_KEYS = {
@@ -49,6 +49,7 @@ class Config:
     logs: Path
     lock: Path
     max_items_per_feed: int
+    model_items_per_feed: int
     timeout_seconds: int
     user_agent: str
     proxy: str
@@ -234,6 +235,9 @@ def load_config(path: Path) -> Config:
         lock=rel("lock"),
         max_items_per_feed=_int(
             _require(poll, "max_items_per_feed", "poll"), "poll.max_items_per_feed"
+        ),
+        model_items_per_feed=_int(
+            _require(poll, "model_items_per_feed", "poll"), "poll.model_items_per_feed"
         ),
         timeout_seconds=_int(_require(http, "timeout_seconds", "http"), "http.timeout_seconds"),
         user_agent=_text(_require(http, "user_agent", "http"), "http.user_agent"),

@@ -247,6 +247,8 @@
       <label>要点提示词<textarea id="goal-brief-prompt"></textarea></label>
       <div class="stack-label">评分模型<div id="goal-score-model"></div></div>
       <label>评分提示词<textarea id="goal-score-prompt"></textarea></label>
+      <label class="check"><input id="goal-read-model" type="checkbox">用模型阅读新稿</label>
+      <p class="note">只作用于之后的新稿，会消耗模型额度。</p>
       <p class="muted">模型来自模型页已经添加的订阅。按从上到下的顺序尝试，失败就换下一个。不选则按订阅顺序，新加的模型也会排进去。</p>
       <label class="check" id="goal-enabled-wrap" hidden><input id="goal-enabled" type="checkbox">启用</label>
       <p id="goal-dialog-note" class="note"></p>
@@ -284,6 +286,7 @@
       <label>编号<input id="indicator-id"></label>
       <label>名称<input id="indicator-name"></label>
       <label>边界<textarea id="indicator-definition"></textarea></label>
+      <label id="indicator-terms-wrap">命中词<textarea id="indicator-terms" placeholder="一行一个。只用于主题，按标题匹配。"></textarea></label>
       <label>上级<select id="indicator-parent"><option value="">无</option></select></label>
       <label>种类<input id="indicator-kind" placeholder="country、region、market，或留空"></label>
       <label class="check"><input id="indicator-active" type="checkbox" checked>在用</label>
@@ -1565,6 +1568,7 @@ function renderGoals() {
     const row = el("div", "row");
     const body = el("div", "row-body");
     body.append(el("strong", "", goal.name), el("span", "muted", goal.enabled ? "启用" : "停用"));
+    body.append(el("span", "muted", goal.read_with_model ? "模型开" : "模型关"));
     const actions = el("div", "actions");
     actions.append(
       button("编辑", "", () => openGoal(goal)),
@@ -1615,6 +1619,7 @@ async function openGoal(goal) {
   document.getElementById("goal-translate-prompt").value = current ? current.translate_prompt : factoryPrompts.translate;
   document.getElementById("goal-brief-prompt").value = current ? current.brief_prompt : factoryPrompts.brief;
   document.getElementById("goal-score-prompt").value = current ? current.score_prompt : factoryPrompts.score;
+  document.getElementById("goal-read-model").checked = current ? !!current.read_with_model : false;
   document.getElementById("goal-enabled-wrap").hidden = !current;
   document.getElementById("goal-enabled").checked = current ? !!current.enabled : true;
   document.getElementById("goal-save").textContent = current ? "保存" : "添加";
@@ -1636,7 +1641,8 @@ document.getElementById("goal-save").onclick = async () => {
     brief_model: chainState["goal-brief-model"].slice(),
     brief_prompt: document.getElementById("goal-brief-prompt").value,
     score_model: chainState["goal-score-model"].slice(),
-    score_prompt: document.getElementById("goal-score-prompt").value
+    score_prompt: document.getElementById("goal-score-prompt").value,
+    read_with_model: document.getElementById("goal-read-model").checked
   };
   if (goalDialogId) payload.id = goalDialogId;
   try {
@@ -1705,6 +1711,8 @@ function openIndicator(item) {
   document.getElementById("indicator-id").disabled = !!item;
   document.getElementById("indicator-name").value = item ? item.name : "";
   document.getElementById("indicator-definition").value = item ? item.definition : "";
+  document.getElementById("indicator-terms").value = item && item.terms ? item.terms.join("\n") : "";
+  syncTermField();
   document.getElementById("indicator-kind").value = item ? item.kind : "";
   document.getElementById("indicator-active").checked = item ? item.status !== "retired" : true;
   const parent = document.getElementById("indicator-parent");
@@ -1736,6 +1744,11 @@ function openIndicator(item) {
   note(document.getElementById("indicator-dialog-note"), "");
   document.getElementById("indicator-dialog").showModal();
 }
+document.getElementById("indicator-vocabulary").onchange = () => syncTermField();
+function syncTermField() {
+  const topic = document.getElementById("indicator-vocabulary").value === "topic";
+  document.getElementById("indicator-terms-wrap").hidden = !topic;
+}
 document.getElementById("new-indicator").onclick = () => openIndicator(null);
 document.getElementById("indicator-cancel").onclick = () => document.getElementById("indicator-dialog").close();
 document.getElementById("indicator-query").oninput = () => renderIndicators();
@@ -1756,7 +1769,8 @@ document.getElementById("indicator-save").onclick = async () => {
     definition: document.getElementById("indicator-definition").value,
     parent_id: document.getElementById("indicator-parent").value,
     kind: document.getElementById("indicator-kind").value.trim(),
-    status: document.getElementById("indicator-active").checked ? "active" : "retired"
+    status: document.getElementById("indicator-active").checked ? "active" : "retired",
+    terms: document.getElementById("indicator-terms").value.split("\n").map(line => line.trim()).filter(Boolean)
   };
   try {
     await api("/api/indicators", payload);

@@ -24,7 +24,7 @@ def test_known_regions_are_named_and_unknown_codes_stay_unresolved():
     assert union["country_name"] == "欧盟"
     assert union["continent"] == "欧洲"
     unresolved = lookup("ZZ")
-    assert unresolved["country_name"] == "未解析"
+    assert unresolved["country_name"] == "无地点"
     assert unresolved["lat"] is None
 
 
@@ -33,8 +33,8 @@ def test_missing_country_stays_unresolved():
         {"country_code": "", "status": "failed", "title": "RSS title"},
         "Asia/Shanghai",
     )
-    assert item["continent"] == "未解析"
-    assert item["country_name"] == "未解析"
+    assert item["continent"] == "无地点"
+    assert item["country_name"] == "无地点"
     assert item["title"] == "RSS title"
     assert item["title_zh"] == ""
     assert item["summary_zh"] == ""

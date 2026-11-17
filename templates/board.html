@@ -162,7 +162,7 @@
 <script id="board-data" type="application/json">__BOARD_DATA__</script>
 <script>
 const snapshot = JSON.parse(document.getElementById("board-data").textContent);
-const CONTINENTS = ["亚洲", "欧洲", "非洲", "北美洲", "南美洲", "大洋洲", "未解析"];
+const CONTINENTS = ["亚洲", "欧洲", "非洲", "北美洲", "南美洲", "大洋洲", "无地点"];
 const WEEKS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 const state = {
   continent: "",
@@ -232,7 +232,7 @@ function writeHash() {
 }
 
 function unresolved(item) {
-  return !item.country_code || item.country_code === "UN" || item.continent === "未解析";
+  return !item.country_code || item.country_code === "UN" || item.continent === "无地点" || item.continent === "未解析";
 }
 
 function cardTitle(item) {
@@ -243,7 +243,8 @@ function cardTitle(item) {
 function cardBrief(item) {
   if (state.lang === "src") return item.summary || "";
   if (item.summary_zh) return item.summary_zh;
-  return item.status === "ok" ? "" : "这条还没有中文要点";
+  if (item.status === "failed" || item.status === "unconfigured") return "这条还没有中文要点";
+  return item.summary || "";
 }
 
 function withGoal(item) {
@@ -256,6 +257,7 @@ function withGoal(item) {
       score: null,
       reason: "",
       tags: [],
+      tag_source: "",
       status: "missing"
     });
   }
@@ -265,6 +267,7 @@ function withGoal(item) {
     score: reading.score,
     reason: reading.reason || "",
     tags: reading.tags || [],
+    tag_source: reading.tag_source || "",
     status: reading.status || item.status
   });
 }
@@ -347,12 +350,12 @@ function filterLabel(key) {
 
 function drawFilters() {
   const items = snapshot.items;
-  const countryPool = items.filter(item => item.country_code && (!state.continent || item.continent === state.continent));
+  const countryPool = items.filter(item => item.country_code && item.country_code !== "UN" && (!state.continent || item.continent === state.continent));
   const countryOptions = [`<option value="">全部国家</option>`].concat(
     [...new Map(countryPool.map(item => [item.country_code, item.country_name])).entries()]
       .sort((a, b) => a[1].localeCompare(b[1], "zh"))
       .map(([code, name]) => `<option value="${escapeAttr(code)}"${code === state.country ? " selected" : ""}>${escapeHtml(name)}</option>`),
-    `<option value="UNRESOLVED"${state.country === "UNRESOLVED" ? " selected" : ""}>未解析</option>`
+    `<option value="UNRESOLVED"${state.country === "UNRESOLVED" ? " selected" : ""}>无地点</option>`
   ).join("");
   const attributeHtml = (snapshot.attribute_filters || []).map(key => {
     const values = items.map(item => (item.attributes || {})[key]).filter(Boolean).map(String);
@@ -504,10 +507,15 @@ function drawList(items) {
     const tags = [];
     if (item.country_name) tags.push(`<span class="tag">${escapeHtml(item.country_name)}</span>`);
     (item.tags || []).forEach(tag => tags.push(`<span class="tag">${escapeHtml(tag.name)}</span>`));
+    if (item.tag_source === "model") tags.push(`<span class="tag">模型</span>`);
+    else if (item.tag_source === "rule" && (item.tags || []).length) tags.push(`<span class="tag">规则</span>`);
     knownAttributeText(item).forEach(text => tags.push(`<span class="tag">${escapeHtml(text)}</span>`));
     otherAttributeText(item).forEach(text => tags.push(`<span class="tag">${escapeHtml(text)}</span>`));
     if (snapshot.flag_label && item.storage_positive) tags.push(`<span class="badge">${escapeHtml(snapshot.flag_label)}</span>`);
-    if (item.status !== "ok") tags.push(`<span class="warn">未解析</span>`);
+    const goal = (snapshot.goals || []).find(entry => entry.id === state.goal);
+    if (goal && goal.read_with_model && (item.status === "failed" || item.status === "unconfigured")) {
+      tags.push(`<span class="warn">未读完</span>`);
+    }
     if (item.body_status === "partial") tags.push(`<span class="warn">正文未取到</span>`);
     const link = item.source_url
       ? `<div class="card-actions"><a class="cta" href="${escapeAttr(item.source_url)}" target="_blank" rel="noopener">查看原文</a></div>`
@@ -529,7 +537,7 @@ function drawList(items) {
 
 function viewHeading() {
   if (state.view === "geo") return "分布";
-  if (state.country === "UNRESOLVED") return "未解析";
+  if (state.country === "UNRESOLVED") return "无地点";
   if (state.country) {
     const found = snapshot.items.find(item => item.country_code === state.country);
     if (found && found.country_name) return found.country_name;

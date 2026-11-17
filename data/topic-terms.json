@@ -1,0 +1,9 @@
+{
+  "exclusions": ["食谱", "体育", "演唱会", "recipe", "concert", "strikes deal"],
+  "topics": {
+    "extreme_weather": ["台风", "飓风", "洪水", "山火", "热浪", "干旱", "暴雨", "typhoon", "hurricane", "flood", "wildfire", "heatwave", "drought"],
+    "war": ["空袭", "交火", "武装冲突", "airstrike", "airstrikes", "missile strike", "invasion"],
+    "geopolitics": ["制裁", "领土", "sanction", "sanctions"],
+    "outage": ["停电", "大停电", "blackout", "power outage"]
+  }
+}

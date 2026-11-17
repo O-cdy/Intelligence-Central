@@ -150,6 +150,41 @@ def _goals_for_feed(goals: list[dict], feed_id: str) -> list[dict]:
     return chosen
 
 
+def _model_quota(conn, goals: list[dict], feed_id: str, items: list[dict], limit: int) -> set[str]:
+    """Pick dated items a model-on task may upgrade. Tagged titles go first."""
+    if limit <= 0:
+        return set()
+    interested = [goal for goal in _goals_for_feed(goals, feed_id) if goal.get("read_with_model")]
+    if not interested:
+        return set()
+    tagged = []
+    other = []
+    for item in items:
+        published = item.get("published_at") or ""
+        if not published:
+            continue
+        identity = item.get("canonical_url") or ""
+        if not identity:
+            continue
+        title = item.get("title") or ""
+        country = geo.match_country(title)
+        wanted = False
+        has_tag = False
+        for goal in interested:
+            if not store.place_matches(conn, goal, country):
+                continue
+            wanted = True
+            if store.rule_tags_for_goal(conn, goal, title):
+                has_tag = True
+        if not wanted:
+            continue
+        bucket = tagged if has_tag else other
+        bucket.append((published, identity))
+    tagged.sort(reverse=True)
+    other.sort(reverse=True)
+    return {identity for _published, identity in (tagged + other)[:limit]}
+
+
 def _selected_feeds(config: Config, goals: list[dict], only_feed_ids: set[str] | None):
     enabled = [goal for goal in goals if goal["enabled"]]
     if not enabled or any(not goal["feed_ids"] for goal in enabled):
@@ -433,15 +468,12 @@ def execute(
     should_stop=None,
 ) -> int:
     template_path = config.prompt_path.parent.parent / "templates" / "board.html"
-    if not template_path.is_file():
-        raise FileNotFoundError("board template is missing")
     if prompt_text is None:
         if not config.prompt_path.is_file():
             raise FileNotFoundError("prompt is missing")
         prompt = config.prompt_path.read_text(encoding="utf-8")
     else:
         prompt = prompt_text
-    template = template_path.read_text(encoding="utf-8")
     if targets is None:
         key = str(environ.get(config.api_key_env, "") or "").strip()
         base = str(environ.get(config.base_url_env, "") or "").strip() or config.default_base_url
@@ -497,12 +529,72 @@ def execute(
                 except UnknownSource as exc:
                     raise http.HttpFailure(str(exc)) from exc
                 items = _newest(source.parse(body, feed.url), config.max_items_per_feed)
+                quota = _model_quota(conn, goals, feed.id, items, config.model_items_per_feed)
                 handled = 0
                 feed_paused = False
                 for item_index, item in enumerate(items, start=1):
                     if _stopped(should_stop):
                         feed_paused = True
                         break
+                    item["feed_id"] = feed.id
+                    item_id = store.upsert_item(conn, item, now)
+                    store.assign_country(
+                        conn, item_id, geo.match_country(item.get("title") or ""), now
+                    )
+                    interested = _goals_for_feed(goals, feed.id)
+                    country = geo.match_country(item.get("title") or "")
+                    for goal in interested:
+                        if store.reading_status(conn, goal["id"], item_id) == "ok":
+                            continue
+                        if not store.place_matches(conn, goal, country):
+                            continue
+                        store.save_rule_reading(
+                            conn,
+                            goal["id"],
+                            item_id,
+                            store.rule_tags_for_goal(conn, goal, item.get("title") or ""),
+                            now,
+                        )
+                    identity = item.get("canonical_url") or ""
+                    model_goals = [
+                        goal
+                        for goal in interested
+                        if goal.get("read_with_model")
+                        and store.reading_status(conn, goal["id"], item_id) != "ok"
+                        and store.place_matches(conn, goal, country)
+                        and identity in quota
+                    ]
+                    if not model_goals:
+                        _report(
+                            progress,
+                            phase="item",
+                            feed_id=feed.id,
+                            feed_name=feed.name,
+                            feed_index=index,
+                            feed_total=total,
+                            item_index=item_index,
+                            item_total=len(items),
+                            step="规则标签",
+                        )
+                        handled += 1
+                        continue
+                    if not ready:
+                        store.save_analysis(
+                            conn,
+                            item_id,
+                            {"status": "unconfigured", "attributes": {}},
+                            now,
+                        )
+                        for goal in model_goals:
+                            store.save_goal_reading(
+                                conn,
+                                goal["id"],
+                                item_id,
+                                {"status": "unconfigured"},
+                                now,
+                            )
+                        handled += 1
+                        continue
                     _report(
                         progress,
                         phase="item",
@@ -514,37 +606,6 @@ def execute(
                         item_total=len(items),
                         step="读取正文",
                     )
-                    item["feed_id"] = feed.id
-                    item_id = store.upsert_item(conn, item, now)
-                    store.assign_country(
-                        conn, item_id, geo.match_country(item.get("title") or ""), now
-                    )
-                    interested = _goals_for_feed(goals, feed.id)
-                    pending = [
-                        goal
-                        for goal in interested
-                        if store.reading_status(conn, goal["id"], item_id) != "ok"
-                    ]
-                    if not pending:
-                        handled += 1
-                        continue
-                    if not ready:
-                        store.save_analysis(
-                            conn,
-                            item_id,
-                            {"status": "unconfigured", "attributes": {}},
-                            now,
-                        )
-                        for goal in pending:
-                            store.save_goal_reading(
-                                conn,
-                                goal["id"],
-                                item_id,
-                                {"status": "unconfigured"},
-                                now,
-                            )
-                        handled += 1
-                        continue
                     row = store.get_item(conn, item_id)
                     content = _body_text(config, row, client, cache, headers, conn, now)
                     _report(
@@ -561,7 +622,7 @@ def execute(
                     _read_for_goals(
                         config,
                         conn,
-                        pending,
+                        model_goals,
                         item_id,
                         row["title"],
                         content,
@@ -610,10 +671,21 @@ def execute(
             attribute_filters=list(config.attribute_filters),
             failed_feeds=failed,
             tag_catalog=store.active_tags(conn),
-            goals=[{"id": goal["id"], "name": goal["name"]} for goal in goals if goal["enabled"]],
+            goals=[
+                {
+                    "id": goal["id"],
+                    "name": goal["name"],
+                    "read_with_model": bool(goal.get("read_with_model")),
+                }
+                for goal in goals
+                if goal["enabled"]
+            ],
             goal_id=store.DEFAULT_GOAL_ID,
         )
         data_path = config.board.with_name("board-data.json")
+        if not template_path.is_file():
+            raise FileNotFoundError("board template is missing")
+        template = template_path.read_text(encoding="utf-8")
         render.write_board(snapshot, template, config.board, data_path)
         if paused:
             run_status = "paused"
