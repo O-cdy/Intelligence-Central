@@ -55,8 +55,9 @@ def test_board_contains_map_list_and_no_external_assets():
     assert 'class="day"' in html
     assert "查看原文" in html
     assert "停电" in html
-    assert 'id="tag-pills"' in html
-    assert 'id="goal-pills"' in html
+    assert 'id="goal"' in html
+    assert 'id="continent"' in html
+    assert 'id="tag-filter"' in html
     assert "译文" in html
     assert "新闻日报" in html
     assert "上一页" in html
