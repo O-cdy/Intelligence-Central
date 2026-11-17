@@ -61,6 +61,7 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
         "lat": place["lat"],
         "lon": place["lon"],
         "score": record.get("score"),
+        "reason": record.get("reason") or "",
         "storage_positive": bool(record.get("storage_positive")),
         "source_name": record.get("source_name") or "",
         "feed_id": record.get("feed_id") or "",
@@ -82,6 +83,7 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
                 "title_zh": reading.get("title_zh") or "",
                 "summary_zh": reading.get("summary_zh") or "",
                 "score": reading.get("score"),
+                "reason": reading.get("reason") or "",
                 "tags": [
                     {"id": str(tag["id"]), "name": str(tag["name"])}
                     for tag in (reading.get("tags") or [])

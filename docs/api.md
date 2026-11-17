@@ -68,7 +68,6 @@ Content-Type: application/json
 
 | 字段 | 类型 | 约束 |
 |---|---|---|
-| country_code | string | 对照表 `data/countries.json` 里的代码、`EU` 或 `UN`。空、小写和三位代码拒绝。欧盟用 `EU` |
 | title_zh | string | 非空 |
 | summary_zh | string | 非空。页面上的要点速览。提示词建议两到四句，大约 80 到 160 字；校验只要求非空 |
 | score | integer | 1 到 5 |
@@ -76,9 +75,9 @@ Content-Type: application/json
 | tags | array of string | 必填。在用主题指标的编号。可以是空数组，不能重复，不能出现词表外的编号。战争和地缘政治可以同时出现 |
 | attributes | object | 可缺省。出现时只能是一层键值，值只能是字符串、数字或布尔 |
 
-未知的顶层字段视为校验失败，不收进 `attributes`。少字段、类型不对、分数或国家代码越界、标签不在词表里，整份结果拒绝，不把部分字段写入 `ok` 行。`storage_positive` 不再是模型字段；库里的旧列只留给已经成功的稿。提示词不要求模型输出 `attributes`。
+未知的顶层字段视为校验失败，不收进 `attributes`。模型若仍带上 `country_code`，这一字段被忽略，不作为地点，也不因此拒绝整份结果。少字段、类型不对、分数越界、标签不在词表里，整份结果拒绝，不把部分字段写入 `ok` 行。`storage_positive` 不再是模型字段；库里的旧列只留给已经成功的稿。提示词不要求模型输出 `attributes`。
 
-这组字段不包含标题原文、链接和发布时间。那三项只来自 RSS 和页面元数据。
+这组字段不包含标题原文、链接、发布时间和国家。前三项只来自 RSS。国家只来自标题对 `data/countries.json` 与 `data/country-aliases.json` 的唯一命中，命不中或不止一个国家时记 `UN`。
 
 ## 看板没有接口
 

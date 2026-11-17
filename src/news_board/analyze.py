@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import json
 
-from .geo import known_country
 from .tags import SEED_TAGS
 
-_REQUIRED = ("country_code", "title_zh", "summary_zh", "score", "tags")
+_REQUIRED = ("title_zh", "summary_zh", "score", "tags")
 _ALLOWED = set(_REQUIRED) | {"reason", "attributes"}
 _SEED_TAG_IDS = {tag["id"] for tag in SEED_TAGS}
 
@@ -31,9 +30,9 @@ def compose_prompt(slots: dict[str, str], tags: list[dict] | None = None) -> str
     else:
         parts.append("- （当前没有在用标签，tags 必须是空数组）")
     parts.append("")
-    parts.append("字段只能是 country_code、title_zh、summary_zh、score、reason、tags。")
+    parts.append("字段只能是 title_zh、summary_zh、score、reason、tags。")
     parts.append("title_zh 来自翻译，summary_zh 来自要点速览。")
-    parts.append("country_code 用事件发生地的两位大写代码；欧盟用 EU；不能确定时，用 UN。")
+    parts.append("不要判断国家，也不要输出 country_code。")
     parts.append("")
     parts.append("标题：")
     parts.append("{title}")
@@ -132,16 +131,13 @@ def _tags(value, allowed: set[str]) -> list[str]:
 
 def parse_model_text(text: str, *, allowed_tags: set[str] | None = None) -> dict:
     data = _object_from_text(text or "")
+    data.pop("country_code", None)
     unknown = sorted(set(data) - _ALLOWED)
     if unknown:
         raise AnalyzeError(f"unknown field: {unknown[0]}")
     missing = [key for key in _REQUIRED if key not in data]
     if missing:
         raise AnalyzeError(f"missing field: {missing[0]}")
-    code = data["country_code"]
-    valid_code = isinstance(code, str) and (code == "UN" or known_country(code))
-    if not valid_code:
-        raise AnalyzeError("country_code is invalid")
     for key in ("title_zh", "summary_zh"):
         if not isinstance(data[key], str) or not data[key].strip():
             raise AnalyzeError(f"{key} must be a non-empty string")
@@ -155,7 +151,6 @@ def parse_model_text(text: str, *, allowed_tags: set[str] | None = None) -> dict
     attributes = _attributes(data["attributes"]) if "attributes" in data else {}
     return {
         "status": "ok",
-        "country_code": code,
         "title_zh": data["title_zh"].strip(),
         "summary_zh": data["summary_zh"].strip(),
         "score": score,
@@ -180,10 +175,7 @@ def parse_stage_text(text: str, stage: str, *, allowed_tags: set[str] | None = N
         return {"summary_zh": summary.strip()}
     if stage != "score":
         raise AnalyzeError("unknown stage")
-    code = data.get("country_code")
-    valid_code = isinstance(code, str) and (code == "UN" or known_country(code))
-    if not valid_code:
-        raise AnalyzeError("country_code is invalid")
+    data.pop("country_code", None)
     score = data.get("score")
     if isinstance(score, bool) or not isinstance(score, int) or not 1 <= score <= 5:
         raise AnalyzeError("score is invalid")
@@ -192,7 +184,6 @@ def parse_stage_text(text: str, stage: str, *, allowed_tags: set[str] | None = N
         raise AnalyzeError("reason must be a string")
     allowed = set(_SEED_TAG_IDS if allowed_tags is None else allowed_tags)
     return {
-        "country_code": code,
         "score": score,
         "reason": reason,
         "tags": _tags(data.get("tags", []), allowed),
@@ -207,8 +198,8 @@ def stage_instruction(slot: str, stage: str, tags: list[dict] | None = None) -> 
     elif stage == "brief":
         lines.append("只输出一个 JSON 对象，字段只有 summary_zh。")
     else:
-        lines.append("只输出一个 JSON 对象，字段只有 country_code、score、reason、tags。")
-        lines.append("country_code 用事件发生地的两位大写代码；欧盟用 EU；不能确定时用 UN。")
+        lines.append("只输出一个 JSON 对象，字段只有 score、reason、tags。")
+        lines.append("不要判断国家，也不要输出 country_code。")
         lines.append("tags 只能从下面选择编号，可以一个都不选，也可以多选：")
         for tag in catalog:
             lines.append(f"- {tag['id']}：{tag['name']}。{tag['definition']}")

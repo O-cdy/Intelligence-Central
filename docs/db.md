@@ -9,7 +9,7 @@
 - 时间存 UTC，格式 `YYYY-MM-DDTHH:MM:SSZ`。页面上的北京时间由界面换算，不入库。配置里的 `Asia/Shanghai` 就是北京时间。
 - 布尔值用整数，0 为否，1 为是。
 - 主键为整数时由数据库自增。源的主键用稳定的文本 id。
-- 当前结构版本写入 `schema_meta.version`，现在是第 4 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的 `analyses` 行。然后写成第 4 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
+- 当前结构版本写入 `schema_meta.version`，现在是第 5 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的译文、分数和标签。第 5 版打开时，用 RSS 标题对名录重写每条 `country_code`：唯一命中写成该代码，否则写成 `UN`。不调用模型，不改译文、分数和标签。然后写成第 5 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
 
 ## schema_meta
 
@@ -63,7 +63,7 @@
 |---|---|---|---|
 | item_id | INTEGER | 主键，参照 items.id | 对应条目 |
 | status | TEXT | 非空 | `ok`、`failed`、`unconfigured` |
-| country_code | TEXT | 可空 | 两位国家代码、`EU` 或 `UN`。仅 `ok` 时必填。一篇新闻只存一份。后一个目标任务不再改已经成功的地点 |
+| country_code | TEXT | 可空 | 两位国家代码、`EU` 或 `UN`。只来自标题名录的唯一命中，确定不了是 `UN`。模型不写这一列。一篇新闻只存一份 |
 | title_zh | TEXT | 可空 | 中文标题。仅 `ok` 时必填 |
 | summary_zh | TEXT | 可空 | 中文要点速览。仅 `ok` 时必填 |
 | score | INTEGER | 可空 | 1 到 5。仅 `ok` 时必填 |

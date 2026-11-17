@@ -21,7 +21,7 @@ GOOD = {
 
 def test_valid_json_is_accepted_without_attributes():
     parsed = parse_model_text("说明\n" + json.dumps(GOOD) + "\n结束")
-    assert parsed["country_code"] == "US"
+    assert "country_code" not in parsed
     assert parsed["attributes"] == {}
     assert parsed["tags"] == ["outage"]
     assert "storage_positive" not in parsed
@@ -42,9 +42,7 @@ def test_flat_attributes_are_kept_and_nested_or_unknown_fields_fail():
     "override",
     [
         {"score": 6},
-        {"country_code": "USA"},
-        {"country_code": "us"},
-        {"country_code": "ZZ"},
+        {"title_zh": ""},
         {"tags": ["storage"]},
         {"storage_positive": True},
     ],
@@ -59,6 +57,13 @@ def test_empty_tag_list_is_accepted():
     payload = {**GOOD, "tags": []}
     parsed = parse_model_text(json.dumps(payload))
     assert parsed["tags"] == []
+
+
+def test_leftover_country_code_is_ignored():
+    parsed = parse_model_text(json.dumps({**GOOD, "country_code": "FR"}))
+    assert "country_code" not in parsed
+    assert parsed["title_zh"] == "风暴造成停电"
+    assert parsed["score"] == 4
 
 
 def test_missing_field_is_rejected():

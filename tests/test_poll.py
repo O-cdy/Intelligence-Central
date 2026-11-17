@@ -117,6 +117,50 @@ def test_missing_key_keeps_the_rss_title_and_second_run_refreshes_time(tmp_path:
     assert count == 1
 
 
+def test_model_failure_keeps_the_item_and_the_title_country(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, b"not-json")
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    html = (tmp_path / "board.html").read_text(encoding="utf-8")
+    assert "Storm hits Texas" in html
+    conn = connect(config.database)
+    assert conn.execute("SELECT COUNT(*) AS n FROM items").fetchone()["n"] == 1
+    row = conn.execute("SELECT country_code, score, status FROM analyses").fetchone()
+    assert row["country_code"] == "US"
+    assert row["score"] is None
+    assert row["status"] == "pending"
+
+
+def test_model_country_does_not_replace_the_title_country(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    wrong = dict(MODEL)
+    wrong["country_code"] = "FR"
+    net = FakeNet(
+        {FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())},
+        envelope(wrong),
+    )
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    conn = connect(config.database)
+    row = conn.execute("SELECT country_code, score, title_zh FROM analyses").fetchone()
+    assert row["country_code"] == "US"
+    assert row["score"] == 4
+    assert row["title_zh"] == "风暴造成停电"
+
+
 def test_successful_analysis_is_not_sent_again(tmp_path: Path):
     config = board_config(tmp_path)
     feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)

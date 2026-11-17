@@ -66,6 +66,7 @@
   .card-top { display:flex; gap:8px; align-items:center; }
   .source { color:var(--muted); font-size:13px; }
   .score { margin-left:auto; border:1px solid var(--line); border-radius:999px; padding:1px 8px; color:var(--muted); font-size:12px; white-space:nowrap; }
+  .reason { max-width:46%; color:var(--muted); font-size:12px; text-align:right; }
   .item h2 { margin:6px 0; font-size:18px; font-weight:600; letter-spacing:.01em; }
   .brief { margin:0 0 8px; }
   .tags { display:flex; flex-wrap:wrap; gap:6px; }
@@ -253,6 +254,7 @@ function withGoal(item) {
       title_zh: "",
       summary_zh: "",
       score: null,
+      reason: "",
       tags: [],
       status: "missing"
     });
@@ -261,6 +263,7 @@ function withGoal(item) {
     title_zh: reading.title_zh || "",
     summary_zh: reading.summary_zh || "",
     score: reading.score,
+    reason: reading.reason || "",
     tags: reading.tags || [],
     status: reading.status || item.status
   });
@@ -510,7 +513,8 @@ function drawList(items) {
       ? `<div class="card-actions"><a class="cta" href="${escapeAttr(item.source_url)}" target="_blank" rel="noopener">查看原文</a></div>`
       : "";
     const score = item.score == null || item.score === "" ? "" : `<span class="score">${escapeHtml(item.score)} 分</span>`;
-    return `${heading}<div class="entry"><div class="time">${escapeHtml(item.published_time || "")}</div><article class="item"><div class="card-top"><span class="source">${escapeHtml(item.source_name || "")}</span>${score}</div><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p><div class="tags">${tags.join("")}</div>${link}</article></div>`;
+    const reason = item.reason ? `<span class="reason">${escapeHtml(item.reason)}</span>` : "";
+    return `${heading}<div class="entry"><div class="time">${escapeHtml(item.published_time || "")}</div><article class="item"><div class="card-top"><span class="source">${escapeHtml(item.source_name || "")}</span>${score}${reason}</div><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p><div class="tags">${tags.join("")}</div>${link}</article></div>`;
   }).join("");
   document.getElementById("list").innerHTML = html || `<p class="empty">当前筛选下没有新闻</p>`;
   const pager = document.getElementById("pager");

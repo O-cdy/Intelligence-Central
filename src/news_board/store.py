@@ -6,6 +6,7 @@ import json
 import sqlite3
 from pathlib import Path
 
+from . import geo
 from .tags import SEED_TAGS, VOCAB_VERSION
 
 SCHEMA = """
@@ -303,9 +304,15 @@ def _ensure_default_goal(conn: sqlite3.Connection) -> None:
     _copy_default_readings(conn)
 
 
+def _backfill_countries(conn: sqlite3.Connection, now: str) -> None:
+    rows = conn.execute("SELECT id, title FROM items").fetchall()
+    for row in rows:
+        assign_country(conn, int(row["id"]), geo.match_country(row["title"] or ""), now)
+
+
 def init_db(conn: sqlite3.Connection) -> None:
     version = _stored_version(conn)
-    if version not in (None, 1, 2, 3, 4):
+    if version not in (None, 1, 2, 3, 4, 5):
         raise RuntimeError(f"unsupported schema version: {version}")
     conn.executescript(SCHEMA)
     _ensure_run_v2(conn)
@@ -313,9 +320,10 @@ def init_db(conn: sqlite3.Connection) -> None:
     _seed_indicators(conn)
     _ensure_default_goal(conn)
     if version is None:
-        conn.execute("INSERT INTO schema_meta(version) VALUES (4)")
-    elif version < 4:
-        conn.execute("UPDATE schema_meta SET version = 4")
+        conn.execute("INSERT INTO schema_meta(version) VALUES (5)")
+    elif version < 5:
+        _backfill_countries(conn, "1970-01-01T00:00:00Z")
+        conn.execute("UPDATE schema_meta SET version = 5")
     conn.commit()
 
 
@@ -447,6 +455,21 @@ def _flag(value):
     return int(bool(value))
 
 
+def assign_country(conn: sqlite3.Connection, item_id: int, code: str, now: str) -> None:
+    """Store the gazetteer country without touching a translation, score, or tag."""
+    chosen = (code or "UN").strip().upper() or "UN"
+    conn.execute(
+        """
+        INSERT INTO analyses(item_id, status, country_code, attributes, analyzed_at)
+        VALUES (?, 'pending', ?, '{}', ?)
+        ON CONFLICT(item_id) DO UPDATE SET
+            country_code = excluded.country_code
+        """,
+        (item_id, chosen, now),
+    )
+    conn.commit()
+
+
 def save_analysis(conn: sqlite3.Connection, item_id: int, result: dict, now: str) -> bool:
     current = analysis_status(conn, item_id)
     if current == "ok":
@@ -474,7 +497,7 @@ def save_analysis(conn: sqlite3.Connection, item_id: int, result: dict, now: str
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(item_id) DO UPDATE SET
             status = excluded.status,
-            country_code = excluded.country_code,
+            country_code = COALESCE(excluded.country_code, analyses.country_code),
             title_zh = excluded.title_zh,
             summary_zh = excluded.summary_zh,
             score = excluded.score,
@@ -900,6 +923,7 @@ def _attach_readings(conn: sqlite3.Connection, by_id: dict) -> None:
             by_id[item_id]["title_zh"] = reading["title_zh"]
             by_id[item_id]["summary_zh"] = reading["summary_zh"]
             by_id[item_id]["score"] = reading["score"]
+            by_id[item_id]["reason"] = reading["reason"]
             by_id[item_id]["tags"] = list(reading["tags"])
             by_id[item_id]["status"] = "ok"
 

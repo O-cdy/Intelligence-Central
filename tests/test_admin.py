@@ -461,4 +461,5 @@ def test_admin_page_has_poll_button_and_no_external_script():
     assert "已不在订阅源里" in page
     text = compose_prompt({"translate": "译", "brief": "要点", "score": "评分"})
     assert "{title}" in text and "{content}" in text
-    assert "country_code" in text
+    assert "country_code" not in text.split("不要判断国家", 1)[0]
+    assert "不要判断国家" in text

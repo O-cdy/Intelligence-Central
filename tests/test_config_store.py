@@ -67,7 +67,7 @@ def test_same_canonical_url_does_not_duplicate_or_overwrite_success(tmp_path: Pa
     conn = connect(tmp_path / "board.sqlite")
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 4
+    assert version == 5
     sync_feeds(
         conn,
         [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
@@ -297,7 +297,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     )
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 4
+    assert version == 5
     run = conn.execute("SELECT * FROM poll_runs WHERE id = 4").fetchone()
     assert run["started_at"] == "2026-11-09T01:00:00Z"
     assert run["finished_at"] is None
@@ -308,7 +308,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     item = conn.execute("SELECT title FROM items").fetchone()
     assert item["title"] == "Storm"
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 4
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 5
     again = conn.execute("SELECT task_id, trigger FROM poll_runs WHERE id = 4").fetchone()
     assert again["task_id"] == ""
     assert again["trigger"] == ""
@@ -355,7 +355,7 @@ def test_version_2_upgrade_seeds_tags_without_retagging(tmp_path: Path):
     conn.execute("DELETE FROM item_tags")
     conn.commit()
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 4
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 5
     names = {row["name"] for row in conn.execute("SELECT name FROM tags")}
     assert names == {"极端天气", "战争", "地缘政治", "停电"}
     assert "利好储能" not in names
@@ -404,7 +404,7 @@ def test_version_3_upgrade_copies_the_ok_reading_without_a_model(tmp_path: Path)
             "canonical_url": "https://example.com/old",
             "source_url": "https://example.com/old",
             "feed_id": "fox",
-            "title": "Old",
+            "title": "European Union budget",
             "summary": "",
             "published_at": "2026-11-09T00:00:00Z",
         },
@@ -459,6 +459,86 @@ def test_version_3_upgrade_copies_the_ok_reading_without_a_model(tmp_path: Path)
         delete_indicator(conn, "market-a")
     with pytest.raises(ValueError, match="已经有新闻用这个地点"):
         delete_indicator(conn, "EU")
+
+
+def test_version_5_backfill_rewrites_country_and_keeps_the_score(tmp_path: Path):
+    conn = connect(tmp_path / "v5.sqlite")
+    init_db(conn)
+    conn.execute("UPDATE schema_meta SET version = 4")
+    conn.commit()
+    sync_feeds(
+        conn,
+        [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
+    )
+    texas = upsert_item(
+        conn,
+        {
+            "canonical_url": "https://example.com/texas",
+            "source_url": "https://example.com/texas",
+            "feed_id": "fox",
+            "title": "Storm hits Texas",
+            "summary": "",
+            "published_at": "2026-11-09T00:00:00Z",
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    both = upsert_item(
+        conn,
+        {
+            "canonical_url": "https://example.com/both",
+            "source_url": "https://example.com/both",
+            "feed_id": "fox",
+            "title": "Brazil and France open talks",
+            "summary": "",
+            "published_at": "2026-11-09T00:00:00Z",
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    save_analysis(
+        conn,
+        texas,
+        {
+            "status": "ok",
+            "country_code": "FR",
+            "title_zh": "德克萨斯风暴",
+            "summary_zh": "已经写好。",
+            "score": 4,
+            "reason": "风暴",
+            "tags": [],
+            "attributes": {},
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    save_analysis(
+        conn,
+        both,
+        {
+            "status": "ok",
+            "country_code": "US",
+            "title_zh": "两国会谈",
+            "summary_zh": "已经写好。",
+            "score": 2,
+            "reason": "外交",
+            "tags": [],
+            "attributes": {},
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    init_db(conn)
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 5
+    kept = conn.execute(
+        "SELECT country_code, score, title_zh FROM analyses WHERE item_id = ?",
+        (texas,),
+    ).fetchone()
+    assert kept["country_code"] == "US"
+    assert kept["score"] == 4
+    assert kept["title_zh"] == "德克萨斯风暴"
+    ambiguous = conn.execute(
+        "SELECT country_code, score FROM analyses WHERE item_id = ?",
+        (both,),
+    ).fetchone()
+    assert ambiguous["country_code"] == "UN"
+    assert ambiguous["score"] == 2
 
 
 def test_start_run_stores_plan_and_fire_slot_is_once(tmp_path: Path):

@@ -8,7 +8,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import analyze, extract, http, render, store
+from . import analyze, extract, geo, http, render, store
 from .analyze import compose_prompt
 from .config import Config, ConfigError, load_config
 from .overlay import (
@@ -364,7 +364,7 @@ def _read_for_goals(
         (item_id,),
     ).fetchone()
     known = row is not None and row["status"] == "ok"
-    country = row["country_code"] if known else ""
+    country = (row["country_code"] if row is not None else "") or ""
     cache: dict[tuple, dict] = {}
 
     def obtain(goal):
@@ -402,7 +402,6 @@ def _read_for_goals(
         result = obtain(writer)
         if result.get("status") == "ok":
             store.save_analysis(conn, item_id, result, now)
-            country = result.get("country_code") or ""
             known = True
             if store.place_matches(conn, writer, country):
                 store.save_goal_reading(conn, writer["id"], item_id, result, now)
@@ -517,6 +516,9 @@ def execute(
                     )
                     item["feed_id"] = feed.id
                     item_id = store.upsert_item(conn, item, now)
+                    store.assign_country(
+                        conn, item_id, geo.match_country(item.get("title") or ""), now
+                    )
                     interested = _goals_for_feed(goals, feed.id)
                     pending = [
                         goal
