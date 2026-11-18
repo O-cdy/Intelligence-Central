@@ -74,7 +74,10 @@ try {
   .log-section { margin-top:28px; }
   .log-section h3 { margin:0; display:flex; align-items:baseline; gap:12px; font-size:18px; line-height:1.45; font-weight:650; }
   .log-num { color:var(--accent); font-size:15px; font-variant-numeric:tabular-nums; letter-spacing:.04em; }
-  .log-day { padding:6px 28px; }
+  .log-day { padding:4px 28px 8px; }
+  .log-date { display:flex; align-items:baseline; gap:10px; margin:0; padding:18px 0 14px; border-bottom:1px solid var(--line); }
+  .log-date strong { font-size:22px; font-weight:650; letter-spacing:0; }
+  .log-date span { color:var(--muted); font-size:15px; }
   .log-item { display:grid; grid-template-columns:64px minmax(0,1fr); gap:8px 20px; padding:20px 0; border-top:1px solid var(--line); }
   .log-item:first-child { border-top:0; }
   .log-meta, .log-kind { color:var(--muted); font-size:13px; }
@@ -242,7 +245,8 @@ try {
     .log-feature h2 { font-size:22px; }
     .log-feature-head { flex-wrap:wrap; }
     .log-when { white-space:normal; }
-    .log-day { padding:4px 16px; }
+    .log-day { padding:2px 16px 6px; }
+    .log-date strong { font-size:18px; }
     .log-item { grid-template-columns:52px minmax(0,1fr); gap:8px 12px; }
     .nav-list { flex-direction:row; flex-wrap:wrap; flex:none; overflow:visible; }
     .nav-list button { width:auto; }
@@ -1001,6 +1005,14 @@ function logDateline(item) {
   if (uiLang === "en") return `${WEEK_SHORT_EN[index]}, ${MONTHS[parts[1] - 1]} ${parts[2]}, ${parts[0]} · ${clock}`;
   return `${parts[0]}年${parts[1]}月${parts[2]}日 ${WEEK_SHORT_ZH[index]} · ${clock}`;
 }
+function logDayHead(iso) {
+  const parts = String(iso || "").split("-").map(Number);
+  if (parts.length < 3 || parts.some(part => Number.isNaN(part))) return `<header class="log-date"><strong>${escapeHtml(String(iso || ""))}</strong></header>`;
+  const index = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])).getUTCDay();
+  const date = uiLang === "en" ? `${MONTHS[parts[1] - 1]} ${parts[2]}, ${parts[0]}` : `${parts[0]}年${parts[1]}月${parts[2]}日`;
+  const week = uiLang === "en" ? WEEK_SHORT_EN[index] : WEEK_SHORT_ZH[index];
+  return `<header class="log-date"><strong>${escapeHtml(date)}</strong><span>${escapeHtml(week)}</span></header>`;
+}
 function logParagraphs(lines) {
   return (lines || []).map(line => `<p>${escapeHtml(line)}</p>`).join("");
 }
@@ -1031,7 +1043,7 @@ function drawLog() {
   document.getElementById("log-view").innerHTML = groups.map(group => {
     const features = group.items.filter(item => Array.isArray(item.sections) && item.sections.length).map(logFeature).join("");
     const plain = group.items.filter(item => !Array.isArray(item.sections) || !item.sections.length);
-    const card = plain.length ? `<section class="log-day">${plain.map(logRow).join("")}</section>` : "";
+    const card = plain.length ? `<section class="log-day">${logDayHead(group.date)}${plain.map(logRow).join("")}</section>` : "";
     return features + card;
   }).join("");
 }
