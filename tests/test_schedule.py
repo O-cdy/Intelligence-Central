@@ -369,7 +369,7 @@ def test_tick_runs_a_due_plan_once(tmp_path: Path):
     ]
     posts = len(net.posts)
     feed_gets = [url for url in net.gets if url in {FEED_A, FEED_B}]
-    assert posts == 2
+    assert posts == 4
     assert feed_gets == [FEED_A, FEED_B]
     assert not (root / "var" / "poll.lock").exists()
 

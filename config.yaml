@@ -52,7 +52,7 @@ feeds:
   - id: ercc_echo_flash
     name: ERCC Echo Flash
     url: https://erccportal.jrc.ec.europa.eu/API/ERCC/EchoFlash/GetEchoFlashItemsRss
-    enabled: false
+    enabled: true
   - id: france24_weather
     name: France24 天气
     url: https://www.france24.com/en/tag/weather/rss

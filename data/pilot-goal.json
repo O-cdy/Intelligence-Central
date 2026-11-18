@@ -1,0 +1,27 @@
+{
+  "feeds": [
+    "foxweather_extreme",
+    "ercc_echo_flash",
+    "wm_bbc_world",
+    "wm_guardian_world",
+    "wm_al_jazeera",
+    "wm_crisiswatch",
+    "wm_iaea",
+    "wm_oilprice_com",
+    "wm_rigzone",
+    "wm_mining_com",
+    "wm_kyiv_independent",
+    "wm_oil_and_gas",
+    "wm_nuclear_energy",
+    "wm_reuters_energy",
+    "wm_mining_and_resources",
+    "wm_energy_crisis_and_shortages",
+    "wm_pipelines_and_chokepoints"
+  ],
+  "storage": {
+    "id": "storage",
+    "name": "储能",
+    "topic_ids": ["extreme_weather", "outage", "geopolitics"],
+    "score_prompt": "分数是 1 到 5 的整数，只按这条新闻对储能和供电的影响来打。\n- 已经造成大面积停电、电网中断，或极端天气明确影响用电和物流时，打 4 或 5。\n- 锂、钴、稀土等关键矿产供应中断，或会卡住能源运输的冲突、航道和管道问题，按影响范围打 3 到 5。\n- 只有风险、尚未发生，以及日常天气预报、科普、演练，不超过 2。\n- 讲述过去多年或时间跨度很大的内容，不超过 2。\n- 和供电、极端天气、关键矿产、运输通道都无关的，打 1。\n- 已经造成停电时，tags 包含 outage。没有明确供电影响时不要包含 outage。"
+  }
+}

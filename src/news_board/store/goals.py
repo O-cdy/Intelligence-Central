@@ -388,6 +388,98 @@ def set_goal_enabled(conn: sqlite3.Connection, goal_id: str, enabled: bool) -> N
     conn.execute("UPDATE goals SET enabled = ? WHERE id = ?", (1 if enabled else 0, goal_id))
     conn.commit()
 
+def copy_shared_titles(conn: sqlite3.Connection) -> None:
+    """Move an existing default-task translation onto the article. Leave its score."""
+    rows = conn.execute(
+        """
+        SELECT item_id, title_zh, title_en, summary_zh, summary_en, model
+        FROM goal_readings
+        WHERE goal_id = ? AND status = 'ok' AND title_zh IS NOT NULL AND title_zh != ''
+        """,
+        (DEFAULT_GOAL_ID,),
+    ).fetchall()
+    for row in rows:
+        current = conn.execute(
+            "SELECT title_zh FROM analyses WHERE item_id = ?",
+            (row["item_id"],),
+        ).fetchone()
+        if current is not None and (current["title_zh"] or "").strip():
+            continue
+        if current is None:
+            conn.execute(
+                """
+                INSERT INTO analyses(
+                    item_id, status, country_code, title_zh, title_en, summary_zh,
+                    summary_en, attributes, model, analyzed_at
+                ) VALUES (?, 'ok', 'UN', ?, ?, ?, ?, '{}', ?, '1970-01-01T00:00:00Z')
+                """,
+                (
+                    row["item_id"],
+                    row["title_zh"],
+                    row["title_en"],
+                    row["summary_zh"],
+                    row["summary_en"],
+                    row["model"],
+                ),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE analyses SET
+                    status = 'ok',
+                    title_zh = ?, title_en = ?, summary_zh = ?, summary_en = ?,
+                    model = COALESCE(NULLIF(model, ''), ?)
+                WHERE item_id = ?
+                """,
+                (
+                    row["title_zh"],
+                    row["title_en"],
+                    row["summary_zh"],
+                    row["summary_en"],
+                    row["model"],
+                    row["item_id"],
+                ),
+            )
+    conn.commit()
+
+def apply_goal_file(conn: sqlite3.Connection, path) -> None:
+    """Write a listed pilot task and give the default task the same feeds.
+
+    Does not turn the model on. Not called from init_db.
+    """
+    from pathlib import Path
+
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    feeds = list(data["feeds"])
+    spec = data["storage"]
+    goal_id = str(spec["id"])
+    if get_goal(conn, goal_id) is None:
+        create_goal(
+            conn,
+            {
+                "id": goal_id,
+                "name": spec["name"],
+                "enabled": True,
+                "feed_ids": feeds,
+                "place_ids": [],
+                "topic_ids": spec["topic_ids"],
+                "score_prompt": spec["score_prompt"],
+                "read_with_model": False,
+            },
+        )
+    else:
+        current = get_goal(conn, goal_id)
+        current["name"] = spec["name"]
+        current["feed_ids"] = feeds
+        current["topic_ids"] = spec["topic_ids"]
+        current["score_prompt"] = spec["score_prompt"]
+        update_goal(conn, current)
+    default = get_goal(conn, DEFAULT_GOAL_ID)
+    if default is None:
+        raise ValueError("找不到默认任务")
+    default["feed_ids"] = feeds
+    update_goal(conn, default)
+
 def delete_goal(conn: sqlite3.Connection, goal_id: str) -> None:
     if get_goal(conn, goal_id) is None:
         raise ValueError("找不到这个目标任务")

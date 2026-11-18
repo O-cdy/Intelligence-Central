@@ -659,6 +659,84 @@ def test_version_6_keeps_a_finished_reading_and_rules_the_rest(tmp_path: Path):
     assert [row["tag_id"] for row in tags] == ["outage"]
 
 
+def test_shared_title_is_copied_and_the_task_keeps_its_score(tmp_path: Path):
+    from news_board.store import assign_country, save_goal_reading
+
+    conn = connect(tmp_path / "titles.sqlite")
+    init_db(conn)
+    sync_feeds(
+        conn,
+        [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
+    )
+    item_id = upsert_item(
+        conn,
+        {
+            "canonical_url": "https://example.com/storm",
+            "source_url": "https://example.com/storm",
+            "feed_id": "fox",
+            "title": "Storm",
+            "summary": "",
+            "published_at": "2026-11-09T00:00:00Z",
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    assign_country(conn, item_id, "US", "2026-11-09T01:00:00Z")
+    save_goal_reading(
+        conn,
+        "default",
+        item_id,
+        {
+            "status": "ok",
+            "title_zh": "风暴",
+            "title_en": "Storm",
+            "summary_zh": "停电。",
+            "summary_en": "Outage.",
+            "score": 4,
+            "reason": "停电",
+            "tags": ["outage"],
+            "model": "m",
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    conn.execute(
+        "UPDATE analyses SET status = 'pending', title_zh = NULL, score = 4 WHERE item_id = ?",
+        (item_id,),
+    )
+    conn.commit()
+    init_db(conn)
+    shared = conn.execute(
+        "SELECT status, title_zh, score FROM analyses WHERE item_id = ?",
+        (item_id,),
+    ).fetchone()
+    kept = conn.execute(
+        "SELECT title_zh, score FROM goal_readings WHERE goal_id = 'default'"
+    ).fetchone()
+    assert shared["status"] == "ok"
+    assert shared["title_zh"] == "风暴"
+    assert shared["score"] == 4
+    assert kept["title_zh"] == "风暴"
+    assert kept["score"] == 4
+
+
+def test_pilot_file_scopes_both_tasks_and_leaves_the_model_off(tmp_path: Path):
+    from news_board.store import apply_goal_file, get_goal
+
+    conn = connect(tmp_path / "pilot.sqlite")
+    init_db(conn)
+    apply_goal_file(conn, ROOT / "data" / "pilot-goal.json")
+    default = get_goal(conn, "default")
+    storage = get_goal(conn, "storage")
+    assert default["feed_ids"] == storage["feed_ids"]
+    assert "ercc_echo_flash" in default["feed_ids"]
+    assert "foxweather_extreme" in default["feed_ids"]
+    assert "wm_oil_and_gas_2" not in default["feed_ids"]
+    assert default["read_with_model"] is False
+    assert storage["read_with_model"] is False
+    assert storage["name"] == "储能"
+    assert storage["topic_ids"] == ["extreme_weather", "outage", "geopolitics"]
+    assert "供电" in storage["score_prompt"]
+
+
 def _story(url: str, title: str, published, updated=None) -> dict:
     return {
         "canonical_url": url,

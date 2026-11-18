@@ -617,26 +617,30 @@ function cardBrief(item) {
 }
 
 function withGoal(item) {
-  if (!state.goal) return item;
-  const reading = (item.readings || {})[state.goal];
-  if (!reading) {
-    return Object.assign({}, item, {
-      title_zh: "",
-      title_en: "",
-      summary_zh: "",
-      summary_en: "",
+  const shared = {
+    title_zh: item.title_zh || "",
+    title_en: item.title_en || "",
+    summary_zh: item.summary_zh || "",
+    summary_en: item.summary_en || ""
+  };
+  if (!state.goal) {
+    return Object.assign({}, item, shared, {
       score: null,
       reason: "",
       tags: [],
-      tag_source: "",
-      status: "missing"
+      tag_source: ""
     });
   }
-  return Object.assign({}, item, {
-    title_zh: reading.title_zh || "",
-    title_en: reading.title_en || "",
-    summary_zh: reading.summary_zh || "",
-    summary_en: reading.summary_en || "",
+  const reading = (item.readings || {})[state.goal];
+  if (!reading) {
+    return Object.assign({}, item, shared, {
+      score: null,
+      reason: "",
+      tags: [],
+      tag_source: ""
+    });
+  }
+  return Object.assign({}, item, shared, {
     score: reading.score,
     reason: reading.reason || "",
     tags: reading.tags || [],

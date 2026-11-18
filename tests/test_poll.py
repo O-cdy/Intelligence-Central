@@ -105,7 +105,11 @@ def test_failed_feed_still_writes_the_board(tmp_path: Path):
     assert code == 0
     snapshot = json.loads((tmp_path / "board-data.json").read_text(encoding="utf-8"))
     assert snapshot["failed_feeds"][0]["id"] == "b"
-    assert snapshot["items"][0]["tags"] == [{"id": "outage", "name": "停电"}]
+    assert snapshot["items"][0]["tags"] == []
+    assert snapshot["items"][0]["score"] is None
+    assert snapshot["items"][0]["readings"]["default"]["tags"] == [
+        {"id": "outage", "name": "停电"}
+    ]
     assert "风暴造成停电" in (tmp_path / "board.html").read_text(encoding="utf-8")
     assert net.gets.count(FEED_A) == 1
     assert net.gets.count(ARTICLE) == 1
@@ -172,8 +176,10 @@ def test_model_country_does_not_replace_the_title_country(tmp_path: Path):
     conn = connect(config.database)
     row = conn.execute("SELECT country_code, score, title_zh FROM analyses").fetchone()
     assert row["country_code"] == "US"
-    assert row["score"] == 4
+    assert row["score"] is None
     assert row["title_zh"] == "风暴造成停电"
+    scored = conn.execute("SELECT score FROM goal_readings").fetchone()
+    assert scored["score"] == 4
 
 
 def test_successful_analysis_is_not_sent_again(tmp_path: Path):
@@ -184,9 +190,9 @@ def test_successful_analysis_is_not_sent_again(tmp_path: Path):
     env = {"NEWSBOARD_NEWAPI_API_KEY": "test"}
     use_model(config)
     execute(config, client=net, environ=env, now="2026-11-09T01:00:00Z")
-    assert len(net.posts) == 1
+    assert len(net.posts) == 2
     execute(config, client=net, environ=env, now="2026-11-09T02:00:00Z")
-    assert len(net.posts) == 1
+    assert len(net.posts) == 2
     conn = connect(config.database)
     status = conn.execute("SELECT status FROM analyses").fetchone()["status"]
     assert status == "ok"
@@ -214,7 +220,7 @@ def test_same_canonical_url_from_two_feeds_is_one_item(tmp_path: Path):
     )
     conn = connect(config.database)
     assert conn.execute("SELECT COUNT(*) AS n FROM items").fetchone()["n"] == 1
-    assert len(net.posts) == 1
+    assert len(net.posts) == 2
 
 
 def test_subscription_limits_are_sent_with_that_request(tmp_path: Path):
@@ -248,12 +254,13 @@ def test_subscription_limits_are_sent_with_that_request(tmp_path: Path):
         ],
     )
     posts = [item for item in calls if item[0] == "POST"]
-    assert len(posts) == 1
+    assert len(posts) == 2
     assert posts[0][1] == 12
     body = json.loads(posts[0][2])
     assert body["model"] == "custom-model"
     assert body["max_tokens"] == 123
     assert body["temperature"] == 0.4
+    assert json.loads(posts[1][2])["model"] == "custom-model"
 
 
 def test_unknown_source_type_fails_only_that_feed(tmp_path: Path):
@@ -383,7 +390,7 @@ def test_pause_stops_before_the_next_item(tmp_path: Path):
     assert code == 0
     assert net.gets.count(ARTICLE) == 1
     assert second not in net.gets
-    assert len(net.posts) == 1
+    assert len(net.posts) == 2
     assert "拉取订阅" in seen["steps"]
     assert seen["steps"][-1] == "已暂停"
     conn = connect(config.database)
@@ -463,8 +470,15 @@ def test_blank_goal_prompts_use_the_supplied_factory_text(tmp_path: Path):
         prompt_text="FACTORY-FALLBACK-SENTINEL",
         now="2026-11-09T01:00:00Z",
     )
-    assert net.posts
-    assert b"FACTORY-FALLBACK-SENTINEL" in net.posts[0]
+    translate = (ROOT / "prompts" / "translate.md").read_text(encoding="utf-8").strip()
+    score = (ROOT / "prompts" / "score.md").read_text(encoding="utf-8").strip()
+    systems = [
+        json.loads(raw)["messages"][0]["content"] for raw in net.posts
+    ]
+    sent = "\n".join(systems)
+    assert translate in sent
+    assert score in sent
+    assert "FACTORY-FALLBACK-SENTINEL" not in sent
 
 
 def test_chosen_model_order_skips_a_failed_model(tmp_path: Path):
@@ -502,7 +516,12 @@ def test_chosen_model_order_skips_a_failed_model(tmp_path: Path):
         prompt_text="keep",
         now="2026-11-09T01:00:00Z",
     )
-    assert seen == ["Qwen/Qwen2.5-7B-Instruct", "gpt-4o-mini"]
+    assert seen == [
+        "Qwen/Qwen2.5-7B-Instruct",
+        "deepseek-ai/DeepSeek-V4-Flash",
+        "Qwen/Qwen2.5-7B-Instruct",
+        "gpt-4o-mini",
+    ]
     conn = connect(config.database)
     model = conn.execute("SELECT model FROM goal_readings").fetchone()["model"]
     conn.close()
@@ -524,10 +543,18 @@ def test_two_goals_fetch_one_feed_and_reuse_the_same_prompt(tmp_path: Path):
     )
     assert net.gets.count(FEED_A) == 1
     assert net.gets.count(ARTICLE) == 1
-    assert len(net.posts) == 1
+    assert len(net.posts) == 3
     conn = connect(config.database)
-    rows = conn.execute("SELECT goal_id, status FROM goal_readings ORDER BY goal_id").fetchall()
-    assert [(row["goal_id"], row["status"]) for row in rows] == [("default", "ok"), ("other", "ok")]
+    rows = conn.execute(
+        "SELECT goal_id, status, score FROM goal_readings ORDER BY goal_id"
+    ).fetchall()
+    assert [(row["goal_id"], row["status"], row["score"]) for row in rows] == [
+        ("default", "ok", 4),
+        ("other", "ok", 4),
+    ]
+    shared = conn.execute("SELECT title_zh, score FROM analyses").fetchone()
+    assert shared["title_zh"] == "风暴造成停电"
+    assert shared["score"] is None
 
 
 def test_different_goal_prompts_call_the_model_again_without_recrawling(tmp_path: Path):
@@ -552,7 +579,59 @@ def test_different_goal_prompts_call_the_model_again_without_recrawling(tmp_path
     )
     assert net.gets.count(FEED_A) == 1
     assert net.gets.count(ARTICLE) == 1
-    assert len(net.posts) == 2
+    assert len(net.posts) == 3
+
+
+def test_two_tasks_share_one_translation_and_keep_their_own_scores(tmp_path: Path):
+    config = board_config(tmp_path)
+    feeds = (
+        replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True),
+        replace(config.feeds[1], id="b", name="源B", url=FEED_B, enabled=True),
+    )
+    config = replace(config, feeds=feeds)
+    _second_goal(config, {"score_prompt": "另一套评分"})
+    from news_board.store import get_goal, init_db, update_goal
+
+    conn = connect(config.database)
+    init_db(conn)
+    for goal_id in ("default", "other"):
+        goal = get_goal(conn, goal_id)
+        goal["feed_ids"] = ["a"]
+        update_goal(conn, goal)
+    conn.close()
+    use_model(config)
+
+    def client(method, url, *, timeout, headers, data=None):
+        if method == "GET":
+            if url == FEED_B:
+                raise AssertionError("unnamed feed was fetched")
+            if url == FEED_A:
+                return 200, rss(ARTICLE)
+            return 200, article()
+        system = json.loads(data)["messages"][0]["content"]
+        payload = dict(MODEL)
+        if "另一套评分" in system:
+            payload["score"] = 1
+        elif "字段只有 score" in system:
+            payload["score"] = 5
+        return 200, envelope(payload)
+
+    execute(
+        config,
+        client=client,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    conn = connect(config.database)
+    scores = {
+        row["goal_id"]: row["score"]
+        for row in conn.execute("SELECT goal_id, score FROM goal_readings")
+    }
+    shared = conn.execute("SELECT title_zh, score FROM analyses").fetchone()
+    conn.close()
+    assert scores == {"default": 5, "other": 1}
+    assert shared["title_zh"] == "风暴造成停电"
+    assert shared["score"] is None
 
 
 def _feed(*entries: tuple[str, str, str]) -> bytes:
@@ -648,7 +727,7 @@ def test_each_feed_upgrades_only_three_dated_items_and_tags_go_first(tmp_path: P
         now="2026-11-09T01:00:00Z",
     )
     sent = b" ".join(net.posts)
-    assert len(net.posts) == 2
+    assert len(net.posts) == 4
     assert b"Power outage in Texas" in sent
     assert b"Airstrike near the port" in sent
     assert b"Markets wobble" not in sent

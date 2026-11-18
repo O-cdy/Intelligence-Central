@@ -1,6 +1,7 @@
 """SQLite access. Callers keep importing news_board.store."""
 
 from .goals import (
+    apply_goal_file,
     create_goal,
     delete_goal,
     get_goal,
@@ -40,6 +41,7 @@ from .schema import (
     record_feed,
     save_analysis,
     save_body,
+    save_translation,
     start_run,
     sync_feeds,
     upsert_item,
@@ -47,6 +49,7 @@ from .schema import (
 
 __all__ = [
     "DEFAULT_GOAL_ID",
+    "apply_goal_file",
     "active_tags",
     "analysis_status",
     "assign_country",
@@ -75,6 +78,7 @@ __all__ = [
     "rule_tags_for_goal",
     "save_analysis",
     "save_body",
+    "save_translation",
     "save_goal_reading",
     "save_indicator",
     "save_rule_reading",

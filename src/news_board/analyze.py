@@ -201,6 +201,45 @@ def parse_stage_text(text: str, stage: str, *, allowed_tags: set[str] | None = N
     }
 
 
+def translation_instruction(translate: str, brief: str) -> str:
+    """One shared request for the title and the brief. Score stays on the task."""
+    lines = [
+        "翻译标题：",
+        translate.strip(),
+        "",
+        "要点速览：",
+        brief.strip(),
+        "",
+        "只输出一个 JSON 对象，字段只有 title_zh、title_en、summary_zh、summary_en。",
+        "title_zh 和 summary_zh 是中文。title_en 和 summary_en 是英文。",
+        "原文已经是中文时，中文字段沿用原意，英文字段译成英文。",
+        "原文已经是英文时，英文字段沿用原意，中文字段译成中文。",
+        "原文是其他语言时，中文和英文都要翻译，不要把原文照抄进这两个字段。",
+        "不要判断国家，不要打分，也不要输出 score、reason、tags、country_code。",
+        "",
+        "标题：",
+        "{title}",
+        "",
+        "正文：",
+        "{content}",
+    ]
+    return "\n".join(lines)
+
+
+def parse_translation_text(text: str) -> dict:
+    data = _object_from_text(text or "")
+    for key in ("title_zh", "title_en", "summary_zh", "summary_en"):
+        value = data.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise AnalyzeError(f"{key} must be a non-empty string")
+    return {
+        "title_zh": data["title_zh"].strip(),
+        "title_en": data["title_en"].strip(),
+        "summary_zh": data["summary_zh"].strip(),
+        "summary_en": data["summary_en"].strip(),
+    }
+
+
 def stage_instruction(slot: str, stage: str, tags: list[dict] | None = None) -> str:
     catalog = list(SEED_TAGS if tags is None else tags)
     lines = [slot.strip(), ""]

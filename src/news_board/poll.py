@@ -115,25 +115,6 @@ def _body_text(config: Config, row, client, cache: dict, headers: dict, conn, no
     return summary[: config.max_chars]
 
 
-def _signature(goal: dict, allowed: list[str]) -> tuple:
-    return (
-        goal["translate_model"],
-        goal["translate_prompt"],
-        goal["brief_model"],
-        goal["brief_prompt"],
-        goal["score_model"],
-        goal["score_prompt"],
-        tuple(allowed),
-    )
-
-
-def _models_diverge(goal: dict) -> bool:
-    keys = ("translate_model", "brief_model", "score_model")
-    filled = [tuple(store.goal_model_names(goal[key])) for key in keys]
-    filled = [item for item in filled if item]
-    return len(set(filled)) > 1
-
-
 def _targets_for(ready: list[dict], names: list[str]) -> list[dict]:
     if not names:
         return list(ready)
@@ -267,102 +248,58 @@ def _analyze_stage(config, prompt, title, content, client, targets, allowed_tags
     )
 
 
-def _analyze_item(config, prompt, title, content, client, targets, allowed_tags):
-    return _ask_model(
+def _factory_text(config, name: str) -> str:
+    path = config.prompt_path.parent / f"{name}.md"
+    if not path.is_file():
+        raise FileNotFoundError(f"prompt is missing: {name}")
+    return path.read_text(encoding="utf-8")
+
+
+def _has_translation(conn, item_id: int) -> bool:
+    row = conn.execute(
+        "SELECT status, title_zh FROM analyses WHERE item_id = ?",
+        (item_id,),
+    ).fetchone()
+    return row is not None and row["status"] == "ok" and bool((row["title_zh"] or "").strip())
+
+
+def _translate_once(config, conn, item_id, title, content, client, ready, now) -> bool:
+    if _has_translation(conn, item_id):
+        return True
+    instruction = analyze.translation_instruction(
+        _factory_text(config, "translate"),
+        _factory_text(config, "brief"),
+    )
+    parsed = _ask_model(
         config,
-        prompt,
+        instruction,
         title,
         content,
         client,
-        targets,
-        lambda text: analyze.parse_model_text(text, allowed_tags=allowed_tags),
+        ready,
+        analyze.parse_translation_text,
     )
+    if parsed.get("status") != "ok":
+        return False
+    store.save_translation(conn, item_id, parsed, now)
+    return True
 
 
-def _interpret_goal(config, goal, allowed, title, content, client, ready, tags):
-    if _models_diverge(goal):
-        merged = {"status": "ok", "attributes": {}, "tags": []}
-        models = []
-        stages = (
-            ("translate", goal["translate_model"], goal["translate_prompt"]),
-            ("brief", goal["brief_model"], goal["brief_prompt"]),
-            ("score", goal["score_model"], goal["score_prompt"]),
-        )
-        for stage, model_name, prompt_text in stages:
-            names = store.goal_model_names(model_name)
-            targets = _targets_for(ready, names)
-            if not targets:
-                return {"status": "failed", "error": "找不到模型", "attributes": {}}
-            instruction = analyze.stage_instruction(prompt_text, stage, tags)
-            parsed = _analyze_stage(
-                config, instruction, title, content, client, targets, set(allowed), stage
-            )
-            if parsed.get("status") != "ok":
-                return parsed
-            merged.update(parsed)
-            used = parsed.get("model") or (names[0] if names else "")
-            models.append(str(used))
-        merged["model"] = ",".join(models)
-        merged["status"] = "ok"
-        return merged
-    names = (
-        store.goal_model_names(goal["score_model"])
-        or store.goal_model_names(goal["translate_model"])
-        or store.goal_model_names(goal["brief_model"])
-    )
+def _score_goal(config, goal, allowed, title, content, client, ready, tags):
+    names = store.goal_model_names(goal.get("score_model"))
     targets = _targets_for(ready, names)
     if not targets:
         return {"status": "failed", "error": "找不到模型", "attributes": {}}
-    slots = {
-        "translate": goal["translate_prompt"],
-        "brief": goal["brief_prompt"],
-        "score": goal["score_prompt"],
-    }
-    prompt = compose_prompt(slots, tags)
-    return _analyze_item(config, prompt, title, content, client, targets, set(allowed))
-
-
-def _as_tag_ids(result: dict) -> dict:
-    tags = result.get("tags") or []
-    if tags and isinstance(tags[0], dict):
-        result = dict(result)
-        result["tags"] = [tag["id"] for tag in tags]
-    return result
-
-
-def _reusable(conn, item_id: int, goal: dict, allowed: list[str], country: str):
-    signature = _signature(goal, allowed)
-    for other in store.list_goals(conn):
-        if other["id"] == goal["id"]:
-            continue
-        if store.reading_status(conn, other["id"], item_id) != "ok":
-            continue
-        other_allowed = store.topic_ids_for_goal(conn, other)
-        if _signature(other, other_allowed) != signature:
-            continue
-        reading = store.get_reading(conn, other["id"], item_id)
-        if reading is None:
-            continue
-        return {
-            "status": "ok",
-            "title_zh": reading["title_zh"],
-            "title_en": reading["title_en"],
-            "summary_zh": reading["summary_zh"],
-            "summary_en": reading["summary_en"],
-            "score": reading["score"],
-            "reason": reading["reason"],
-            "model": reading["model"],
-            "country_code": country or "UN",
-            "tags": [tag["id"] for tag in reading["tags"]],
-            "attributes": {},
-        }
-    return None
+    prompt_text = (goal.get("score_prompt") or "").strip() or _factory_text(config, "score")
+    instruction = analyze.stage_instruction(prompt_text, "score", tags)
+    return _analyze_stage(
+        config, instruction, title, content, client, targets, set(allowed), "score"
+    )
 
 
 # 国家来自标题规则，写入 analyses.country_code。模型不判断国家。
-# 规则标签和模型解读都进 goal_readings，tag_source 区分 rule 和 model。
-# 尚无成功 analyses 时，先用一个没有地点限制的目标去填这行影子记录，再给其余目标写各自的阅读。
-# ready 和 targets 是带密钥的模型端点，不是目标任务。
+# 译文和要点一条新闻只写一次，放在 analyses。分数、理由和标签按目标任务写入 goal_readings。
+# ready 是带密钥的模型端点，不是目标任务。
 def _read_for_goals(
     config,
     conn,
@@ -374,65 +311,35 @@ def _read_for_goals(
     ready,
     topic_rows,
     now,
-    fallback_prompt,
 ):
+    country = ""
     row = conn.execute(
-        "SELECT status, country_code FROM analyses WHERE item_id = ?",
+        "SELECT country_code FROM analyses WHERE item_id = ?",
         (item_id,),
     ).fetchone()
-    known = row is not None and row["status"] == "ok"
-    country = (row["country_code"] if row is not None else "") or ""
-    cache: dict[tuple, dict] = {}
-
-    def obtain(goal):
-        allowed = store.topic_ids_for_goal(conn, goal)
-        signature = _signature(goal, allowed)
-        if signature in cache:
-            return cache[signature]
-        reused = _reusable(conn, item_id, goal, allowed, country or "UN")
-        if reused is not None:
-            cache[signature] = reused
-            return reused
-        tags = [tag for tag in topic_rows if tag["id"] in set(allowed)]
-        blank = not any(
-            goal[key] for key in ("translate_prompt", "brief_prompt", "score_prompt")
-        )
-        if blank and fallback_prompt:
-            result = _analyze_item(
-                config, fallback_prompt, title, content, client, ready, set(allowed)
-            )
-        else:
-            result = _interpret_goal(
-                config, goal, allowed, title, content, client, ready, tags
-            )
-        result = _as_tag_ids(result)
-        cache[signature] = result
-        return result
-
-    def keep(goal, result):
-        if result.get("status") == "ok" and not known:
-            store.save_analysis(conn, item_id, result, now)
-        store.save_goal_reading(conn, goal["id"], item_id, result, now)
-
-    if not known:
-        writer = next((goal for goal in pending if not goal["place_ids"]), pending[0])
-        result = obtain(writer)
-        if result.get("status") == "ok":
-            store.save_analysis(conn, item_id, result, now)
-            known = True
-            if store.place_matches(conn, writer, country):
-                store.save_goal_reading(conn, writer["id"], item_id, result, now)
-        else:
-            store.save_goal_reading(conn, writer["id"], item_id, result, now)
-        rest = [goal for goal in pending if goal["id"] != writer["id"]]
-    else:
-        rest = list(pending)
-    for goal in rest:
+    if row is not None:
+        country = row["country_code"] or ""
+    if not _translate_once(config, conn, item_id, title, content, client, ready, now):
+        failed = {"status": "failed", "error": "翻译没有写成", "attributes": {}}
+        for goal in pending:
+            if store.reading_status(conn, goal["id"], item_id) == "ok":
+                continue
+            store.save_goal_reading(conn, goal["id"], item_id, failed, now)
+        return
+    for goal in pending:
         if store.reading_status(conn, goal["id"], item_id) == "ok":
             continue
         if not store.place_matches(conn, goal, country):
             continue
-        keep(goal, obtain(goal))
+        allowed = store.topic_ids_for_goal(conn, goal)
+        tags = [tag for tag in topic_rows if tag["id"] in set(allowed)]
+        store.save_goal_reading(
+            conn,
+            goal["id"],
+            item_id,
+            _score_goal(config, goal, allowed, title, content, client, ready, tags),
+            now,
+        )
 
 
 def execute(
@@ -450,12 +357,8 @@ def execute(
     should_stop=None,
 ) -> int:
     template_path = config.prompt_path.parent.parent / "templates" / "board.html"
-    if prompt_text is None:
-        if not config.prompt_path.is_file():
-            raise FileNotFoundError("prompt is missing")
-        prompt = config.prompt_path.read_text(encoding="utf-8")
-    else:
-        prompt = prompt_text
+    if prompt_text is None and not config.prompt_path.is_file():
+        raise FileNotFoundError("prompt is missing")
     if targets is None:
         key = str(environ.get(config.api_key_env, "") or "").strip()
         base = str(environ.get(config.base_url_env, "") or "").strip() or config.default_base_url
@@ -612,7 +515,6 @@ def execute(
                         ready,
                         topic_rows,
                         now,
-                        prompt,
                     )
                     handled += 1
                 if feed_paused:

@@ -58,7 +58,7 @@
 
 ## analyses
 
-一篇条目当前的解析结果。每个 `item_id` 至多一行。成功之后，只要 RSS 标题和规范链接没变，就不再覆盖。状态为 `failed` 或 `unconfigured` 时，下次轮询可以更新这一行。
+一篇新闻共用的地点和译文。每个 `item_id` 至多一行。标题和要点成功之后不再覆盖，也不按目标任务各存一份。分数和标签不写在这里。`score` 和 `reason` 是旧的整包解读留下的，阅读页不再读它们。
 
 | 列 | 类型 | 约束 | 含义 |
 |---|---|---|---|
@@ -69,8 +69,8 @@
 | title_en | TEXT | 可空 | 英文标题。新的成功结果必填。旧的成功结果可以留空 |
 | summary_zh | TEXT | 可空 | 中文要点速览。仅 `ok` 时必填 |
 | summary_en | TEXT | 可空 | 英文要点。新的成功结果必填。旧的成功结果可以留空 |
-| score | INTEGER | 可空 | 1 到 5。仅 `ok` 时必填 |
-| reason | TEXT | 可空 | 简短中文理由 |
+| score | INTEGER | 可空 | 旧解读留下的分数。新的译文不再写入。任务分数见 `goal_readings` |
+| reason | TEXT | 可空 | 旧解读留下的理由。新的译文不再写入 |
 | storage_positive | INTEGER | 可空 | 旧解析留下的布尔标记。新的成功结果不再写入。看板上的名称仍来自 `board.flag` |
 | attributes | TEXT | 非空，默认 `{}` | 一层 JSON 对象。新闻类型、省、市、区等扩展字段写在这里。事件标签不写在这里，见 `item_tags` |
 | model | TEXT | 可空 | 实际返回结果的模型 id |
@@ -188,21 +188,21 @@
 | score_prompt | TEXT | 非空，可为空串 | 评分提示词。分值仍是 1 到 5，尺度写在这段提示词里 |
 | read_with_model | INTEGER | 非空，默认 0 | 1 时才用模型阅读之后的新稿。已有任务升级时写成 0 |
 
-`default` 不能删除。三段模型都空着，或排出来的顺序相同，就合成一次请求。顺序不同时，按段调用再合并。某一段排了多个模型时，当前这个失败就换下一个。
+`default` 不能删除。译文和要点按出厂提示词一条新闻只请求一次，写进 `analyses`。评分按这个任务自己的提示词再请求一次，写进 `goal_readings`。任务指定了评分模型时，当前这个失败就换下一个。
 
 ## goal_readings
 
-一篇新闻在一个目标任务下的解读。每个 `(goal_id, item_id)` 至多一行。这一行已经是 `ok` 时不再覆盖。共用的 `analyses.status` 仍保护地点和旧稿。
+一篇新闻在一个目标任务下的分数、理由和标签。每个 `(goal_id, item_id)` 至多一行。这一行已经是 `ok` 时不再覆盖。标题和要点在 `analyses`，不从这一行再抄给别的任务。
 
 | 列 | 类型 | 约束 | 含义 |
 |---|---|---|---|
 | goal_id | TEXT | 主键之一，参照 goals.id | 目标任务 |
 | item_id | INTEGER | 主键之一，参照 items.id | 新闻 |
 | status | TEXT | 非空 | `ok`、`rule`、`failed`、`unconfigured`。`rule` 是命中词写的底，没有译文和分数 |
-| title_zh | TEXT | 可空 | 这个任务下的中文标题 |
-| title_en | TEXT | 可空 | 这个任务下的英文标题。旧的成功解读可以留空 |
-| summary_zh | TEXT | 可空 | 这个任务下的要点 |
-| summary_en | TEXT | 可空 | 这个任务下的英文要点。旧的成功解读可以留空 |
+| title_zh | TEXT | 可空 | 旧解读留下的中文标题。新的分数行可以留空，阅读用 `analyses` |
+| title_en | TEXT | 可空 | 旧解读留下的英文标题。新的分数行可以留空 |
+| summary_zh | TEXT | 可空 | 旧解读留下的要点。新的分数行可以留空 |
+| summary_en | TEXT | 可空 | 旧解读留下的英文要点。新的分数行可以留空 |
 | score | INTEGER | 可空 | 1 到 5 |
 | reason | TEXT | 可空 | 简短理由 |
 | model | TEXT | 非空，可为空串 | 实际用过的模型。分段时用逗号接起来 |

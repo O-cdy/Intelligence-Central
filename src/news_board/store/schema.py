@@ -332,7 +332,7 @@ def init_db(conn: sqlite3.Connection) -> None:
 
     国家来自标题规则，写在 analyses.country_code。模型不判断国家。
     规则标签和模型解读都进 goal_readings，tag_source 分别是 rule 和 model。
-    analyses 是还没有成功解读时留下的影子行，不是第二套产品。
+    analyses 保存这条新闻共用的译文。分数和标签留在目标任务上。
     """
     version = _stored_version(conn)
     if version not in (None, 1, 2, 3, 4, 5, 6, 7, 8):
@@ -345,9 +345,10 @@ def init_db(conn: sqlite3.Connection) -> None:
     _seed_tags(conn)
     _seed_indicators(conn)
     _seed_topic_terms(conn)
-    from .goals import _backfill_rule_readings, _ensure_default_goal
+    from .goals import _backfill_rule_readings, _ensure_default_goal, copy_shared_titles
 
     _ensure_default_goal(conn)
+    copy_shared_titles(conn)
     if version is None:
         conn.execute("INSERT INTO schema_meta(version) VALUES (8)")
     elif version < 8:
@@ -450,6 +451,47 @@ def _flag(value):
     if value is None:
         return None
     return int(bool(value))
+
+def save_translation(conn: sqlite3.Connection, item_id: int, result: dict, now: str) -> bool:
+    """Write the shared title and brief once. Does not touch score or tags."""
+    row = conn.execute(
+        "SELECT status, title_zh FROM analyses WHERE item_id = ?",
+        (item_id,),
+    ).fetchone()
+    if row is not None and row["status"] == "ok" and (row["title_zh"] or "").strip():
+        return False
+    fields = (
+        result.get("title_zh"),
+        result.get("title_en"),
+        result.get("summary_zh"),
+        result.get("summary_en"),
+        result.get("model"),
+        now,
+        item_id,
+    )
+    if row is None:
+        conn.execute(
+            """
+            INSERT INTO analyses(
+                item_id, status, country_code, title_zh, title_en, summary_zh, summary_en,
+                attributes, model, analyzed_at
+            ) VALUES (?, 'ok', 'UN', ?, ?, ?, ?, '{}', ?, ?)
+            """,
+            (item_id, *fields[:-1]),
+        )
+    else:
+        conn.execute(
+            """
+            UPDATE analyses SET
+                status = 'ok',
+                title_zh = ?, title_en = ?, summary_zh = ?, summary_en = ?,
+                model = ?, analyzed_at = ?
+            WHERE item_id = ?
+            """,
+            fields,
+        )
+    conn.commit()
+    return True
 
 def assign_country(conn: sqlite3.Connection, item_id: int, code: str, now: str) -> None:
     """Store the gazetteer country without touching a translation, score, or tag."""
@@ -666,8 +708,8 @@ def record_feed(
 def list_board_records(conn: sqlite3.Connection) -> list[dict]:
     """Rows for the reader.
 
-    国家在 analyses。默认任务已经成功的译文、分数和标签盖到这条记录上。
-    每个目标任务的解读留在 readings 里。
+    国家、标题和要点在 analyses，全任务共用。
+    分数、理由和标签只留在 readings 里，不盖到这条记录上。
     """
     rows = conn.execute(
         """
@@ -694,21 +736,7 @@ def list_board_records(conn: sqlite3.Connection) -> list[dict]:
         record["tags"] = []
         records.append(record)
     if records:
-        marks = ",".join("?" for _ in records)
-        ids = [record["id"] for record in records]
         by_id = {record["id"]: record for record in records}
-        tag_rows = conn.execute(
-            f"""
-            SELECT item_tags.item_id, tags.id, tags.name
-            FROM item_tags
-            JOIN tags ON tags.id = item_tags.tag_id
-            WHERE item_tags.item_id IN ({marks})
-            ORDER BY tags.id
-            """,
-            tuple(ids),
-        ).fetchall()
-        for row in tag_rows:
-            by_id[int(row["item_id"])]["tags"].append({"id": row["id"], "name": row["name"]})
         _attach_places(conn, by_id)
         _attach_readings(conn, by_id)
     return records
@@ -773,18 +801,6 @@ def _attach_readings(conn: sqlite3.Connection, by_id: dict) -> None:
             "tags": tags.get((row["goal_id"], item_id), []),
         }
         by_id[item_id]["readings"][row["goal_id"]] = reading
-        if row["goal_id"] == DEFAULT_GOAL_ID and row["status"] == "ok":
-            by_id[item_id]["title_zh"] = reading["title_zh"]
-            by_id[item_id]["title_en"] = reading["title_en"]
-            by_id[item_id]["summary_zh"] = reading["summary_zh"]
-            by_id[item_id]["summary_en"] = reading["summary_en"]
-            by_id[item_id]["score"] = reading["score"]
-            by_id[item_id]["reason"] = reading["reason"]
-            by_id[item_id]["tags"] = list(reading["tags"])
-            by_id[item_id]["tag_source"] = reading["tag_source"]
-            by_id[item_id]["status"] = "ok"
-        elif row["goal_id"] == DEFAULT_GOAL_ID and not by_id[item_id].get("tag_source"):
-            by_id[item_id]["tag_source"] = reading["tag_source"]
 
 def _clean_id(value: str) -> str:
     text = str(value or "").strip()
