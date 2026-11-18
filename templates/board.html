@@ -66,8 +66,9 @@ try {
   #nav-collapse { margin-top:12px; height:36px; border:1px solid var(--line); background:transparent; border-radius:10px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
   #nav-collapse .icon-expand { display:none; }
   .multi-panel[hidden] { display:none; }
-  .layout-bar { display:flex; justify-content:flex-end; margin-top:8px; }
-  .layout-bar button { height:32px; padding:0 12px; border:1px solid var(--line); background:var(--input); border-radius:999px; cursor:pointer; color:var(--muted); font-size:13px; }
+  .filter-bar { display:flex; align-items:flex-end; gap:16px; margin:18px 0 16px; padding:14px 16px 12px; background:var(--card); border:1px solid var(--line); border-radius:16px; }
+  .layout-bar { display:flex; flex:none; align-self:flex-end; }
+  .layout-bar button { height:36px; padding:0 4px; border:0; background:transparent; cursor:pointer; color:var(--muted); font-size:13px; white-space:nowrap; }
   .board-grid { display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); gap:16px; margin-top:8px; align-items:start; }
   .board-card { position:relative; display:flex; flex-direction:column; min-width:0; background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
   .board-card[data-card="map"] { grid-column:span 8; height:460px; }
@@ -91,21 +92,20 @@ try {
   #world-map { width:100%; height:100%; min-height:180px; flex:1; display:block; background:var(--map); border-radius:10px; }
   #world-map .land { cursor:pointer; stroke:#e4d9c8; stroke-width:0.6; }
   #world-map .land.on { stroke:#9f3d2b; stroke-width:1.6; }
-  .map-note { margin:8px 2px 0; }
   .rank { margin-top:0; }
   .rank button { width:100%; display:flex; justify-content:space-between; margin-top:2px; height:32px; border:0; background:transparent; border-radius:8px; padding:0 8px; cursor:pointer; }
   .rank button.on { background:var(--nav-on); }
-  .filters { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:end; margin:14px 0 8px; }
-  .filters label, .filter-field { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:12px; min-width:148px; }
-  .filters select, .filters input[type=date], .multi-toggle { height:34px; border:1px solid var(--line); border-radius:8px; background:var(--input); padding:0 8px; }
+  .filters { flex:1; display:flex; flex-wrap:wrap; gap:12px 14px; align-items:flex-end; min-width:0; }
+  .filters label, .filter-field { display:flex; flex-direction:column; gap:6px; color:var(--muted); font-size:12px; min-width:0; flex:1 1 132px; max-width:196px; }
+  .filters select, .filters input[type=date], .multi-toggle { width:100%; height:36px; border:1px solid var(--line); border-radius:10px; background:var(--input); padding:0 10px; font-size:14px; }
   .multi { position:relative; }
   .multi-toggle { width:100%; text-align:left; cursor:pointer; color:var(--ink); font-size:14px; }
   .multi-panel { position:absolute; z-index:6; top:calc(100% + 4px); left:0; min-width:180px; max-height:240px; overflow:auto; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 8px; box-shadow:0 8px 24px rgba(44,40,36,.08); }
   .multi-panel label { min-width:0; color:var(--ink); font-size:14px; }
-  .check { flex-direction:row !important; align-items:center; min-width:0 !important; color:var(--ink); font-size:14px; gap:6px; height:34px; }
+  .check { flex:0 0 auto !important; max-width:none !important; flex-direction:row !important; align-items:center; min-width:0 !important; color:var(--ink); font-size:14px; gap:6px; height:36px; padding:0 2px; }
   .check input { width:auto; }
   .workspace { min-width:0; padding:28px 36px 48px; }
-  .top { display:flex; justify-content:space-between; gap:16px; align-items:flex-end; }
+  .top { display:flex; justify-content:space-between; gap:16px; align-items:center; }
   h1 { margin:0; font-size:28px; font-weight:600; letter-spacing:.02em; }
   .tools { display:flex; gap:8px; align-items:center; }
   .search { display:flex; align-items:center; gap:8px; height:36px; padding:0 12px; border:1px solid var(--line); border-radius:999px; background:var(--input); min-width:220px; }
@@ -114,10 +114,10 @@ try {
   .lang { display:flex; gap:2px; padding:4px; border-radius:999px; background:var(--chip); font-size:13px; font-weight:500; }
   .lang button { border:0; background:transparent; height:32px; border-radius:999px; padding:0 16px; cursor:pointer; }
   .lang button.on { background:var(--card); }
-  .time-field { position:relative; min-width:220px; }
-  .time-row { display:flex; gap:6px; align-items:center; }
-  .time-current { height:34px; display:inline-flex; align-items:center; padding:0 14px; border-radius:8px; background:var(--pill); color:var(--pill-ink); font-size:14px; }
-  .time-row button { height:34px; padding:0 14px; border:0; border-radius:8px; background:var(--chip); cursor:pointer; font-size:14px; }
+  .time-field { position:relative; flex:1.3 1 210px; max-width:280px; }
+  .time-row { display:flex; gap:8px; align-items:center; }
+  .time-current { flex:1; height:36px; display:inline-flex; align-items:center; padding:0 10px; border:1px solid var(--line); border-radius:10px; background:var(--input); color:var(--ink); font-size:14px; white-space:nowrap; }
+  .time-row button { height:36px; padding:0 12px; border:1px solid var(--line); border-radius:10px; background:var(--input); color:var(--ink); cursor:pointer; font-size:14px; flex:none; }
   .time-panel { position:absolute; z-index:6; top:calc(100% + 6px); left:0; width:240px; display:flex; flex-direction:column; gap:10px; padding:14px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 24px rgba(44,40,36,.08); }
   .time-panel[hidden] { display:none; }
   .time-panel strong { font-size:14px; color:var(--ink); }
@@ -191,6 +191,7 @@ try {
     .rail { position:static; height:auto; overflow:visible; border-right:0; border-bottom:1px solid var(--line); }
     #nav-collapse { display:none; }
     .workspace { padding:18px 16px 32px; }
+    .filter-bar { flex-direction:column; align-items:stretch; }
     .top { flex-direction:column; align-items:stretch; }
     .search { min-width:0; }
     .search input { width:100%; }
@@ -232,16 +233,15 @@ try {
   </aside>
   <div class="workspace">
     <header class="top">
-      <div>
-        <h1 id="view-heading" data-i18n="globalNews">全球新闻</h1>
-        <p class="quiet" id="view-note"></p>
-      </div>
+      <h1 id="view-heading" data-i18n="globalNews">全球新闻</h1>
       <div class="tools">
         <label class="search"><input id="query" type="search" data-i18n-placeholder="search" data-i18n-label="search" placeholder="搜索标题、摘要" aria-label="搜索标题、摘要"><kbd>/</kbd></label>
       </div>
     </header>
-    <div class="filters" id="filters"></div>
-    <div class="layout-bar"><button type="button" id="layout-reset" data-i18n="resetLayout">恢复布局</button></div>
+    <div class="filter-bar">
+      <div class="filters" id="filters"></div>
+      <div class="layout-bar"><button type="button" id="layout-reset" data-i18n="resetLayout">恢复布局</button></div>
+    </div>
     <div class="board-grid" id="board-grid">
       <section class="board-card" data-card="map">
         <header class="card-head"><span class="card-grip" aria-hidden="true">⋮⋮</span><span data-i18n="map">地图</span></header>
@@ -251,7 +251,6 @@ try {
             <div class="stat" id="flag-stat"><b id="flag-count">0%</b><span id="flag-label"></span></div>
           </div>
           <svg id="world-map" viewBox="0 0 960 460" role="img" data-i18n-label="worldMap" aria-label="世界地图"></svg>
-          <p class="quiet map-note" data-i18n="mapNote">国界按当前结果着色。没有唯一国家的稿，以及欧盟，不画在地图上。</p>
         </div>
         <div class="resize-y" role="separator" aria-orientation="horizontal" data-i18n-label="resizeMapHeight" aria-label="调整地图高度"></div>
         <div class="resize-x" role="separator" aria-orientation="vertical" data-i18n-label="resizeMapWidth" aria-label="调整地图宽度"></div>
@@ -270,7 +269,6 @@ try {
         <div class="resize-x" role="separator" aria-orientation="vertical" data-i18n-label="resizeNewsWidth" aria-label="调整新闻宽度"></div>
       </section>
     </div>
-    <footer id="footer"></footer>
   </div>
 </div>
 <div class="modal" id="settings" hidden>
@@ -317,7 +315,6 @@ const COPY = {
     close: "关闭", search: "搜索标题、摘要", today: "今日", recent: "近{days}日", all: "全部",
     resetLayout: "恢复布局", map: "地图", ranking: "国家排行", newsCard: "新闻",
     currentCount: "当前条数", worldMap: "世界地图",
-    mapNote: "国界按当前结果着色。没有唯一国家的稿，以及欧盟，不画在地图上。",
     contentZh: "中文", contentEn: "英文", contentSrc: "原文",
     noEnglishTitle: "这条还没有英文", noEnglishBrief: "这条还没有英文要点", noChineseBrief: "这条还没有中文要点",
     allPlaces: "全部国家", noPlace: "无地点", eu: "欧盟", allOption: "全部",
@@ -325,11 +322,11 @@ const COPY = {
     region: "区域", tags: "标签", country: "国家", start: "开始", end: "结束",
     score: "分数", scoreAny: "不限", scoreExact: "{n} 分", scoreLeast: "{n} 分及以上",
     undated: "包含未注明日期", onlyFlag: "只看{label}", updated: "更新 {text}", updatedRaw: "最近更新 {text}",
-    itemNote: "{count} 条 · 卡片时间均为北京时间", empty: "当前筛选下没有新闻",
+    empty: "当前筛选下没有新闻",
     prev: "上一页", next: "下一页", page: "第 {page} / {pages} 页",
     undatedDay: "未注明日期", itemCount: "{count} 条", viewRecent: "全部动态",
     modelTag: "模型", ruleTag: "规则", unread: "未读完", partial: "正文未取到", sourceLink: "查看原文",
-    points: "{n} 分", failedFeeds: "本轮失败来源：", failed: "失败",
+    points: "{n} 分",
     collapseNav: "收起侧栏", expandNav: "展开侧栏", defaultGoal: "默认任务",
     newsType: "新闻类型", province: "省", city: "市", district: "区",
     asia: "亚洲", europe: "欧洲", africa: "非洲", northAmerica: "北美洲", southAmerica: "南美洲", oceania: "大洋洲",
@@ -346,7 +343,6 @@ const COPY = {
     close: "Close", search: "Search titles and briefs", today: "Today", recent: "Last {days} days", all: "All",
     resetLayout: "Reset layout", map: "Map", ranking: "Countries", newsCard: "News",
     currentCount: "Showing", worldMap: "World map",
-    mapNote: "Borders are colored by the current results. Stories without one country, and the EU, are not drawn.",
     contentZh: "Chinese", contentEn: "English", contentSrc: "Original",
     noEnglishTitle: "No English title yet", noEnglishBrief: "No English brief yet", noChineseBrief: "No Chinese brief yet",
     allPlaces: "All countries", noPlace: "No location", eu: "European Union", allOption: "All",
@@ -354,11 +350,11 @@ const COPY = {
     region: "Region", tags: "Tags", country: "Country", start: "Start", end: "End",
     score: "Score", scoreAny: "Any", scoreExact: "{n}", scoreLeast: "{n} and up",
     undated: "Include undated", onlyFlag: "Only {label}", updated: "Updated {text}", updatedRaw: "Updated {text}",
-    itemNote: "{count} items · times are Beijing time", empty: "No stories match these filters",
+    empty: "No stories match these filters",
     prev: "Previous", next: "Next", page: "{page} / {pages}",
     undatedDay: "Undated", itemCount: "{count} items", viewRecent: "Latest",
     modelTag: "Model", ruleTag: "Rule", unread: "Unread", partial: "Body missing", sourceLink: "Open original",
-    points: "{n}", failedFeeds: "Failed sources: ", failed: "failed",
+    points: "{n}",
     collapseNav: "Collapse sidebar", expandNav: "Expand sidebar", defaultGoal: "Default task",
     newsType: "News type", province: "Province", city: "City", district: "District",
     asia: "Asia", europe: "Europe", africa: "Africa", northAmerica: "North America", southAmerica: "South America", oceania: "Oceania",
@@ -871,7 +867,6 @@ function render() {
   const items = snapshot.items.map(withGoal).filter(visible);
   const storageCount = items.filter(item => item.storage_positive).length;
   document.getElementById("brand-mark").setAttribute("aria-label", t("productName"));
-  document.getElementById("view-note").textContent = tf("itemNote", { count: items.length });
   document.getElementById("count").textContent = String(items.length);
   document.getElementById("flag-stat").hidden = !snapshot.flag_label;
   document.getElementById("flag-label").textContent = snapshot.flag_label || "";
@@ -887,8 +882,6 @@ function render() {
   drawMap(items);
   drawRanking(items);
   drawList(items);
-  const failed = (snapshot.failed_feeds || []).map(feed => `${feed.name || feed.id}: ${feed.error || t("failed")}`);
-  document.getElementById("footer").textContent = failed.length ? t("failedFeeds") + failed.join("; ") : "";
 }
 
 function setNavCollapsed(collapsed) {
