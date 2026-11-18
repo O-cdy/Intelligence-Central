@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>News Central</title>
+<title>新闻中心</title>
 <script>
 try {
   var savedTheme = localStorage.getItem("news-board-theme");
   if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
     document.documentElement.setAttribute("data-theme", savedTheme);
   }
+  document.title = localStorage.getItem("news-board-ui-lang") === "en" ? "News Central" : "新闻中心";
 } catch (error) {}
 </script>
 <style>
@@ -52,7 +53,8 @@ try {
   .brand-copy span, .quiet { color:var(--muted); font-size:12px; }
   .nav-list { display:flex; flex-direction:column; gap:2px; flex:1; overflow:auto; }
   .nav-section { margin:8px 10px 4px; color:var(--muted); font-size:12px; }
-  .nav-list button { width:100%; display:flex; align-items:center; gap:8px; text-align:left; height:36px; border:0; background:transparent; border-radius:10px; padding:0 10px; cursor:pointer; }
+  .nav-list button { width:100%; display:flex; align-items:center; gap:8px; text-align:left; height:36px; border:0; background:transparent; border-radius:12px; padding:0 10px; cursor:pointer; }
+  .nav-short { display:none; }
   .nav-list button.on { background:var(--nav-on); }
   .rail-foot { display:flex; align-items:center; gap:8px; margin-top:10px; }
   .icon-btn, .theme button { border:0; background:transparent; color:var(--ink); cursor:pointer; }
@@ -154,15 +156,23 @@ try {
   .pager button:disabled { opacity:.45; cursor:default; }
   footer { color:var(--muted); font-size:12px; padding-top:18px; }
   @media (min-width: 901px) {
-    .shell.collapsed { grid-template-columns:72px minmax(0,1fr); }
-    .shell.collapsed .rail { padding-left:10px; padding-right:10px; }
-    .shell.collapsed .brand { justify-content:center; padding-left:0; padding-right:0; }
+    .shell.collapsed { grid-template-columns:76px minmax(0,1fr); }
+    .shell.collapsed .rail { padding:16px 8px 12px; align-items:center; }
+    .shell.collapsed .brand { justify-content:center; padding:0 0 12px; }
     .shell.collapsed .brand-copy,
     .shell.collapsed .nav-text,
     .shell.collapsed .nav-section { display:none; }
-    .shell.collapsed .nav-list button { justify-content:center; padding:0; }
-    .shell.collapsed .rail-foot { flex-direction:column; }
-    .shell.collapsed .theme { flex-direction:column; width:100%; }
+    .shell.collapsed .nav-short { display:block; font-size:11px; line-height:1.2; text-align:center; color:var(--muted); }
+    .shell.collapsed .mark { width:32px; height:32px; border:0; }
+    .shell.collapsed .nav-list { width:100%; align-items:stretch; }
+    .shell.collapsed .nav-list button { flex-direction:column; justify-content:center; height:auto; gap:4px; padding:10px 4px; text-align:center; }
+    .shell.collapsed .nav-list button.on .nav-short { color:var(--ink); }
+    .shell.collapsed .rail-foot { flex-direction:column; align-items:stretch; width:100%; gap:8px; }
+    .shell.collapsed .icon-btn { width:100%; height:auto; border:0; border-radius:12px; display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 4px; }
+    .shell.collapsed .icon-btn .nav-short { color:var(--muted); }
+    .shell.collapsed .theme { flex-direction:row; width:100%; }
+    .shell.collapsed .theme svg { width:15px; height:15px; }
+    .shell.collapsed #nav-collapse { border:0; background:transparent; }
     .shell.collapsed #nav-collapse .icon-collapse { display:none; }
     .shell.collapsed #nav-collapse .icon-expand { display:block; }
   }
@@ -190,18 +200,18 @@ try {
 <div class="shell">
   <aside class="rail">
     <div class="brand">
-      <span class="mark" id="brand-mark" role="img" aria-label="News Central"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v4h4"/><path d="M8 12h8M8 16h5"/></svg></span>
+      <span class="mark" id="brand-mark" role="img" aria-label="新闻中心"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v4h4"/><path d="M8 12h8M8 16h5"/></svg></span>
       <div class="brand-copy">
-        <strong id="board-title">News Central</strong>
+        <strong id="board-title">新闻中心</strong>
         <span id="updated"></span>
       </div>
     </div>
     <nav class="nav-list" id="modules">
       <p class="nav-section" data-i18n="sectionContent">内容</p>
-      <button type="button" id="nav-news" class="on" data-i18n-label="globalNews" aria-label="全球新闻"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.8 2.5 13.2 0 16M12 4c-2.5 2.8-2.5 13.2 0 16"/></svg><span class="nav-text" data-i18n="globalNews">全球新闻</span></button>
+      <button type="button" id="nav-news" class="on" data-i18n-label="globalNews" aria-label="全球新闻"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.8 2.5 13.2 0 16M12 4c-2.5 2.8-2.5 13.2 0 16"/></svg><span class="nav-text" data-i18n="globalNews">全球新闻</span><span class="nav-short" data-i18n="globalShort">全球</span></button>
     </nav>
     <div class="rail-foot">
-      <button type="button" class="icon-btn" id="open-settings" data-i18n-label="settings" aria-label="设置" title="设置"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg></button>
+      <button type="button" class="icon-btn" id="open-settings" data-i18n-label="settings" aria-label="设置" title="设置"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="nav-short" data-i18n="settings">设置</span></button>
       <div class="theme" id="theme" role="group" data-i18n-label="appearance" aria-label="外观">
         <button type="button" data-theme="system" class="on" data-i18n-label="themeSystem" aria-label="系统" title="系统"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button>
         <button type="button" data-theme="light" data-i18n-label="themeLight" aria-label="浅色" title="浅色"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg></button>
@@ -295,7 +305,8 @@ const TAG_EN = { extreme_weather: "Extreme weather", war: "War", geopolitics: "G
 const UI_KEY = "news-board-ui-lang";
 const COPY = {
   zh: {
-    sectionContent: "内容", globalNews: "全球新闻", settings: "设置", appearance: "外观",
+    productName: "新闻中心",
+    sectionContent: "内容", globalNews: "全球新闻", globalShort: "全球", settings: "设置", appearance: "外观",
     themeSystem: "系统", themeLight: "浅色", themeDark: "深色", general: "通用配置",
     uiLanguage: "语言", uiLanguageNote: "这是界面语言。新闻卡片上的中文、英文、原文只决定这条新闻怎么显示。",
     close: "关闭", search: "搜索标题、摘要", today: "今日", recent: "近{days}日", all: "全部",
@@ -322,7 +333,8 @@ const COPY = {
     weekSun: "星期日", weekMon: "星期一", weekTue: "星期二", weekWed: "星期三", weekThu: "星期四", weekFri: "星期五", weekSat: "星期六"
   },
   en: {
-    sectionContent: "Content", globalNews: "Global News", settings: "Settings", appearance: "Appearance",
+    productName: "News Central",
+    sectionContent: "Content", globalNews: "Global News", globalShort: "News", settings: "Settings", appearance: "Appearance",
     themeSystem: "System", themeLight: "Light", themeDark: "Dark", general: "General",
     uiLanguage: "Language", uiLanguageNote: "This is the interface language. Chinese, English, and Original on a news card only change how that story is shown.",
     close: "Close", search: "Search titles and briefs", today: "Today", recent: "Last {days} days", all: "All",
@@ -393,8 +405,9 @@ function applyChrome() {
     node.setAttribute("aria-label", label);
     if (node.hasAttribute("title")) node.title = label;
   });
-  document.title = "News Central";
-  document.getElementById("board-title").textContent = "News Central";
+  document.title = t("productName");
+  document.getElementById("board-title").textContent = t("productName");
+  document.getElementById("brand-mark").setAttribute("aria-label", t("productName"));
   document.querySelectorAll("#ui-lang [data-ui-lang]").forEach(button => {
     button.classList.toggle("on", button.dataset.uiLang === uiLang);
   });
@@ -828,7 +841,7 @@ function render() {
   setNavCollapsed(document.querySelector(".shell").classList.contains("collapsed"));
   const items = snapshot.items.map(withGoal).filter(visible);
   const storageCount = items.filter(item => item.storage_positive).length;
-  document.getElementById("brand-mark").setAttribute("aria-label", "News Central");
+  document.getElementById("brand-mark").setAttribute("aria-label", t("productName"));
   document.getElementById("view-heading").textContent = viewHeading();
   document.getElementById("view-note").textContent = tf("itemNote", { count: items.length });
   document.getElementById("count").textContent = String(items.length);
