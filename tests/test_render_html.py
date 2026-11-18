@@ -58,6 +58,8 @@ def test_board_contains_map_list_and_no_external_assets():
     assert 'class="day"' in html
     assert 'class="dot"' in html
     assert 'id="nav-geo"' not in html
+    assert 'data-card="feed"' in html
+    assert "恢复布局" in html
     assert "分布" not in html
     assert "查看原文" in html
     assert "停电" in html

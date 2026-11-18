@@ -25,19 +25,33 @@
   .nav-list button.on { background:#ebe4d6; }
   #nav-collapse { margin-top:12px; height:36px; border:1px solid var(--line); background:transparent; border-radius:10px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
   #nav-collapse .icon-expand { display:none; }
-  .geo { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(220px,.8fr); gap:16px; margin-top:8px; }
   .multi-panel[hidden] { display:none; }
-  #feed-view { margin-top:18px; }
-  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; }
+  .layout-bar { display:flex; justify-content:flex-end; margin-top:8px; }
+  .layout-bar button { height:32px; padding:0 12px; border:1px solid var(--line); background:#fff; border-radius:999px; cursor:pointer; color:var(--muted); font-size:13px; }
+  .board-grid { display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); gap:16px; margin-top:8px; align-items:start; }
+  .board-card { position:relative; display:flex; flex-direction:column; min-width:0; background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+  .board-card[data-card="map"] { grid-column:span 8; height:460px; }
+  .board-card[data-card="rank"] { grid-column:span 4; height:460px; }
+  .board-card[data-card="feed"] { grid-column:span 12; height:640px; }
+  .board-card.dragging { opacity:.55; pointer-events:none; }
+  .card-head { display:flex; align-items:center; gap:8px; height:40px; padding:0 14px; border-bottom:1px solid var(--line); cursor:grab; user-select:none; font-size:14px; font-weight:600; flex:none; }
+  .card-head:active { cursor:grabbing; }
+  .card-grip { color:var(--muted); letter-spacing:-1px; }
+  .card-body { flex:1; min-height:0; overflow:auto; padding:12px 14px 18px; }
+  .map-body { display:flex; flex-direction:column; }
+  .resize-y, .resize-x { position:absolute; z-index:2; touch-action:none; }
+  .resize-y { left:18px; right:18px; bottom:0; height:14px; cursor:ns-resize; }
+  .resize-x { top:40px; right:0; bottom:14px; width:14px; cursor:ew-resize; }
+  .resize-y::after { content:""; position:absolute; left:50%; bottom:4px; width:28px; height:3px; margin-left:-14px; border-radius:999px; background:#e4d9c8; }
+  .resize-x::after { content:""; position:absolute; top:50%; right:4px; width:3px; height:28px; margin-top:-14px; border-radius:999px; background:#e4d9c8; }
   .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
   .stat b { display:block; font-size:22px; font-weight:600; }
   .stat span { color:var(--muted); font-size:12px; }
-  #world-map { width:100%; height:auto; display:block; background:#d5e3ea; border-radius:10px; }
+  #world-map { width:100%; height:100%; min-height:180px; flex:1; display:block; background:#d5e3ea; border-radius:10px; }
   #world-map .land { cursor:pointer; stroke:#e4d9c8; stroke-width:0.6; }
   #world-map .land.on { stroke:#9f3d2b; stroke-width:1.6; }
   .map-note { margin:8px 2px 0; }
-  .rank { margin-top:10px; }
-  .rank strong { font-size:13px; }
+  .rank { margin-top:0; }
   .rank button { width:100%; display:flex; justify-content:space-between; margin-top:2px; height:32px; border:0; background:transparent; border-radius:8px; padding:0 8px; cursor:pointer; }
   .filters { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:end; margin:14px 0 8px; }
   .filters label, .filter-field { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:12px; min-width:148px; }
@@ -84,7 +98,7 @@
   a.cta { color:var(--accent); text-decoration:none; font-size:14px; }
   .card-actions { margin-top:8px; }
   .empty { color:var(--muted); }
-  .pager { display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:16px; }
+  .pager { display:flex; gap:8px; align-items:center; justify-content:flex-end; padding:0 14px 12px; flex:none; }
   .pager button { height:32px; padding:0 12px; border:1px solid var(--line); background:#fff; border-radius:999px; cursor:pointer; }
   .pager button:disabled { opacity:.45; cursor:default; }
   footer { color:var(--muted); font-size:12px; padding-top:18px; }
@@ -108,7 +122,10 @@
     .search input { width:100%; }
     .day { grid-template-columns:1fr; gap:4px; }
     .day-mark { padding-top:0; }
-    .geo { grid-template-columns:1fr; }
+    .board-grid { grid-template-columns:1fr; }
+    .board-card { grid-column:auto !important; height:auto !important; min-height:280px; }
+    .resize-x, .resize-y, .card-grip, .layout-bar { display:none; }
+    .card-head { cursor:default; }
     .nav-list { flex-direction:row; flex-wrap:wrap; flex:none; overflow:visible; }
     .nav-list button { width:auto; }
   }
@@ -149,21 +166,35 @@
       <button type="button" data-range="all">全部</button>
     </div>
     <div class="filters" id="filters"></div>
-    <section class="geo" id="geo-view">
-      <div class="panel">
-        <div class="stats">
-          <div class="stat"><b id="count">0</b><span>当前条数</span></div>
-          <div class="stat" id="flag-stat"><b id="flag-count">0%</b><span id="flag-label"></span></div>
+    <div class="layout-bar"><button type="button" id="layout-reset">恢复布局</button></div>
+    <div class="board-grid" id="board-grid">
+      <section class="board-card" data-card="map">
+        <header class="card-head"><span class="card-grip" aria-hidden="true">⋮⋮</span>地图</header>
+        <div class="card-body map-body">
+          <div class="stats">
+            <div class="stat"><b id="count">0</b><span>当前条数</span></div>
+            <div class="stat" id="flag-stat"><b id="flag-count">0%</b><span id="flag-label"></span></div>
+          </div>
+          <svg id="world-map" viewBox="0 0 960 460" role="img" aria-label="世界地图"></svg>
+          <p class="quiet map-note">国界按当前结果着色。没有唯一国家的稿，以及欧盟，不画在地图上。</p>
         </div>
-        <svg id="world-map" viewBox="0 0 960 460" role="img" aria-label="世界地图"></svg>
-        <p class="quiet map-note">国界按当前结果着色。没有唯一国家的稿，以及欧盟，不画在地图上。</p>
-      </div>
-      <div class="panel rank" id="ranking"></div>
-    </section>
-    <section id="feed-view">
-      <div id="list"></div>
-      <div class="pager" id="pager"></div>
-    </section>
+        <div class="resize-y" role="separator" aria-orientation="horizontal" aria-label="调整地图高度"></div>
+        <div class="resize-x" role="separator" aria-orientation="vertical" aria-label="调整地图宽度"></div>
+      </section>
+      <section class="board-card" data-card="rank">
+        <header class="card-head"><span class="card-grip" aria-hidden="true">⋮⋮</span>国家排行</header>
+        <div class="card-body rank" id="ranking"></div>
+        <div class="resize-y" role="separator" aria-orientation="horizontal" aria-label="调整排行高度"></div>
+        <div class="resize-x" role="separator" aria-orientation="vertical" aria-label="调整排行宽度"></div>
+      </section>
+      <section class="board-card" data-card="feed">
+        <header class="card-head"><span class="card-grip" aria-hidden="true">⋮⋮</span>新闻</header>
+        <div class="card-body" id="list"></div>
+        <div class="pager" id="pager"></div>
+        <div class="resize-y" role="separator" aria-orientation="horizontal" aria-label="调整新闻高度"></div>
+        <div class="resize-x" role="separator" aria-orientation="vertical" aria-label="调整新闻宽度"></div>
+      </section>
+    </div>
     <footer id="footer"></footer>
   </div>
 </div>
@@ -468,7 +499,7 @@ function drawRanking(items) {
     counts.set(item.country_code, row);
   });
   const rows = [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 10);
-  document.getElementById("ranking").innerHTML = `<strong>国家排行</strong>` + rows.map(row =>
+  document.getElementById("ranking").innerHTML = rows.map(row =>
     `<button type="button" data-country="${escapeAttr(row.code)}"><span>${escapeHtml(row.name)}</span><span>${row.count}</span></button>`
   ).join("");
   document.querySelectorAll("#ranking button").forEach(button => button.onclick = () => {
@@ -634,6 +665,117 @@ document.addEventListener("keydown", event => {
   }
 });
 
+const CARD_KEY = "news-board-cards";
+const CARD_ORDER = ["map", "rank", "feed"];
+const CARD_DEFAULTS = { map: { span: 8, height: 460 }, rank: { span: 4, height: 460 }, feed: { span: 12, height: 640 } };
+
+function readLayout() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CARD_KEY) || "");
+    if (!saved || !Array.isArray(saved.order) || !saved.cards) return null;
+    return saved;
+  } catch (error) {
+    return null;
+  }
+}
+
+function applyLayout() {
+  const grid = document.getElementById("board-grid");
+  const saved = readLayout();
+  const known = CARD_ORDER.filter(id => grid.querySelector(`[data-card="${id}"]`));
+  const order = saved ? saved.order.filter(id => known.includes(id)) : [];
+  known.forEach(id => { if (!order.includes(id)) order.push(id); });
+  order.forEach(id => {
+    const card = grid.querySelector(`[data-card="${id}"]`);
+    grid.appendChild(card);
+    const spec = (saved && saved.cards && saved.cards[id]) || CARD_DEFAULTS[id];
+    const span = Math.min(12, Math.max(3, Number(spec.span) || CARD_DEFAULTS[id].span));
+    const height = Math.min(1200, Math.max(180, Number(spec.height) || CARD_DEFAULTS[id].height));
+    card.dataset.span = String(span);
+    card.style.gridColumn = `span ${span}`;
+    card.style.height = height + "px";
+  });
+}
+
+function saveLayout() {
+  const cards = {};
+  const order = [];
+  document.querySelectorAll("#board-grid .board-card").forEach(card => {
+    order.push(card.dataset.card);
+    cards[card.dataset.card] = { span: Number(card.dataset.span), height: card.offsetHeight };
+  });
+  try { localStorage.setItem(CARD_KEY, JSON.stringify({ order, cards })); }
+  catch (error) { /* 记不住时这次拖动仍然有效 */ }
+}
+
+function bindCards() {
+  const grid = document.getElementById("board-grid");
+  let drag = null;
+  let resize = null;
+  const narrow = () => window.matchMedia("(max-width: 900px)").matches;
+  grid.querySelectorAll(".card-head").forEach(head => {
+    head.addEventListener("pointerdown", event => {
+      if (narrow() || event.button !== 0) return;
+      drag = { card: head.closest(".board-card"), pointer: event.pointerId };
+      drag.card.classList.add("dragging");
+      head.setPointerCapture(event.pointerId);
+    });
+    head.addEventListener("pointermove", event => {
+      if (!drag || drag.pointer !== event.pointerId) return;
+      const under = document.elementFromPoint(event.clientX, event.clientY);
+      const target = under && under.closest(".board-card");
+      if (!target || target === drag.card) return;
+      const box = target.getBoundingClientRect();
+      const before = event.clientY < box.top + box.height / 2;
+      grid.insertBefore(drag.card, before ? target : target.nextSibling);
+    });
+    head.addEventListener("pointerup", event => {
+      if (!drag || drag.pointer !== event.pointerId) return;
+      drag.card.classList.remove("dragging");
+      drag = null;
+      saveLayout();
+    });
+  });
+  function startResize(event, axis) {
+    if (narrow() || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const card = event.currentTarget.closest(".board-card");
+    resize = {
+      axis, card, pointer: event.pointerId,
+      startY: event.clientY, height: card.offsetHeight,
+      left: card.getBoundingClientRect().left,
+      col: grid.getBoundingClientRect().width / 12
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  grid.querySelectorAll(".resize-y").forEach(handle => handle.addEventListener("pointerdown", event => startResize(event, "y")));
+  grid.querySelectorAll(".resize-x").forEach(handle => handle.addEventListener("pointerdown", event => startResize(event, "x")));
+  window.addEventListener("pointermove", event => {
+    if (!resize || resize.pointer !== event.pointerId) return;
+    if (resize.axis === "y") {
+      const height = Math.min(1200, Math.max(180, resize.height + event.clientY - resize.startY));
+      resize.card.style.height = height + "px";
+      return;
+    }
+    const span = Math.min(12, Math.max(3, Math.round((event.clientX - resize.left) / resize.col)));
+    resize.card.dataset.span = String(span);
+    resize.card.style.gridColumn = `span ${span}`;
+  });
+  window.addEventListener("pointerup", event => {
+    if (!resize || resize.pointer !== event.pointerId) return;
+    resize = null;
+    saveLayout();
+  });
+  document.getElementById("layout-reset").onclick = () => {
+    try { localStorage.removeItem(CARD_KEY); } catch (error) { /* 清不掉时仍恢复这一次 */ }
+    CARD_ORDER.forEach(id => grid.appendChild(grid.querySelector(`[data-card="${id}"]`)));
+    applyLayout();
+  };
+}
+
+applyLayout();
+bindCards();
 readHash();
 render();
 </script>
