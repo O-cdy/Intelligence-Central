@@ -61,8 +61,16 @@ try {
   .nav-dot { width:7px; height:7px; border-radius:50%; background:var(--accent); margin-left:auto; flex:none; }
   .nav-dot[hidden] { display:none; }
   .shell.collapsed .nav-dot { position:absolute; top:6px; right:8px; margin:0; }
-  .log-view { display:flex; flex-direction:column; gap:18px; min-width:0; max-width:760px; }
+  .log-view { min-width:0; max-width:1020px; }
   .log-view[hidden] { display:none; }
+  .log-layout { display:grid; grid-template-columns:minmax(0,760px) 228px; justify-content:start; gap:18px; align-items:start; }
+  .log-main, .log-month-block, .log-side { display:flex; flex-direction:column; gap:18px; min-width:0; }
+  .log-side { gap:16px; position:sticky; top:18px; }
+  .log-side-card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 10px 10px; }
+  .log-side-card h2 { margin:0 8px 8px; font-size:14px; line-height:1.4; font-weight:650; letter-spacing:0; }
+  .log-side button { width:100%; display:flex; align-items:center; gap:8px; height:36px; border:0; background:transparent; border-radius:10px; padding:0 10px; text-align:left; }
+  .log-side button.on { background:var(--chip); }
+  .log-side .count { margin-left:auto; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
   .log-feature, .log-day { background:var(--card); border:1px solid var(--line); border-radius:18px; }
   .log-feature { padding:28px 32px 32px; }
   .log-feature-head { display:flex; align-items:center; justify-content:space-between; gap:16px; }
@@ -84,6 +92,7 @@ try {
   .log-kind { display:flex; align-items:center; gap:6px; }
   .log-item h2 { margin:6px 0 0; font-size:18px; line-height:1.45; letter-spacing:0; }
   .kind-dot { width:7px; height:7px; border-radius:50%; display:inline-block; flex:none; }
+  .kind-all { background:var(--ink); }
   .kind-update { background:var(--accent); }
   .kind-tune { background:var(--ok); }
   .kind-note { background:var(--warn); }
@@ -241,6 +250,8 @@ try {
     .resize-x, .resize-y, .card-grip, .layout-bar { display:none; }
     .card-head { cursor:default; }
     .log-view { max-width:none; }
+    .log-layout { grid-template-columns:1fr; }
+    .log-side { position:static; }
     .log-feature { padding:22px 18px 24px; }
     .log-feature h2 { font-size:22px; }
     .log-feature-head { flex-wrap:wrap; }
@@ -355,6 +366,9 @@ const WORLD = JSON.parse(document.getElementById("world-map-data").textContent);
 const changelog = JSON.parse(document.getElementById("changelog-data").textContent);
 const CHANGE_SEEN = "news-board-changelog-seen";
 const KIND_KEY = { "更新": "kindUpdate", "优化": "kindTune", "公告": "kindNote", "下线": "kindGone" };
+const LOG_KINDS = ["更新", "优化", "公告", "下线"];
+const LOG_KIND_HASH = { update: "更新", tune: "优化", note: "公告", gone: "下线" };
+const LOG_KIND_CODE = { "更新": "update", "优化": "tune", "公告": "note", "下线": "gone" };
 const KIND_CLASS = { "更新": "kind-update", "优化": "kind-tune", "公告": "kind-note", "下线": "kind-gone" };
 const CONTINENTS = ["亚洲", "欧洲", "非洲", "北美洲", "南美洲", "大洋洲", "无地点"];
 const CONTINENT_KEY = { "亚洲": "asia", "欧洲": "europe", "非洲": "africa", "北美洲": "northAmerica", "南美洲": "southAmerica", "大洋洲": "oceania", "无地点": "noPlace" };
@@ -369,6 +383,7 @@ const COPY = {
     sectionContent: "内容", sectionMore: "更多", globalNews: "全球新闻", globalShort: "全球",
     changelog: "更新日志", changelogShort: "日志", majorUpdate: "重大更新",
     kindUpdate: "更新", kindTune: "优化", kindNote: "公告", kindGone: "下线",
+    byType: "按类型看", byMonth: "按月份", allKinds: "全部", emptyLog: "这一类还没有记录",
     settings: "设置", appearance: "外观",
     themeSystem: "系统", themeLight: "浅色", themeDark: "深色", general: "通用配置",
     uiLanguage: "语言", uiLanguageNote: "这是界面语言。新闻卡片上的中文、英文、原文只决定这条新闻怎么显示。",
@@ -400,6 +415,7 @@ const COPY = {
     sectionContent: "Content", sectionMore: "More", globalNews: "Global News", globalShort: "News",
     changelog: "Changelog", changelogShort: "Log", majorUpdate: "Major update",
     kindUpdate: "Update", kindTune: "Improvement", kindNote: "Notice", kindGone: "Removed",
+    byType: "By type", byMonth: "By month", allKinds: "All", emptyLog: "Nothing in this type",
     settings: "Settings", appearance: "Appearance",
     themeSystem: "System", themeLight: "Light", themeDark: "Dark", general: "General",
     uiLanguage: "Language", uiLanguageNote: "This is the interface language. Chinese, English, and Original on a news card only change how that story is shown.",
@@ -496,7 +512,8 @@ const state = {
   page: 1,
   timeOpen: false,
   timeMenu: false,
-  view: "news"
+  view: "news",
+  logKind: ""
 };
 
 function readHash() {
@@ -516,6 +533,7 @@ function readHash() {
   state.goal = params.get("goal") || "";
   state.page = Number(params.get("page") || "1") || 1;
   state.view = params.get("view") === "log" ? "log" : "news";
+  state.logKind = LOG_KIND_HASH[params.get("ckind")] || "";
   state.attributes = {};
   (snapshot.attribute_filters || []).forEach(key => {
     state.attributes[key] = params.get("attr_" + key) || "";
@@ -538,6 +556,7 @@ function writeHash() {
   if (state.goal) params.set("goal", state.goal);
   if (state.page > 1) params.set("page", String(state.page));
   if (state.view === "log") params.set("view", "log");
+  if (state.logKind && LOG_KIND_CODE[state.logKind]) params.set("ckind", LOG_KIND_CODE[state.logKind]);
   Object.keys(state.attributes).forEach(key => {
     if (state.attributes[key]) params.set("attr_" + key, state.attributes[key]);
   });
@@ -1030,9 +1049,18 @@ function logRow(item) {
   const label = t(KIND_KEY[item.kind] || "kindNote");
   return `<article class="log-item"><div class="log-meta"><time>${escapeHtml(item.time || "")}</time></div><div><div class="log-kind"><span class="kind-dot ${kind}" aria-hidden="true"></span>${escapeHtml(label)}</div><h2>${escapeHtml(item.title || "")}</h2>${logParagraphs(item.body)}</div></article>`;
 }
-function drawLog() {
+function logMonthKey(date) {
+  return String(date || "").slice(0, 7);
+}
+function logMonthLabel(key) {
+  const parts = String(key).split("-").map(Number);
+  if (parts.length < 2 || parts.some(part => Number.isNaN(part))) return String(key || "");
+  if (uiLang === "en") return `${MONTHS[parts[1] - 1]} ${parts[0]}`;
+  return `${parts[0]}年${parts[1]}月`;
+}
+function logGroups(items) {
   const groups = [];
-  changelog.forEach(item => {
+  items.forEach(item => {
     let group = groups.find(entry => entry.date === item.date);
     if (!group) {
       group = { date: item.date, items: [] };
@@ -1040,12 +1068,42 @@ function drawLog() {
     }
     group.items.push(item);
   });
-  document.getElementById("log-view").innerHTML = groups.map(group => {
+  return groups;
+}
+function logMonths(items) {
+  const months = [];
+  items.forEach(item => {
+    const key = logMonthKey(item.date);
+    let row = months.find(entry => entry.key === key);
+    if (!row) {
+      row = { key, count: 0 };
+      months.push(row);
+    }
+    row.count += 1;
+  });
+  return months;
+}
+function drawLog() {
+  const picked = state.logKind ? changelog.filter(item => item.kind === state.logKind) : changelog.slice();
+  const seen = {};
+  const main = logGroups(picked).map(group => {
+    const month = logMonthKey(group.date);
+    const id = seen[month] ? "" : ` id="log-m-${month}"`;
+    seen[month] = true;
     const features = group.items.filter(item => Array.isArray(item.sections) && item.sections.length).map(logFeature).join("");
     const plain = group.items.filter(item => !Array.isArray(item.sections) || !item.sections.length);
     const card = plain.length ? `<section class="log-day">${logDayHead(group.date)}${plain.map(logRow).join("")}</section>` : "";
-    return features + card;
+    return `<div class="log-month-block"${id}>${features}${card}</div>`;
+  }).join("") || `<p class="empty">${escapeHtml(t("emptyLog"))}</p>`;
+  const counts = { all: changelog.length };
+  LOG_KINDS.forEach(kind => { counts[kind] = changelog.filter(item => item.kind === kind).length; });
+  const typeRows = [["all", "allKinds", "kind-all"]].concat(LOG_KINDS.map(kind => [kind, KIND_KEY[kind], KIND_CLASS[kind]])).map(([value, labelKey, dot]) => {
+    const selected = (state.logKind || "all") === value;
+    return `<button type="button" data-log-kind="${value}"${selected ? ' class="on"' : ""}><span class="kind-dot ${dot}" aria-hidden="true"></span><span>${escapeHtml(t(labelKey))}</span><span class="count">${counts[value]}</span></button>`;
   }).join("");
+  const monthRows = logMonths(picked).map(row => `<button type="button" data-log-month="${escapeAttr(row.key)}"><span>${escapeHtml(logMonthLabel(row.key))}</span><span class="count">${escapeHtml(tf("itemCount", { count: row.count }))}</span></button>`).join("");
+  const months = monthRows ? `<section class="log-side-card"><h2>${escapeHtml(t("byMonth"))}</h2>${monthRows}</section>` : "";
+  document.getElementById("log-view").innerHTML = `<div class="log-layout"><div class="log-main">${main}</div><aside class="log-side"><section class="log-side-card"><h2>${escapeHtml(t("byType"))}</h2>${typeRows}</section>${months}</aside></div>`;
 }
 
 function render() {
@@ -1097,6 +1155,19 @@ document.getElementById("nav-collapse").onclick = () => {
 };
 document.getElementById("nav-news").onclick = () => { state.view = "news"; render(); };
 document.getElementById("nav-log").onclick = () => { state.view = "log"; render(); };
+document.getElementById("log-view").addEventListener("click", event => {
+  const kindButton = event.target.closest("[data-log-kind]");
+  if (kindButton) {
+    const value = kindButton.dataset.logKind;
+    state.logKind = value && value !== "all" ? value : "";
+    render();
+    return;
+  }
+  const monthButton = event.target.closest("[data-log-month]");
+  if (!monthButton) return;
+  const node = document.getElementById("log-m-" + monthButton.dataset.logMonth);
+  if (node) node.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 try {
   if (localStorage.getItem("news-board-reader-nav") === "1") setNavCollapsed(true);
 } catch (error) { /* 读不到时保持展开 */ }
