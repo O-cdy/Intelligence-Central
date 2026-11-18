@@ -1,3 +1,16 @@
+2026-11-18T04:58:15Z
+
+## 变更
+- 文档改成现在的行为：定时在 overlay，目标任务在 SQLite，国家由标题规则写入 analyses，译文和分数在 goal_readings。ADR 只在文末补现状。
+- store.py 拆成 store 包里的 schema、goals、indicators。原来的导入路径不变。
+- 整段解析和分段解析共用一次模型请求和重试。轮询写入旁边注明影子行和模型端点。
+
+## 验证
+- `pytest -q`：99 passed。`ruff check src tests` 通过。
+- 临时库可以导入 init_db、list_goals、active_tags。没有打开正在使用的 board.sqlite。
+
+---
+
 2026-11-18T04:03:07Z
 
 ## 变更

@@ -203,7 +203,8 @@ def _selected_feeds(config: Config, goals: list[dict], only_feed_ids: set[str] |
     return selected
 
 
-def _analyze_stage(config, prompt, title, content, client, targets, allowed_tags, stage):
+def _ask_model(config, prompt, title, content, client, targets, parse):
+    """One request loop. parse reads either the whole reply or one stage."""
     messages = analyze.build_messages(prompt, title, content, config.max_chars)
     last_error = "no model"
     for target in targets:
@@ -240,11 +241,7 @@ def _analyze_stage(config, prompt, title, content, client, targets, allowed_tags
                 last_error = f"HTTP {status}"
                 break
             try:
-                parsed = analyze.parse_stage_text(
-                    analyze.content_from_response(body),
-                    stage,
-                    allowed_tags=allowed_tags,
-                )
+                parsed = parse(analyze.content_from_response(body))
             except analyze.AnalyzeError as exc:
                 last_error = str(exc)
                 break
@@ -254,53 +251,28 @@ def _analyze_stage(config, prompt, title, content, client, targets, allowed_tags
     return {"status": "failed", "error": last_error, "attributes": {}}
 
 
+def _analyze_stage(config, prompt, title, content, client, targets, allowed_tags, stage):
+    return _ask_model(
+        config,
+        prompt,
+        title,
+        content,
+        client,
+        targets,
+        lambda text: analyze.parse_stage_text(text, stage, allowed_tags=allowed_tags),
+    )
+
+
 def _analyze_item(config, prompt, title, content, client, targets, allowed_tags):
-    messages = analyze.build_messages(prompt, title, content, config.max_chars)
-    last_error = "no model"
-    for target in targets:
-        model = target["model"]
-        endpoint = str(target["base_url"]).rstrip("/") + "/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {target['api_key']}",
-            "Content-Type": "application/json",
-        }
-        attempts = int(target.get("retry_limit", config.retry_limit)) + 1
-        temperature = float(target.get("temperature", config.temperature))
-        max_tokens = int(target.get("max_tokens", config.max_tokens))
-        model_timeout = int(target.get("timeout_seconds", config.model_timeout_seconds))
-        for attempt in range(attempts):
-            payload = analyze.build_payload(model, messages, temperature, max_tokens)
-            data = json.dumps(payload).encode()
-            try:
-                status, body = client(
-                    "POST",
-                    endpoint,
-                    timeout=model_timeout,
-                    headers=headers,
-                    data=data,
-                )
-            except http.HttpFailure as exc:
-                last_error = str(exc)
-                if attempt + 1 < attempts:
-                    continue
-                break
-            if status == 429 and attempt + 1 < attempts:
-                last_error = "HTTP 429"
-                continue
-            if status != 200:
-                last_error = f"HTTP {status}"
-                break
-            try:
-                parsed = analyze.parse_model_text(
-                    analyze.content_from_response(body),
-                    allowed_tags=allowed_tags,
-                )
-            except analyze.AnalyzeError as exc:
-                last_error = str(exc)
-                break
-            parsed["model"] = model
-            return parsed
-    return {"status": "failed", "error": last_error, "attributes": {}}
+    return _ask_model(
+        config,
+        prompt,
+        title,
+        content,
+        client,
+        targets,
+        lambda text: analyze.parse_model_text(text, allowed_tags=allowed_tags),
+    )
 
 
 def _interpret_goal(config, goal, allowed, title, content, client, ready, tags):
@@ -383,6 +355,10 @@ def _reusable(conn, item_id: int, goal: dict, allowed: list[str], country: str):
     return None
 
 
+# 国家来自标题规则，写入 analyses.country_code。模型不判断国家。
+# 规则标签和模型解读都进 goal_readings，tag_source 区分 rule 和 model。
+# 尚无成功 analyses 时，先用一个没有地点限制的目标去填这行影子记录，再给其余目标写各自的阅读。
+# ready 和 targets 是带密钥的模型端点，不是目标任务。
 def _read_for_goals(
     config,
     conn,

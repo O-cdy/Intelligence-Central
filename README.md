@@ -18,3 +18,5 @@
 | [DEVLOG.md](DEVLOG.md) | 变更记录 |
 
 安装和测试见 [docs/development.md](docs/development.md)。
+
+出厂默认在 `config.yaml`。本机改过的源、定时计划和模型订阅在 overlay。目标任务和标签指标在 SQLite。定时任务只决定何时抓。界面上的「任务」是代码里的 `goal`，决定怎么解读。国家由标题规则写入 `analyses`。译文、分数和标签以 `goal_readings` 为准。模型默认关。
