@@ -6,13 +6,20 @@ from news_board.render import build_snapshot, in_default_range, to_snapshot_item
 
 def test_country_code_becomes_continent_and_chinese_name():
     item = to_snapshot_item(
-        {"country_code": "US", "status": "ok", "title_zh": "风暴", "title": "Storm"},
+        {
+            "country_code": "US",
+            "status": "ok",
+            "title_zh": "风暴",
+            "title_en": "Storm",
+            "title": "Storm",
+        },
         "Asia/Shanghai",
     )
     assert item["continent"] == "北美洲"
     assert item["country_name"] == "美国"
     assert item["title"] == "Storm"
     assert item["title_zh"] == "风暴"
+    assert item["title_en"] == "Storm"
 
 
 def test_known_regions_are_named_and_unknown_codes_stay_unresolved():
@@ -37,7 +44,9 @@ def test_missing_country_stays_unresolved():
     assert item["country_name"] == "无地点"
     assert item["title"] == "RSS title"
     assert item["title_zh"] == ""
+    assert item["title_en"] == ""
     assert item["summary_zh"] == ""
+    assert item["summary_en"] == ""
 
 
 def test_attributes_pass_through_without_becoming_columns():

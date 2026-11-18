@@ -9,7 +9,7 @@
 - 时间存 UTC，格式 `YYYY-MM-DDTHH:MM:SSZ`。页面上的北京时间由界面换算，不入库。配置里的 `Asia/Shanghai` 就是北京时间。
 - 布尔值用整数，0 为否，1 为是。
 - 主键为整数时由数据库自增。源的主键用稳定的文本 id。
-- 当前结构版本写入 `schema_meta.version`，现在是第 6 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的译文、分数和标签。第 5 版打开时，用 RSS 标题对名录重写每条 `country_code`：唯一命中写成该代码，否则写成 `UN`。不调用模型，不改译文、分数和标签。第 6 版给任务加上 `read_with_model`，已有任务写成关闭；给主题加上命中词，空着的才写入 `data/topic-terms.json`；给解读加上 `tag_source`。已经成功的解读标成 `model`，不改译文、分数和标签。还没有成功解析的稿子按标题写一条 `rule` 阅读。然后写成第 6 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
+- 当前结构版本写入 `schema_meta.version`，现在是第 7 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的译文、分数和标签。第 5 版打开时，用 RSS 标题对名录重写每条 `country_code`：唯一命中写成该代码，否则写成 `UN`。不调用模型，不改译文、分数和标签。第 6 版给任务加上 `read_with_model`，已有任务写成关闭；给主题加上命中词，空着的才写入 `data/topic-terms.json`；给解读加上 `tag_source`。已经成功的解读标成 `model`，不改译文、分数和标签。还没有成功解析的稿子按标题写一条 `rule` 阅读。然后写成第 6 版。第 7 版给共用解析和任务解读加上可空的 `title_en`、`summary_en`。已经成功的解读不重算，缺英文的稿子留空，等以后的新稿在任务打开模型时再写。不改已有译文、分数、标签和模型开关。然后写成第 7 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
 
 ## schema_meta
 
@@ -65,7 +65,9 @@
 | status | TEXT | 非空 | `ok`、`failed`、`unconfigured` |
 | country_code | TEXT | 可空 | 两位国家代码、`EU` 或 `UN`。只来自标题名录的唯一命中，确定不了是 `UN`。模型不写这一列。一篇新闻只存一份 |
 | title_zh | TEXT | 可空 | 中文标题。仅 `ok` 时必填 |
+| title_en | TEXT | 可空 | 英文标题。新的成功结果必填。旧的成功结果可以留空 |
 | summary_zh | TEXT | 可空 | 中文要点速览。仅 `ok` 时必填 |
+| summary_en | TEXT | 可空 | 英文要点。新的成功结果必填。旧的成功结果可以留空 |
 | score | INTEGER | 可空 | 1 到 5。仅 `ok` 时必填 |
 | reason | TEXT | 可空 | 简短中文理由 |
 | storage_positive | INTEGER | 可空 | 旧解析留下的布尔标记。新的成功结果不再写入。看板上的名称仍来自 `board.flag` |
@@ -197,7 +199,9 @@
 | item_id | INTEGER | 主键之一，参照 items.id | 新闻 |
 | status | TEXT | 非空 | `ok`、`rule`、`failed`、`unconfigured`。`rule` 是命中词写的底，没有译文和分数 |
 | title_zh | TEXT | 可空 | 这个任务下的中文标题 |
+| title_en | TEXT | 可空 | 这个任务下的英文标题。旧的成功解读可以留空 |
 | summary_zh | TEXT | 可空 | 这个任务下的要点 |
+| summary_en | TEXT | 可空 | 这个任务下的英文要点。旧的成功解读可以留空 |
 | score | INTEGER | 可空 | 1 到 5 |
 | reason | TEXT | 可空 | 简短理由 |
 | model | TEXT | 非空，可为空串 | 实际用过的模型。分段时用逗号接起来 |

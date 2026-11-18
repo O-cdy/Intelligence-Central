@@ -370,7 +370,9 @@ def _reusable(conn, item_id: int, goal: dict, allowed: list[str], country: str):
         return {
             "status": "ok",
             "title_zh": reading["title_zh"],
+            "title_en": reading["title_en"],
             "summary_zh": reading["summary_zh"],
+            "summary_en": reading["summary_en"],
             "score": reading["score"],
             "reason": reading["reason"],
             "model": reading["model"],

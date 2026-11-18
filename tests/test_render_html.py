@@ -66,7 +66,10 @@ def test_board_contains_map_list_and_no_external_assets():
     assert 'id="goal"' in html
     assert 'id="continent"' in html
     assert 'id="tag-filter"' in html
-    assert "译文" in html
+    assert 'data-lang="zh"' in html
+    assert 'data-lang="en"' in html
+    assert 'data-lang="src"' in html
+    assert "这条还没有英文" in html
     assert "新闻日报" in html
     assert "上一页" in html
     assert "下一页" in html

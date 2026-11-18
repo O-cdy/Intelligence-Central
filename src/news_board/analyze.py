@@ -6,7 +6,7 @@ import json
 
 from .tags import SEED_TAGS
 
-_REQUIRED = ("title_zh", "summary_zh", "score", "tags")
+_REQUIRED = ("title_zh", "title_en", "summary_zh", "summary_en", "score", "tags")
 _ALLOWED = set(_REQUIRED) | {"reason", "attributes"}
 _SEED_TAG_IDS = {tag["id"] for tag in SEED_TAGS}
 
@@ -30,8 +30,11 @@ def compose_prompt(slots: dict[str, str], tags: list[dict] | None = None) -> str
     else:
         parts.append("- （当前没有在用标签，tags 必须是空数组）")
     parts.append("")
-    parts.append("字段只能是 title_zh、summary_zh、score、reason、tags。")
-    parts.append("title_zh 来自翻译，summary_zh 来自要点速览。")
+    parts.append("字段只能是 title_zh、title_en、summary_zh、summary_en、score、reason、tags。")
+    parts.append("title_zh 和 summary_zh 是中文。title_en 和 summary_en 是英文。")
+    parts.append("原文已经是中文时，中文字段沿用原意，英文字段译成英文。")
+    parts.append("原文已经是英文时，英文字段沿用原意，中文字段译成中文。")
+    parts.append("原文是其他语言时，中文和英文都要翻译，不要把原文照抄进这两个字段。")
     parts.append("不要判断国家，也不要输出 country_code。")
     parts.append("")
     parts.append("标题：")
@@ -138,7 +141,7 @@ def parse_model_text(text: str, *, allowed_tags: set[str] | None = None) -> dict
     missing = [key for key in _REQUIRED if key not in data]
     if missing:
         raise AnalyzeError(f"missing field: {missing[0]}")
-    for key in ("title_zh", "summary_zh"):
+    for key in ("title_zh", "title_en", "summary_zh", "summary_en"):
         if not isinstance(data[key], str) or not data[key].strip():
             raise AnalyzeError(f"{key} must be a non-empty string")
     score = data["score"]
@@ -152,7 +155,9 @@ def parse_model_text(text: str, *, allowed_tags: set[str] | None = None) -> dict
     return {
         "status": "ok",
         "title_zh": data["title_zh"].strip(),
+        "title_en": data["title_en"].strip(),
         "summary_zh": data["summary_zh"].strip(),
+        "summary_en": data["summary_en"].strip(),
         "score": score,
         "reason": reason,
         "tags": _tags(data["tags"], allowed),
@@ -165,14 +170,20 @@ def parse_stage_text(text: str, stage: str, *, allowed_tags: set[str] | None = N
     data = _object_from_text(text or "")
     if stage == "translate":
         title = data.get("title_zh")
+        title_en = data.get("title_en")
         if not isinstance(title, str) or not title.strip():
             raise AnalyzeError("title_zh must be a non-empty string")
-        return {"title_zh": title.strip()}
+        if not isinstance(title_en, str) or not title_en.strip():
+            raise AnalyzeError("title_en must be a non-empty string")
+        return {"title_zh": title.strip(), "title_en": title_en.strip()}
     if stage == "brief":
         summary = data.get("summary_zh")
+        summary_en = data.get("summary_en")
         if not isinstance(summary, str) or not summary.strip():
             raise AnalyzeError("summary_zh must be a non-empty string")
-        return {"summary_zh": summary.strip()}
+        if not isinstance(summary_en, str) or not summary_en.strip():
+            raise AnalyzeError("summary_en must be a non-empty string")
+        return {"summary_zh": summary.strip(), "summary_en": summary_en.strip()}
     if stage != "score":
         raise AnalyzeError("unknown stage")
     data.pop("country_code", None)
@@ -194,9 +205,17 @@ def stage_instruction(slot: str, stage: str, tags: list[dict] | None = None) -> 
     catalog = list(SEED_TAGS if tags is None else tags)
     lines = [slot.strip(), ""]
     if stage == "translate":
-        lines.append("只输出一个 JSON 对象，字段只有 title_zh。")
+        lines.append("同时给出中文标题 title_zh 和英文标题 title_en。")
+        lines.append("原文已经是中文时，title_zh 用中文表述，title_en 译成英文。")
+        lines.append("原文已经是英文时，title_en 用英文表述，title_zh 译成中文。")
+        lines.append("原文是其他语言时，两个字段都是翻译，不要照抄原文。")
+        lines.append("只输出一个 JSON 对象，字段只有 title_zh、title_en。")
     elif stage == "brief":
-        lines.append("只输出一个 JSON 对象，字段只有 summary_zh。")
+        lines.append("同时给出中文要点 summary_zh 和英文要点 summary_en。")
+        lines.append("原文已经是中文时，summary_zh 用中文表述，summary_en 译成英文。")
+        lines.append("原文已经是英文时，summary_en 用英文表述，summary_zh 译成中文。")
+        lines.append("原文是其他语言时，两段都是翻译，不要照抄原文。")
+        lines.append("只输出一个 JSON 对象，字段只有 summary_zh、summary_en。")
     else:
         lines.append("只输出一个 JSON 对象，字段只有 score、reason、tags。")
         lines.append("不要判断国家，也不要输出 country_code。")

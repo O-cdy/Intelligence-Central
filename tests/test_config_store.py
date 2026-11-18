@@ -68,7 +68,7 @@ def test_same_canonical_url_does_not_duplicate_or_overwrite_success(tmp_path: Pa
     conn = connect(tmp_path / "board.sqlite")
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 6
+    assert version == 7
     sync_feeds(
         conn,
         [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
@@ -298,7 +298,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     )
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 6
+    assert version == 7
     run = conn.execute("SELECT * FROM poll_runs WHERE id = 4").fetchone()
     assert run["started_at"] == "2026-11-09T01:00:00Z"
     assert run["finished_at"] is None
@@ -309,7 +309,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     item = conn.execute("SELECT title FROM items").fetchone()
     assert item["title"] == "Storm"
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 6
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 7
     again = conn.execute("SELECT task_id, trigger FROM poll_runs WHERE id = 4").fetchone()
     assert again["task_id"] == ""
     assert again["trigger"] == ""
@@ -356,7 +356,7 @@ def test_version_2_upgrade_seeds_tags_without_retagging(tmp_path: Path):
     conn.execute("DELETE FROM item_tags")
     conn.commit()
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 6
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 7
     names = {row["name"] for row in conn.execute("SELECT name FROM tags")}
     assert names == {"极端天气", "战争", "地缘政治", "停电"}
     assert "利好储能" not in names
@@ -526,7 +526,7 @@ def test_version_5_backfill_rewrites_country_and_keeps_the_score(tmp_path: Path)
         "2026-11-09T01:00:00Z",
     )
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 6
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 7
     kept = conn.execute(
         "SELECT country_code, score, title_zh FROM analyses WHERE item_id = ?",
         (texas,),
@@ -632,7 +632,7 @@ def test_version_6_keeps_a_finished_reading_and_rules_the_rest(tmp_path: Path):
         "2026-11-09T02:00:00Z",
     )
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 6
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 7
     assert conn.execute("SELECT read_with_model FROM goals").fetchone()["read_with_model"] == 0
     kept = conn.execute(
         "SELECT status, score, title_zh, tag_source FROM goal_readings WHERE item_id = ?",

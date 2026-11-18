@@ -39,7 +39,9 @@ CREATE TABLE IF NOT EXISTS analyses (
     status TEXT NOT NULL,
     country_code TEXT,
     title_zh TEXT,
+    title_en TEXT,
     summary_zh TEXT,
+    summary_en TEXT,
     score INTEGER,
     reason TEXT,
     storage_positive INTEGER,
@@ -118,7 +120,9 @@ CREATE TABLE IF NOT EXISTS goal_readings (
     item_id INTEGER NOT NULL REFERENCES items(id),
     status TEXT NOT NULL,
     title_zh TEXT,
+    title_en TEXT,
     summary_zh TEXT,
+    summary_en TEXT,
     score INTEGER,
     reason TEXT,
     model TEXT,
@@ -265,9 +269,10 @@ def _copy_default_readings(conn: sqlite3.Connection) -> None:
     conn.execute(
         """
         INSERT INTO goal_readings(
-            goal_id, item_id, status, title_zh, summary_zh, score, reason, model, error, analyzed_at
+            goal_id, item_id, status, title_zh, title_en, summary_zh, summary_en,
+            score, reason, model, error, analyzed_at
         )
-        SELECT ?, item_id, status, title_zh, summary_zh, score, reason,
+        SELECT ?, item_id, status, title_zh, title_en, summary_zh, summary_en, score, reason,
                COALESCE(model, ''), COALESCE(error, ''), analyzed_at
         FROM analyses
         WHERE status = 'ok'
@@ -316,6 +321,15 @@ def _backfill_countries(conn: sqlite3.Connection, now: str) -> None:
 
 def _column_names(conn: sqlite3.Connection, table: str) -> set[str]:
     return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _ensure_v7_columns(conn: sqlite3.Connection) -> None:
+    for table in ("analyses", "goal_readings"):
+        names = _column_names(conn, table)
+        if "title_en" not in names:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN title_en TEXT")
+        if "summary_en" not in names:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN summary_en TEXT")
 
 
 def _ensure_v6_columns(conn: sqlite3.Connection) -> None:
@@ -399,26 +413,28 @@ def _backfill_rule_readings(conn: sqlite3.Connection, now: str) -> None:
 
 def init_db(conn: sqlite3.Connection) -> None:
     version = _stored_version(conn)
-    if version not in (None, 1, 2, 3, 4, 5, 6):
+    if version not in (None, 1, 2, 3, 4, 5, 6, 7):
         raise RuntimeError(f"unsupported schema version: {version}")
     conn.executescript(SCHEMA)
     _ensure_run_v2(conn)
     _ensure_v6_columns(conn)
+    _ensure_v7_columns(conn)
     _seed_tags(conn)
     _seed_indicators(conn)
     _seed_topic_terms(conn)
     _ensure_default_goal(conn)
     if version is None:
-        conn.execute("INSERT INTO schema_meta(version) VALUES (6)")
-    elif version < 6:
-        if version < 5:
-            _backfill_countries(conn, "1970-01-01T00:00:00Z")
-        conn.execute(
-            "UPDATE goal_readings SET tag_source = 'model' WHERE status = 'ok'"
-        )
-        conn.execute("UPDATE goals SET read_with_model = 0")
-        _backfill_rule_readings(conn, "1970-01-01T00:00:00Z")
-        conn.execute("UPDATE schema_meta SET version = 6")
+        conn.execute("INSERT INTO schema_meta(version) VALUES (7)")
+    elif version < 7:
+        if version < 6:
+            if version < 5:
+                _backfill_countries(conn, "1970-01-01T00:00:00Z")
+            conn.execute(
+                "UPDATE goal_readings SET tag_source = 'model' WHERE status = 'ok'"
+            )
+            conn.execute("UPDATE goals SET read_with_model = 0")
+            _backfill_rule_readings(conn, "1970-01-01T00:00:00Z")
+        conn.execute("UPDATE schema_meta SET version = 7")
     conn.commit()
 
 
@@ -574,7 +590,9 @@ def save_analysis(conn: sqlite3.Connection, item_id: int, result: dict, now: str
         result.get("status"),
         result.get("country_code"),
         result.get("title_zh"),
+        result.get("title_en"),
         result.get("summary_zh"),
+        result.get("summary_en"),
         result.get("score"),
         result.get("reason"),
         _flag(result.get("storage_positive")),
@@ -587,14 +605,16 @@ def save_analysis(conn: sqlite3.Connection, item_id: int, result: dict, now: str
     conn.execute(
         """
         INSERT INTO analyses(
-            status, country_code, title_zh, summary_zh, score, reason,
+            status, country_code, title_zh, title_en, summary_zh, summary_en, score, reason,
             storage_positive, attributes, model, error, analyzed_at, item_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(item_id) DO UPDATE SET
             status = excluded.status,
             country_code = COALESCE(excluded.country_code, analyses.country_code),
             title_zh = excluded.title_zh,
+            title_en = excluded.title_en,
             summary_zh = excluded.summary_zh,
+            summary_en = excluded.summary_en,
             score = excluded.score,
             reason = excluded.reason,
             storage_positive = excluded.storage_positive,
@@ -772,7 +792,8 @@ def list_board_records(conn: sqlite3.Connection) -> list[dict]:
     rows = conn.execute(
         """
         SELECT items.*, feeds.name AS source_name, analyses.status, analyses.country_code,
-               analyses.title_zh, analyses.summary_zh, analyses.score, analyses.reason,
+               analyses.title_zh, analyses.title_en, analyses.summary_zh, analyses.summary_en,
+               analyses.score, analyses.reason,
                analyses.storage_positive, analyses.attributes, analyses.error
         FROM items
         JOIN feeds ON feeds.id = items.feed_id
@@ -899,7 +920,9 @@ def get_reading(conn: sqlite3.Connection, goal_id: str, item_id: int) -> dict | 
     return {
         "status": row["status"],
         "title_zh": row["title_zh"] or "",
+        "title_en": row["title_en"] or "",
         "summary_zh": row["summary_zh"] or "",
+        "summary_en": row["summary_en"] or "",
         "score": row["score"],
             "reason": row["reason"] or "",
             "model": row["model"] or "",
@@ -924,7 +947,9 @@ def save_rule_reading(
         ON CONFLICT(goal_id, item_id) DO UPDATE SET
             status = 'rule',
             title_zh = NULL,
+            title_en = NULL,
             summary_zh = NULL,
+            summary_en = NULL,
             score = NULL,
             reason = NULL,
             model = '',
@@ -958,13 +983,15 @@ def save_goal_reading(
     conn.execute(
         """
         INSERT INTO goal_readings(
-            goal_id, item_id, status, title_zh, summary_zh, score, reason,
+            goal_id, item_id, status, title_zh, title_en, summary_zh, summary_en, score, reason,
             model, error, analyzed_at, tag_source
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(goal_id, item_id) DO UPDATE SET
             status = excluded.status,
             title_zh = excluded.title_zh,
+            title_en = excluded.title_en,
             summary_zh = excluded.summary_zh,
+            summary_en = excluded.summary_en,
             score = excluded.score,
             reason = excluded.reason,
             model = excluded.model,
@@ -980,7 +1007,9 @@ def save_goal_reading(
             item_id,
             result.get("status"),
             result.get("title_zh"),
+            result.get("title_en"),
             result.get("summary_zh"),
+            result.get("summary_en"),
             result.get("score"),
             result.get("reason"),
             result.get("model"),
@@ -1057,7 +1086,9 @@ def _attach_readings(conn: sqlite3.Connection, by_id: dict) -> None:
         reading = {
             "status": row["status"],
             "title_zh": row["title_zh"] or "",
+            "title_en": row["title_en"] or "",
             "summary_zh": row["summary_zh"] or "",
+            "summary_en": row["summary_en"] or "",
             "score": row["score"],
             "reason": row["reason"] or "",
             "tag_source": row["tag_source"] or "",
@@ -1066,7 +1097,9 @@ def _attach_readings(conn: sqlite3.Connection, by_id: dict) -> None:
         by_id[item_id]["readings"][row["goal_id"]] = reading
         if row["goal_id"] == DEFAULT_GOAL_ID and row["status"] == "ok":
             by_id[item_id]["title_zh"] = reading["title_zh"]
+            by_id[item_id]["title_en"] = reading["title_en"]
             by_id[item_id]["summary_zh"] = reading["summary_zh"]
+            by_id[item_id]["summary_en"] = reading["summary_en"]
             by_id[item_id]["score"] = reading["score"]
             by_id[item_id]["reason"] = reading["reason"]
             by_id[item_id]["tags"] = list(reading["tags"])

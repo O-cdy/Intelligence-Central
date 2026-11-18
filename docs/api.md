@@ -68,8 +68,10 @@ Content-Type: application/json
 
 | 字段 | 类型 | 约束 |
 |---|---|---|
-| title_zh | string | 非空 |
-| summary_zh | string | 非空。页面上的要点速览。提示词建议两到四句，大约 80 到 160 字；校验只要求非空 |
+| title_zh | string | 非空。中文标题 |
+| title_en | string | 非空。英文标题。原文是小语种时必须是英文翻译，不能照抄原文 |
+| summary_zh | string | 非空。中文要点速览。提示词建议两到四句，大约 80 到 160 字；校验只要求非空 |
+| summary_en | string | 非空。英文要点。原文是小语种时必须是英文翻译，不能照抄原文 |
 | score | integer | 1 到 5 |
 | reason | string | 可空 |
 | tags | array of string | 必填。在用主题指标的编号。可以是空数组，不能重复，不能出现词表外的编号。战争和地缘政治可以同时出现 |

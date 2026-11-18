@@ -12,7 +12,9 @@ from news_board.analyze import (
 GOOD = {
     "country_code": "US",
     "title_zh": "风暴造成停电",
+    "title_en": "Storm causes outages",
     "summary_zh": "多地停电。",
+    "summary_en": "Outages spread.",
     "score": 4,
     "reason": "大面积停电",
     "tags": ["outage"],
@@ -43,6 +45,7 @@ def test_flat_attributes_are_kept_and_nested_or_unknown_fields_fail():
     [
         {"score": 6},
         {"title_zh": ""},
+        {"title_en": ""},
         {"tags": ["storage"]},
         {"storage_positive": True},
     ],
@@ -71,6 +74,10 @@ def test_missing_field_is_rejected():
     del payload["summary_zh"]
     with pytest.raises(AnalyzeError, match="missing field"):
         parse_model_text(json.dumps(payload))
+    english = dict(GOOD)
+    del english["title_en"]
+    with pytest.raises(AnalyzeError, match="missing field"):
+        parse_model_text(json.dumps(english))
 
 
 def test_messages_fill_the_prompt_and_do_not_send_http():

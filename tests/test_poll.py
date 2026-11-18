@@ -14,7 +14,9 @@ FEED_B = "https://feeds.example/b"
 MODEL = {
     "country_code": "US",
     "title_zh": "风暴造成停电",
+    "title_en": "Storm causes outages",
     "summary_zh": "德克萨斯多地停电。",
+    "summary_en": "Outages spread across Texas.",
     "score": 4,
     "reason": "停电",
     "tags": ["outage"],

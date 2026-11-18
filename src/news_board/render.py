@@ -53,8 +53,10 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
     return {
         "title": record.get("title") or "",
         "title_zh": record.get("title_zh") or "" if translated else "",
+        "title_en": record.get("title_en") or "" if translated else "",
         "summary": record.get("summary") or "",
         "summary_zh": record.get("summary_zh") or "" if translated else "",
+        "summary_en": record.get("summary_en") or "" if translated else "",
         "country_code": record.get("country_code") or "",
         "continent": place["continent"],
         "country_name": place["country_name"],
@@ -81,7 +83,9 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
             str(goal_id): {
                 "status": reading.get("status") or "",
                 "title_zh": reading.get("title_zh") or "",
+                "title_en": reading.get("title_en") or "",
                 "summary_zh": reading.get("summary_zh") or "",
+                "summary_en": reading.get("summary_en") or "",
                 "score": reading.get("score"),
                 "reason": reading.get("reason") or "",
                 "tag_source": reading.get("tag_source") or "",
