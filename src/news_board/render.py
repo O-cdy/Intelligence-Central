@@ -154,14 +154,38 @@ def _world_map() -> str:
     return path.read_text(encoding="utf-8").replace("<", "\\u003c")
 
 
+_CHANGE_KINDS = {"更新", "优化", "公告", "下线"}
+
+
+def _changelog() -> str:
+    path = Path(__file__).resolve().parents[2] / "data" / "changelog.json"
+    if not path.is_file():
+        raise ValueError("changelog is missing")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    releases = payload.get("releases") if isinstance(payload, dict) else None
+    if not isinstance(releases, list) or not releases:
+        raise ValueError("changelog is invalid")
+    for item in releases:
+        if not isinstance(item, dict) or item.get("kind") not in _CHANGE_KINDS:
+            raise ValueError("changelog is invalid")
+        if not item.get("date") or not item.get("time") or not item.get("title"):
+            raise ValueError("changelog is invalid")
+        if not isinstance(item.get("body"), list):
+            raise ValueError("changelog is invalid")
+    return json.dumps(releases, ensure_ascii=False).replace("<", "\\u003c")
+
+
 def render_html(snapshot: dict, template: str) -> str:
     payload = json.dumps(snapshot, ensure_ascii=False).replace("<", "\\u003c")
     if "__BOARD_DATA__" not in template:
         raise ValueError("board template is missing __BOARD_DATA__")
     if "__WORLD_MAP__" not in template:
         raise ValueError("board template is missing __WORLD_MAP__")
+    if "__CHANGELOG__" not in template:
+        raise ValueError("board template is missing __CHANGELOG__")
     html = template.replace("__BOARD_DATA__", payload)
-    return html.replace("__WORLD_MAP__", _world_map())
+    html = html.replace("__WORLD_MAP__", _world_map())
+    return html.replace("__CHANGELOG__", _changelog())
 
 
 def write_board(snapshot: dict, template: str, board_path: Path, data_path: Path) -> None:

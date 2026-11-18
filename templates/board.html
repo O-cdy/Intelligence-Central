@@ -57,6 +57,27 @@ try {
   .nav-list button { width:100%; display:flex; align-items:center; gap:8px; text-align:left; height:36px; border:0; background:transparent; border-radius:12px; padding:0 10px; cursor:pointer; }
   .nav-short { display:none; }
   .nav-list button.on { background:var(--nav-on); }
+  .nav-list button { position:relative; }
+  .nav-dot { width:7px; height:7px; border-radius:50%; background:var(--accent); margin-left:auto; flex:none; }
+  .nav-dot[hidden] { display:none; }
+  .shell.collapsed .nav-dot { position:absolute; top:6px; right:8px; margin:0; }
+  .log-view { display:flex; flex-direction:column; gap:16px; min-width:0; }
+  .log-view[hidden] { display:none; }
+  .log-feature, .log-day { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 22px; }
+  .log-kicker { color:var(--accent); font-size:13px; font-weight:650; }
+  .log-feature h2, .log-item h2 { margin:8px 0 0; font-size:20px; letter-spacing:0; }
+  .log-feature p, .log-item p { margin:8px 0 0; color:var(--ink); }
+  .log-when { color:var(--muted); font-size:13px; margin-top:10px; }
+  .log-section { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  .log-section h3 { margin:0; font-size:16px; }
+  .log-item { display:grid; grid-template-columns:72px minmax(0,1fr); gap:8px 16px; padding:16px 0; border-top:1px solid var(--line); }
+  .log-item:first-child { border-top:0; padding-top:4px; }
+  .log-meta { color:var(--muted); font-size:13px; }
+  .kind-dot { width:7px; height:7px; border-radius:50%; display:inline-block; margin-right:6px; vertical-align:middle; }
+  .kind-update { background:var(--accent); }
+  .kind-tune { background:var(--ok); }
+  .kind-note { background:var(--warn); }
+  .kind-gone { background:var(--muted); }
   .rail-foot { display:flex; align-items:center; gap:8px; margin-top:10px; }
   .icon-btn, .theme button { border:0; background:transparent; color:var(--ink); cursor:pointer; }
   .icon-btn { width:36px; height:36px; border:1px solid var(--line); border-radius:10px; display:grid; place-items:center; flex:none; }
@@ -109,6 +130,7 @@ try {
   .top { display:flex; justify-content:space-between; gap:16px; align-items:center; }
   h1 { margin:0; font-size:28px; font-weight:600; letter-spacing:.02em; }
   .tools { display:flex; gap:8px; align-items:center; }
+  .tools[hidden] { display:none; }
   .search { display:flex; align-items:center; gap:8px; height:36px; padding:0 12px; border:1px solid var(--line); border-radius:999px; background:var(--input); min-width:220px; }
   .search input { border:0; outline:0; width:160px; background:transparent; }
   kbd { border:1px solid var(--line); border-radius:4px; padding:0 5px; color:var(--muted); font-size:12px; }
@@ -227,6 +249,8 @@ try {
     <nav class="nav-list" id="modules">
       <p class="nav-section" data-i18n="sectionContent">内容</p>
       <button type="button" id="nav-news" class="on" data-i18n-label="globalNews" aria-label="全球新闻"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.8 2.5 13.2 0 16M12 4c-2.5 2.8-2.5 13.2 0 16"/></svg><span class="nav-text" data-i18n="globalNews">全球新闻</span><span class="nav-short" data-i18n="globalShort">全球</span></button>
+      <p class="nav-section" data-i18n="sectionMore">更多</p>
+      <button type="button" id="nav-log" data-i18n-label="changelog" aria-label="更新日志"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2"/><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span class="nav-text" data-i18n="changelog">更新日志</span><span class="nav-short" data-i18n="changelogShort">日志</span><span class="nav-dot" id="changelog-dot" hidden></span></button>
     </nav>
     <div class="rail-foot">
       <button type="button" class="icon-btn" id="open-settings" data-i18n-label="settings" aria-label="设置" title="设置"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="nav-short" data-i18n="settings">设置</span></button>
@@ -245,6 +269,7 @@ try {
         <label class="search"><input id="query" type="search" data-i18n-placeholder="search" data-i18n-label="search" placeholder="搜索标题、摘要" aria-label="搜索标题、摘要"><kbd>/</kbd></label>
       </div>
     </header>
+    <div id="news-view">
     <div class="filter-bar">
       <div class="filters" id="filters"></div>
       <div class="layout-bar"><button type="button" id="layout-reset" data-i18n="resetLayout">恢复布局</button></div>
@@ -276,6 +301,8 @@ try {
         <div class="resize-x" role="separator" aria-orientation="vertical" data-i18n-label="resizeNewsWidth" aria-label="调整新闻宽度"></div>
       </section>
     </div>
+    </div>
+    <div class="log-view" id="log-view" hidden></div>
   </div>
 </div>
 <div class="modal" id="settings" hidden>
@@ -303,9 +330,14 @@ try {
 </div>
 <script id="board-data" type="application/json">__BOARD_DATA__</script>
 <script id="world-map-data" type="application/json">__WORLD_MAP__</script>
+<script id="changelog-data" type="application/json">__CHANGELOG__</script>
 <script>
 const snapshot = JSON.parse(document.getElementById("board-data").textContent);
 const WORLD = JSON.parse(document.getElementById("world-map-data").textContent);
+const changelog = JSON.parse(document.getElementById("changelog-data").textContent);
+const CHANGE_SEEN = "news-board-changelog-seen";
+const KIND_KEY = { "更新": "kindUpdate", "优化": "kindTune", "公告": "kindNote", "下线": "kindGone" };
+const KIND_CLASS = { "更新": "kind-update", "优化": "kind-tune", "公告": "kind-note", "下线": "kind-gone" };
 const CONTINENTS = ["亚洲", "欧洲", "非洲", "北美洲", "南美洲", "大洋洲", "无地点"];
 const CONTINENT_KEY = { "亚洲": "asia", "欧洲": "europe", "非洲": "africa", "北美洲": "northAmerica", "南美洲": "southAmerica", "大洋洲": "oceania", "无地点": "noPlace" };
 const WEEKS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
@@ -316,7 +348,10 @@ const UI_KEY = "news-board-ui-lang";
 const COPY = {
   zh: {
     productName: "新闻中心",
-    sectionContent: "内容", globalNews: "全球新闻", globalShort: "全球", settings: "设置", appearance: "外观",
+    sectionContent: "内容", sectionMore: "更多", globalNews: "全球新闻", globalShort: "全球",
+    changelog: "更新日志", changelogShort: "日志", majorUpdate: "重大更新",
+    kindUpdate: "更新", kindTune: "优化", kindNote: "公告", kindGone: "下线",
+    settings: "设置", appearance: "外观",
     themeSystem: "系统", themeLight: "浅色", themeDark: "深色", general: "通用配置",
     uiLanguage: "语言", uiLanguageNote: "这是界面语言。新闻卡片上的中文、英文、原文只决定这条新闻怎么显示。",
     close: "关闭", search: "搜索标题、摘要", today: "今日", recent: "近{days}日", all: "全部",
@@ -344,7 +379,10 @@ const COPY = {
   },
   en: {
     productName: "News Central",
-    sectionContent: "Content", globalNews: "Global News", globalShort: "News", settings: "Settings", appearance: "Appearance",
+    sectionContent: "Content", sectionMore: "More", globalNews: "Global News", globalShort: "News",
+    changelog: "Changelog", changelogShort: "Log", majorUpdate: "Major update",
+    kindUpdate: "Update", kindTune: "Improvement", kindNote: "Notice", kindGone: "Removed",
+    settings: "Settings", appearance: "Appearance",
     themeSystem: "System", themeLight: "Light", themeDark: "Dark", general: "General",
     uiLanguage: "Language", uiLanguageNote: "This is the interface language. Chinese, English, and Original on a news card only change how that story is shown.",
     close: "Close", search: "Search titles and briefs", today: "Today", recent: "Last {days} days", all: "All",
@@ -439,7 +477,8 @@ const state = {
   goal: "",
   page: 1,
   timeOpen: false,
-  timeMenu: false
+  timeMenu: false,
+  view: "news"
 };
 
 function readHash() {
@@ -458,6 +497,7 @@ function readHash() {
   state.tags = readTags(params.get("tag"));
   state.goal = params.get("goal") || "";
   state.page = Number(params.get("page") || "1") || 1;
+  state.view = params.get("view") === "log" ? "log" : "news";
   state.attributes = {};
   (snapshot.attribute_filters || []).forEach(key => {
     state.attributes[key] = params.get("attr_" + key) || "";
@@ -479,6 +519,7 @@ function writeHash() {
   if (state.tags.length) params.set("tag", state.tags.join(","));
   if (state.goal) params.set("goal", state.goal);
   if (state.page > 1) params.set("page", String(state.page));
+  if (state.view === "log") params.set("view", "log");
   Object.keys(state.attributes).forEach(key => {
     if (state.attributes[key]) params.set("attr_" + key, state.attributes[key]);
   });
@@ -922,10 +963,78 @@ function drawList(items) {
   document.getElementById("next").onclick = () => { state.page += 1; render(); }
 }
 
+function changelogVersion() {
+  const first = changelog[0] || {};
+  return `${first.date || ""} ${first.time || ""}`.trim();
+}
+function changelogSeenValue() {
+  try { return localStorage.getItem(CHANGE_SEEN) || ""; }
+  catch (error) { return ""; }
+}
+function markChangelogSeen() {
+  const version = changelogVersion();
+  if (!version) return;
+  try { localStorage.setItem(CHANGE_SEEN, version); }
+  catch (error) { /* 记不住时下次仍显示红点 */ }
+}
+function logDateLabel(iso) {
+  const parts = String(iso || "").split("-").map(Number);
+  if (parts.length < 3 || parts.some(part => Number.isNaN(part))) return String(iso || "");
+  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  const week = t(WEEK_KEYS[date.getUTCDay()] || "weekSun");
+  if (uiLang === "en") return `${MONTHS[parts[1] - 1]} ${parts[2]}, ${parts[0]} ${week}`;
+  return `${parts[0]}年${parts[1]}月${parts[2]}日 ${week}`;
+}
+function logParagraphs(lines) {
+  return (lines || []).map(line => `<p>${escapeHtml(line)}</p>`).join("");
+}
+function logFeature(item) {
+  const sections = (item.sections || []).map((section, index) => {
+    const number = index < 9 ? "0" + (index + 1) : String(index + 1);
+    const title = `${number} ${section.title || ""}`;
+    return `<section class="log-section"><h3>${escapeHtml(title)}</h3>${logParagraphs(section.paragraphs)}</section>`;
+  }).join("");
+  const when = `${logDateLabel(item.date)} ${item.time || ""}`;
+  return `<article class="log-feature"><div class="log-kicker">${escapeHtml(t("majorUpdate"))}</div><h2>${escapeHtml(item.title || "")}</h2>${logParagraphs(item.body)}<div class="log-when">${escapeHtml(when)}</div>${sections}</article>`;
+}
+function logRow(item) {
+  const kind = KIND_CLASS[item.kind] || "kind-note";
+  const label = t(KIND_KEY[item.kind] || "kindNote");
+  return `<article class="log-item"><div class="log-meta"><time>${escapeHtml(item.time || "")}</time></div><div><div class="log-meta"><span class="kind-dot ${kind}" aria-hidden="true"></span>${escapeHtml(label)}</div><h2>${escapeHtml(item.title || "")}</h2>${logParagraphs(item.body)}</div></article>`;
+}
+function drawLog() {
+  const groups = [];
+  changelog.forEach(item => {
+    let group = groups.find(entry => entry.date === item.date);
+    if (!group) {
+      group = { date: item.date, items: [] };
+      groups.push(group);
+    }
+    group.items.push(item);
+  });
+  document.getElementById("log-view").innerHTML = groups.map(group => {
+    const features = group.items.filter(item => Array.isArray(item.sections) && item.sections.length).map(logFeature).join("");
+    const plain = group.items.filter(item => !Array.isArray(item.sections) || !item.sections.length);
+    const card = plain.length ? `<section class="log-day">${plain.map(logRow).join("")}</section>` : "";
+    return features + card;
+  }).join("");
+}
+
 function render() {
   writeHash();
   applyChrome();
   setNavCollapsed(document.querySelector(".shell").classList.contains("collapsed"));
+  const showingLog = state.view === "log";
+  if (showingLog) markChangelogSeen();
+  document.getElementById("news-view").hidden = showingLog;
+  document.getElementById("log-view").hidden = !showingLog;
+  document.querySelector(".tools").hidden = showingLog;
+  document.getElementById("view-heading").textContent = showingLog ? t("changelog") : t("globalNews");
+  document.getElementById("nav-news").classList.toggle("on", !showingLog);
+  document.getElementById("nav-log").classList.toggle("on", showingLog);
+  const version = changelogVersion();
+  document.getElementById("changelog-dot").hidden = !version || changelogSeenValue() === version;
+  if (showingLog) drawLog();
   const items = snapshot.items.map(withGoal).filter(visible);
   const storageCount = items.filter(item => item.storage_positive).length;
   document.getElementById("brand-mark").setAttribute("aria-label", t("productName"));
@@ -934,7 +1043,6 @@ function render() {
   document.getElementById("flag-label").textContent = snapshot.flag_label || "";
   document.getElementById("flag-count").textContent = items.length ? Math.round(storageCount * 100 / items.length) + "%" : "0%";
   document.getElementById("updated").textContent = updatedText(snapshot.generated_at);
-  document.getElementById("nav-news").classList.add("on");
   document.querySelectorAll("#lang [data-lang]").forEach(button => {
     button.classList.toggle("on", button.dataset.lang === state.lang);
   });
@@ -959,6 +1067,8 @@ function setNavCollapsed(collapsed) {
 document.getElementById("nav-collapse").onclick = () => {
   setNavCollapsed(!document.querySelector(".shell").classList.contains("collapsed"));
 };
+document.getElementById("nav-news").onclick = () => { state.view = "news"; render(); };
+document.getElementById("nav-log").onclick = () => { state.view = "log"; render(); };
 try {
   if (localStorage.getItem("news-board-reader-nav") === "1") setNavCollapsed(true);
 } catch (error) { /* 读不到时保持展开 */ }
