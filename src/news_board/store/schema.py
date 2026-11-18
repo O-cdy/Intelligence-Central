@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS items (
     title TEXT NOT NULL,
     summary TEXT,
     published_at TEXT,
+    source_updated_at TEXT,
     body_status TEXT NOT NULL,
     body_text TEXT,
     first_seen_at TEXT NOT NULL,
@@ -264,6 +265,10 @@ def _backfill_countries(conn: sqlite3.Connection, now: str) -> None:
 def _column_names(conn: sqlite3.Connection, table: str) -> set[str]:
     return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
 
+def _ensure_v8_columns(conn: sqlite3.Connection) -> None:
+    if "source_updated_at" not in _column_names(conn, "items"):
+        conn.execute("ALTER TABLE items ADD COLUMN source_updated_at TEXT")
+
 def _ensure_v7_columns(conn: sqlite3.Connection) -> None:
     for table in ("analyses", "goal_readings"):
         names = _column_names(conn, table)
@@ -330,12 +335,13 @@ def init_db(conn: sqlite3.Connection) -> None:
     analyses 是还没有成功解读时留下的影子行，不是第二套产品。
     """
     version = _stored_version(conn)
-    if version not in (None, 1, 2, 3, 4, 5, 6, 7):
+    if version not in (None, 1, 2, 3, 4, 5, 6, 7, 8):
         raise RuntimeError(f"unsupported schema version: {version}")
     conn.executescript(SCHEMA)
     _ensure_run_v2(conn)
     _ensure_v6_columns(conn)
     _ensure_v7_columns(conn)
+    _ensure_v8_columns(conn)
     _seed_tags(conn)
     _seed_indicators(conn)
     _seed_topic_terms(conn)
@@ -343,17 +349,18 @@ def init_db(conn: sqlite3.Connection) -> None:
 
     _ensure_default_goal(conn)
     if version is None:
-        conn.execute("INSERT INTO schema_meta(version) VALUES (7)")
-    elif version < 7:
-        if version < 6:
-            if version < 5:
-                _backfill_countries(conn, "1970-01-01T00:00:00Z")
-            conn.execute(
-                "UPDATE goal_readings SET tag_source = 'model' WHERE status = 'ok'"
-            )
-            conn.execute("UPDATE goals SET read_with_model = 0")
-            _backfill_rule_readings(conn, "1970-01-01T00:00:00Z")
-        conn.execute("UPDATE schema_meta SET version = 7")
+        conn.execute("INSERT INTO schema_meta(version) VALUES (8)")
+    elif version < 8:
+        if version < 7:
+            if version < 6:
+                if version < 5:
+                    _backfill_countries(conn, "1970-01-01T00:00:00Z")
+                conn.execute(
+                    "UPDATE goal_readings SET tag_source = 'model' WHERE status = 'ok'"
+                )
+                conn.execute("UPDATE goals SET read_with_model = 0")
+                _backfill_rule_readings(conn, "1970-01-01T00:00:00Z")
+        conn.execute("UPDATE schema_meta SET version = 8")
     conn.commit()
 
 def sync_feeds(conn: sqlite3.Connection, feeds: list[dict]) -> None:
@@ -385,7 +392,9 @@ def upsert_item(conn: sqlite3.Connection, item: dict, now: str) -> int:
             """
             UPDATE items
             SET source_url = ?, feed_id = ?, title = ?, summary = ?,
-                published_at = COALESCE(?, published_at), updated_at = ?
+                published_at = COALESCE(published_at, ?),
+                source_updated_at = COALESCE(?, source_updated_at),
+                updated_at = ?
             WHERE id = ?
             """,
             (
@@ -393,7 +402,8 @@ def upsert_item(conn: sqlite3.Connection, item: dict, now: str) -> int:
                 item["feed_id"],
                 item["title"],
                 item.get("summary") or "",
-                item.get("published_at"),
+                item.get("published_at") or None,
+                item.get("source_updated_at") or None,
                 now,
                 row["id"],
             ),
@@ -404,8 +414,8 @@ def upsert_item(conn: sqlite3.Connection, item: dict, now: str) -> int:
         """
         INSERT INTO items(
             canonical_url, source_url, feed_id, title, summary, published_at,
-            body_status, body_text, first_seen_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'missing', NULL, ?, ?)
+            source_updated_at, body_status, body_text, first_seen_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'missing', NULL, ?, ?)
         """,
         (
             item["canonical_url"],
@@ -413,7 +423,8 @@ def upsert_item(conn: sqlite3.Connection, item: dict, now: str) -> int:
             item["feed_id"],
             item["title"],
             item.get("summary") or "",
-            item.get("published_at"),
+            item.get("published_at") or None,
+            item.get("source_updated_at") or None,
             now,
             now,
         ),
@@ -667,7 +678,9 @@ def list_board_records(conn: sqlite3.Connection) -> list[dict]:
         FROM items
         JOIN feeds ON feeds.id = items.feed_id
         LEFT JOIN analyses ON analyses.item_id = items.id
-        ORDER BY COALESCE(items.published_at, items.first_seen_at) DESC, items.id DESC
+        ORDER BY COALESCE(
+            items.published_at, items.source_updated_at, items.first_seen_at
+        ) DESC, items.id DESC
         """
     ).fetchall()
     records = []

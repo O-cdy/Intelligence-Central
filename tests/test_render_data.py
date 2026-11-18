@@ -93,3 +93,50 @@ def test_default_range_hides_old_and_undated_items_but_keeps_them_in_the_snapsho
     assert in_default_range(titles["今天"], today, 7)
     assert not in_default_range(titles["八天前"], today, 7)
     assert not in_default_range("", today, 7)
+
+
+def test_timeline_keeps_publish_day_and_notes_only_a_later_day():
+    same = to_snapshot_item(
+        {
+            "title": "same day",
+            "published_at": "2026-11-17T00:53:51Z",
+            "source_updated_at": "2026-11-17T10:00:00Z",
+        },
+        "Asia/Shanghai",
+    )
+    assert same["published_date"] == "2026-11-17"
+    assert same["published_time"] == "08:53"
+    assert same["updated_date"] == ""
+
+    cross = to_snapshot_item(
+        {
+            "title": "cross",
+            "published_at": "2026-11-17T00:00:21Z",
+            "source_updated_at": "2026-11-18T00:53:51Z",
+        },
+        "Asia/Shanghai",
+    )
+    assert cross["published_date"] == "2026-11-17"
+    assert cross["published_time"] == "08:00"
+    assert cross["updated_date"] == "2026-11-18"
+    assert cross["updated_time"] == "08:53"
+
+    only = to_snapshot_item(
+        {"title": "only", "source_updated_at": "2026-11-18T00:53:51Z"},
+        "Asia/Shanghai",
+    )
+    assert only["published_at"] == ""
+    assert only["published_date"] == "2026-11-18"
+    assert only["published_time"] == "08:53"
+    assert only["updated_date"] == ""
+
+    earlier = to_snapshot_item(
+        {
+            "title": "earlier",
+            "published_at": "2026-11-18T00:53:51Z",
+            "source_updated_at": "2026-11-17T00:00:21Z",
+        },
+        "Asia/Shanghai",
+    )
+    assert earlier["published_date"] == "2026-11-18"
+    assert earlier["updated_date"] == ""

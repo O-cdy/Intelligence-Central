@@ -86,6 +86,9 @@ def test_board_contains_map_list_and_no_external_assets():
     assert "全球新闻" in html
     assert "__CHANGELOG__" in TEMPLATE
     assert "__CHANGELOG__" not in html
+    assert "updated-note" in TEMPLATE
+    assert "function updateNote" in TEMPLATE
+    assert '"updated_date": ""' in html
     assert "一条新闻，从订阅收到阅读页" in html
     assert "store.py" not in html
     assert 'id="nav-log"' in html

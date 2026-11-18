@@ -30,15 +30,30 @@ def _attributes(raw) -> dict:
     return {str(key): value for key, value in raw.items()}
 
 
+def _local_clock(value: str | None, timezone: str) -> tuple[datetime | None, str, str]:
+    if not value:
+        return None, "", ""
+    moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    local = moment.astimezone(ZoneInfo(timezone))
+    return local, local.date().isoformat(), local.strftime("%H:%M")
+
+
 def to_snapshot_item(record: dict, timezone: str) -> dict:
     published_at = record.get("published_at") or None
-    published_date = None
-    published_time = ""
-    if published_at:
-        moment = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
-        local = moment.astimezone(ZoneInfo(timezone))
-        published_date = local.date().isoformat()
-        published_time = local.strftime("%H:%M")
+    published_moment, published_date, published_time = _local_clock(published_at, timezone)
+    updated_moment, updated_date, updated_time = _local_clock(
+        record.get("source_updated_at") or None, timezone
+    )
+    if not published_date:
+        published_date, published_time = updated_date, updated_time
+        updated_date, updated_time = "", ""
+    elif not (
+        published_moment
+        and updated_moment
+        and updated_moment > published_moment
+        and updated_date != published_date
+    ):
+        updated_date, updated_time = "", ""
     place = lookup(record.get("country_code"))
     if record.get("place_name"):
         place["country_name"] = record["place_name"]
@@ -70,6 +85,8 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
         "published_at": published_at or "",
         "published_date": published_date or "",
         "published_time": published_time,
+        "updated_date": updated_date,
+        "updated_time": updated_time,
         "source_url": record.get("source_url") or "",
         "status": status,
         "body_status": record.get("body_status") or "missing",

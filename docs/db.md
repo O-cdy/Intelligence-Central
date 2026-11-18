@@ -1,6 +1,6 @@
 # 数据库说明
 
-日期：2026-11-12
+日期：2026-11-18
 
 库文件的默认路径是 `config.yaml` 的 `paths.database`。本文只说明表结构。引擎是 SQLite。本文是表、字段和约束的唯一说明。链路见 `design.md`。看板只读导出结果，不另存一份业务数据。
 
@@ -9,7 +9,7 @@
 - 时间存 UTC，格式 `YYYY-MM-DDTHH:MM:SSZ`。页面上的北京时间由界面换算，不入库。配置里的 `Asia/Shanghai` 就是北京时间。
 - 布尔值用整数，0 为否，1 为是。
 - 主键为整数时由数据库自增。源的主键用稳定的文本 id。
-- 当前结构版本写入 `schema_meta.version`，现在是第 7 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的译文、分数和标签。第 5 版打开时，用 RSS 标题对名录重写每条 `country_code`：唯一命中写成该代码，否则写成 `UN`。不调用模型，不改译文、分数和标签。第 6 版给任务加上 `read_with_model`，已有任务写成关闭；给主题加上命中词，空着的才写入 `data/topic-terms.json`；给解读加上 `tag_source`。已经成功的解读标成 `model`，不改译文、分数和标签。还没有成功解析的稿子按标题写一条 `rule` 阅读。然后写成第 6 版。第 7 版给共用解析和任务解读加上可空的 `title_en`、`summary_en`。已经成功的解读不重算，缺英文的稿子留空，等以后的新稿在任务打开模型时再写。不改已有译文、分数、标签和模型开关。然后写成第 7 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
+- 当前结构版本写入 `schema_meta.version`，现在是第 8 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的译文、分数和标签。第 5 版打开时，用 RSS 标题对名录重写每条 `country_code`：唯一命中写成该代码，否则写成 `UN`。不调用模型，不改译文、分数和标签。第 6 版给任务加上 `read_with_model`，已有任务写成关闭；给主题加上命中词，空着的才写入 `data/topic-terms.json`；给解读加上 `tag_source`。已经成功的解读标成 `model`，不改译文、分数和标签。还没有成功解析的稿子按标题写一条 `rule` 阅读。然后写成第 6 版。第 7 版给共用解析和任务解读加上可空的 `title_en`、`summary_en`。已经成功的解读不重算，缺英文的稿子留空，等以后的新稿在任务打开模型时再写。不改已有译文、分数、标签和模型开关。然后写成第 7 版。第 8 版给 `items` 加上可空的 `source_updated_at`。已有的 `published_at` 保持原值，不从标题、链接或首次入库时间回填。来源没给更新时间的行留空，等下一次轮询再写。然后写成第 8 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
 
 ## schema_meta
 
@@ -40,11 +40,12 @@
 | feed_id | TEXT | 非空，参照 feeds.id | 来源 |
 | title | TEXT | 非空 | RSS 标题，模型不得覆盖 |
 | summary | TEXT | 可空 | RSS 摘要 |
-| published_at | TEXT | 可空 | 发布时间，UTC。无法解析则为空 |
+| published_at | TEXT | 可空 | 首次记到的发布时间，UTC。RSS 的 `pubDate` 或 Atom 的 `published`。后来的轮询不再改它。来源没给就空着，不用更新时间去填 |
+| source_updated_at | TEXT | 可空 | 来源给出的最后更新时间，UTC。Atom 的 `updated`，或 RSS 条目上的 `updated` / `modified`。有新值才改。没有就空 |
 | body_status | TEXT | 非空 | `ok` 正文已提取；`partial` 正文失败，已改用摘要；`missing` 尚未抓取 |
 | body_text | TEXT | 可空 | 提取出的正文。失败时为空 |
-| first_seen_at | TEXT | 非空 | 首次入库时间 |
-| updated_at | TEXT | 非空 | 条目最后更新时间 |
+| first_seen_at | TEXT | 非空 | 首次入库时间。不是来源的发布时间 |
+| updated_at | TEXT | 非空 | 我们写入这一行的时间。不是来源的更新时间 |
 
 索引：`(feed_id, published_at)`。
 

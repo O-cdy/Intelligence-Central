@@ -84,8 +84,12 @@ def _report(progress, **fields) -> None:
         progress(fields)
 
 
+def _stamp(item: dict) -> str:
+    return item.get("published_at") or item.get("source_updated_at") or ""
+
+
 def _newest(items: list[dict], limit: int) -> list[dict]:
-    ordered = sorted(items, key=lambda item: item.get("published_at") or "", reverse=True)
+    ordered = sorted(items, key=_stamp, reverse=True)
     return ordered[:limit]
 
 
@@ -160,7 +164,7 @@ def _model_quota(conn, goals: list[dict], feed_id: str, items: list[dict], limit
     tagged = []
     other = []
     for item in items:
-        published = item.get("published_at") or ""
+        published = item.get("published_at") or item.get("source_updated_at") or ""
         if not published:
             continue
         identity = item.get("canonical_url") or ""

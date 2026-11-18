@@ -25,6 +25,31 @@ def test_rss_items_keep_pubdate_and_canonical_links():
     assert items[0]["canonical_url"] == "https://example.com/story?id=7"
     assert items[1]["canonical_url"] == "https://feeds.example.com/local/story"
     assert items[1]["published_at"] is None
+    assert items[0]["source_updated_at"] is None
+    assert items[1]["source_updated_at"] is None
+
+
+def test_update_time_does_not_become_the_publish_time():
+    feed = b"""<?xml version="1.0"?>
+    <rss version="2.0"><channel>
+    <item>
+      <title>Both</title>
+      <link>https://example.com/both</link>
+      <pubDate>Mon, 09 Nov 2026 01:02:03 GMT</pubDate>
+      <updated>2026-11-18T00:53:51Z</updated>
+    </item>
+    <item>
+      <title>Only update</title>
+      <link>https://example.com/only</link>
+      <modified>2026-11-18T00:53:51Z</modified>
+    </item>
+    </channel></rss>
+    """
+    items = parse_rss(feed, "https://feeds.example.com/weather")
+    assert items[0]["published_at"] == "2026-11-09T01:02:03Z"
+    assert items[0]["source_updated_at"] == "2026-11-18T00:53:51Z"
+    assert items[1]["published_at"] is None
+    assert items[1]["source_updated_at"] == "2026-11-18T00:53:51Z"
 
 
 def test_canonical_url_drops_fragment_default_port_and_empty_path():

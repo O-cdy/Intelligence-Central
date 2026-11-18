@@ -184,6 +184,7 @@ try {
   .item { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px 12px; }
   .card-top { display:flex; gap:8px; align-items:center; }
   .source { color:var(--muted); font-size:13px; }
+  .updated-note { color:var(--muted); font-size:13px; margin-left:10px; }
   .score { margin-left:auto; border:1px solid var(--line); border-radius:999px; padding:1px 8px; color:var(--muted); font-size:12px; white-space:nowrap; }
   .reason { max-width:46%; color:var(--muted); font-size:12px; text-align:right; }
   .item h2 { margin:6px 0; font-size:18px; font-weight:600; letter-spacing:.01em; }
@@ -591,6 +592,16 @@ function cardTitle(item) {
   return original;
 }
 
+function updateNote(item) {
+  if (!item.updated_date || !item.updated_time) return "";
+  const parts = item.updated_date.split("-").map(Number);
+  if (parts.length < 3 || parts.some(part => Number.isNaN(part))) return "";
+  const text = uiLang === "en"
+    ? `Updated ${MONTHS[parts[1] - 1]} ${parts[2]}, ${item.updated_time}`
+    : `${parts[2]}日 ${item.updated_time} 更新`;
+  return `<span class="updated-note">${escapeHtml(text)}</span>`;
+}
+
 function cardBrief(item) {
   const original = item.summary || "";
   if (state.lang === "src") return original;
@@ -984,7 +995,7 @@ function drawList(items) {
       : "";
     const score = item.score == null || item.score === "" ? "" : `<span class="score">${escapeHtml(tf("points", { n: item.score }))}</span>`;
     const reason = item.reason ? `<span class="reason">${escapeHtml(item.reason)}</span>` : "";
-    return `<div class="entry"><div class="when"><time>${escapeHtml(item.published_time || "")}</time><span class="dot" aria-hidden="true"></span></div><article class="item"><div class="card-top"><span class="source">${escapeHtml(item.source_name || "")}</span>${score}${reason}</div><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p><div class="tags">${tags.join("")}</div>${link}</article></div>`;
+    return `<div class="entry"><div class="when"><time>${escapeHtml(item.published_time || "")}</time><span class="dot" aria-hidden="true"></span></div><article class="item"><div class="card-top"><span class="source">${escapeHtml(item.source_name || "")}</span>${updateNote(item)}${score}${reason}</div><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p><div class="tags">${tags.join("")}</div>${link}</article></div>`;
     }).join("");
     return `<section class="day"><div class="day-mark"><strong>${escapeHtml(parts.date)}</strong><span>${escapeHtml(meta)}</span></div><div class="day-items">${cards}</div></section>`;
   }).join("");

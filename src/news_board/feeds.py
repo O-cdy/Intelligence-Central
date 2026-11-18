@@ -112,12 +112,8 @@ def parse_rss(data: bytes, feed_url: str) -> list[dict]:
         summary = _plain(
             _text(node, "description") or _text(node, "summary") or _text(node, "content")
         )
-        published = parse_published(
-            _text(node, "pubDate")
-            or _text(node, "published")
-            or _text(node, "updated")
-            or _text(node, "date")
-        )
+        published = parse_published(_text(node, "pubDate") or _text(node, "published"))
+        source_updated = parse_published(_text(node, "updated") or _text(node, "modified"))
         items.append(
             {
                 "title": title,
@@ -125,6 +121,7 @@ def parse_rss(data: bytes, feed_url: str) -> list[dict]:
                 "source_url": source_url,
                 "canonical_url": canonicalize(source_url),
                 "published_at": published,
+                "source_updated_at": source_updated,
             }
         )
     return items

@@ -11,6 +11,7 @@ from news_board.store import (
     finish_fire,
     has_fire,
     init_db,
+    list_board_records,
     list_recent_runs,
     record_feed,
     save_analysis,
@@ -68,7 +69,7 @@ def test_same_canonical_url_does_not_duplicate_or_overwrite_success(tmp_path: Pa
     conn = connect(tmp_path / "board.sqlite")
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 7
+    assert version == 8
     sync_feeds(
         conn,
         [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
@@ -298,7 +299,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     )
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 7
+    assert version == 8
     run = conn.execute("SELECT * FROM poll_runs WHERE id = 4").fetchone()
     assert run["started_at"] == "2026-11-09T01:00:00Z"
     assert run["finished_at"] is None
@@ -308,8 +309,10 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     assert conn.execute("SELECT COUNT(*) AS n FROM poll_runs").fetchone()["n"] == 1
     item = conn.execute("SELECT title FROM items").fetchone()
     assert item["title"] == "Storm"
+    names = {row["name"] for row in conn.execute("PRAGMA table_info(items)")}
+    assert "source_updated_at" in names
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 7
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 8
     again = conn.execute("SELECT task_id, trigger FROM poll_runs WHERE id = 4").fetchone()
     assert again["task_id"] == ""
     assert again["trigger"] == ""
@@ -356,7 +359,7 @@ def test_version_2_upgrade_seeds_tags_without_retagging(tmp_path: Path):
     conn.execute("DELETE FROM item_tags")
     conn.commit()
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 7
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 8
     names = {row["name"] for row in conn.execute("SELECT name FROM tags")}
     assert names == {"极端天气", "战争", "地缘政治", "停电"}
     assert "利好储能" not in names
@@ -526,7 +529,7 @@ def test_version_5_backfill_rewrites_country_and_keeps_the_score(tmp_path: Path)
         "2026-11-09T01:00:00Z",
     )
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 7
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 8
     kept = conn.execute(
         "SELECT country_code, score, title_zh FROM analyses WHERE item_id = ?",
         (texas,),
@@ -632,7 +635,7 @@ def test_version_6_keeps_a_finished_reading_and_rules_the_rest(tmp_path: Path):
         "2026-11-09T02:00:00Z",
     )
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 7
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 8
     assert conn.execute("SELECT read_with_model FROM goals").fetchone()["read_with_model"] == 0
     kept = conn.execute(
         "SELECT status, score, title_zh, tag_source FROM goal_readings WHERE item_id = ?",
@@ -654,3 +657,72 @@ def test_version_6_keeps_a_finished_reading_and_rules_the_rest(tmp_path: Path):
         (fresh,),
     ).fetchall()
     assert [row["tag_id"] for row in tags] == ["outage"]
+
+
+def _story(url: str, title: str, published, updated=None) -> dict:
+    return {
+        "canonical_url": url,
+        "source_url": url,
+        "feed_id": "fox",
+        "title": title,
+        "summary": "",
+        "published_at": published,
+        "source_updated_at": updated,
+    }
+
+
+def test_publish_time_stays_and_a_later_source_update_is_kept(tmp_path: Path):
+    conn = connect(tmp_path / "times.sqlite")
+    init_db(conn)
+    sync_feeds(
+        conn,
+        [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
+    )
+    kept = "https://example.com/kept"
+    upsert_item(conn, _story(kept, "First", "2026-11-17T00:00:00Z"), "2026-11-17T01:00:00Z")
+    upsert_item(
+        conn,
+        _story(kept, "First", "2026-11-18T00:53:51Z", "2026-11-18T00:53:51Z"),
+        "2026-11-18T01:00:00Z",
+    )
+    upsert_item(conn, _story(kept, "First", "2026-11-19T00:00:00Z"), "2026-11-19T01:00:00Z")
+    row = conn.execute(
+        "SELECT published_at, source_updated_at FROM items WHERE canonical_url = ?",
+        (kept,),
+    ).fetchone()
+    assert row["published_at"] == "2026-11-17T00:00:00Z"
+    assert row["source_updated_at"] == "2026-11-18T00:53:51Z"
+    upsert_item(
+        conn,
+        _story(kept, "First", "2026-11-17T00:00:00Z", "2026-11-18T12:00:00Z"),
+        "2026-11-18T13:00:00Z",
+    )
+    moved = conn.execute(
+        "SELECT published_at, source_updated_at FROM items WHERE canonical_url = ?",
+        (kept,),
+    ).fetchone()
+    assert moved["published_at"] == "2026-11-17T00:00:00Z"
+    assert moved["source_updated_at"] == "2026-11-18T12:00:00Z"
+
+    filled = "https://example.com/filled"
+    upsert_item(conn, _story(filled, "Later", None), "2026-11-17T01:00:00Z")
+    upsert_item(
+        conn,
+        _story(filled, "Later", "2026-11-17T02:00:00Z"),
+        "2026-11-17T03:00:00Z",
+    )
+    blank = conn.execute(
+        "SELECT published_at FROM items WHERE canonical_url = ?",
+        (filled,),
+    ).fetchone()
+    assert blank["published_at"] == "2026-11-17T02:00:00Z"
+
+    only = "https://example.com/only-update"
+    upsert_item(
+        conn,
+        _story(only, "Updated", None, "2026-11-18T00:53:51Z"),
+        "2026-11-18T01:00:00Z",
+    )
+    records = list_board_records(conn)
+    order = [record["canonical_url"] for record in records]
+    assert order.index(only) < order.index(kept)

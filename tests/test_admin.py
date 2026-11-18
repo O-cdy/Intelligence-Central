@@ -48,6 +48,7 @@ def test_atom_entry_uses_href_and_iso_date():
     assert items[0]["title"] == "Quake"
     assert items[0]["summary"] == "Short note"
     assert items[0]["published_at"] == "2026-11-09T01:02:03Z"
+    assert items[0]["source_updated_at"] is None
     assert items[0]["canonical_url"] == "https://example.com/quake"
 
 
