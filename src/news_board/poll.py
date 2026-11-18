@@ -9,13 +9,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import analyze, extract, geo, http, render, store
-from .analyze import compose_prompt
 from .config import Config, ConfigError, load_config
 from .overlay import (
     OverlayError,
     apply_overlay,
     endpoint_targets,
-    factory_prompts,
     load_overlay,
     read_model_keys,
 )
@@ -348,7 +346,6 @@ def execute(
     client,
     environ: dict,
     now: str,
-    prompt_text: str | None = None,
     targets: list[dict] | None = None,
     only_feed_ids: set[str] | None = None,
     task_id: str = "",
@@ -357,7 +354,7 @@ def execute(
     should_stop=None,
 ) -> int:
     template_path = config.prompt_path.parent.parent / "templates" / "board.html"
-    if prompt_text is None and not config.prompt_path.is_file():
+    if not config.prompt_path.is_file():
         raise FileNotFoundError("prompt is missing")
     if targets is None:
         key = str(environ.get(config.api_key_env, "") or "").strip()
@@ -601,16 +598,6 @@ def main(
         print(exc, file=sys.stderr)
         return EXIT_ERROR
     try:
-        prompt_conn = store.connect(config.database)
-        try:
-            store.init_db(prompt_conn)
-            prompt_tags = store.active_tags(prompt_conn)
-        finally:
-            prompt_conn.close()
-        prompt_text = compose_prompt(factory_prompts(root), prompt_tags)
-    except OverlayError:
-        prompt_text = None
-    try:
         fd = acquire_lock(config.lock)
     except LockHeld as exc:
         print(f"poll lock is held: {exc}", file=sys.stderr)
@@ -623,7 +610,6 @@ def main(
             client=_client(config),
             environ=settings,
             now=utc_now(),
-            prompt_text=prompt_text,
             targets=targets,
             task_id="",
             trigger="manual",

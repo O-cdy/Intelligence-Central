@@ -68,7 +68,7 @@ def board_config(tmp_path: Path):
         board=tmp_path / "board.html",
         logs=tmp_path / "logs",
         lock=tmp_path / "poll.lock",
-        prompt_path=ROOT / "prompts" / "analyze.md",
+        prompt_path=ROOT / "prompts" / "translate.md",
         feeds=tuple(feed for feed in loaded.feeds[:2]),
     )
 
@@ -439,14 +439,6 @@ def _second_goal(config, prompts: dict | None = None):
     conn.close()
 
 
-def test_scheduled_prompt_uses_the_factory_files():
-    from news_board.tick import _prompt
-
-    text = _prompt(ROOT, [])
-    factory = (ROOT / "prompts" / "translate.md").read_text(encoding="utf-8").strip()
-    assert factory in text
-
-
 def test_blank_goal_prompts_use_the_supplied_factory_text(tmp_path: Path):
     from news_board.store import get_goal, init_db, update_goal
 
@@ -467,7 +459,6 @@ def test_blank_goal_prompts_use_the_supplied_factory_text(tmp_path: Path):
         config,
         client=net,
         environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
-        prompt_text="FACTORY-FALLBACK-SENTINEL",
         now="2026-11-09T01:00:00Z",
     )
     translate = (ROOT / "prompts" / "translate.md").read_text(encoding="utf-8").strip()
@@ -478,7 +469,6 @@ def test_blank_goal_prompts_use_the_supplied_factory_text(tmp_path: Path):
     sent = "\n".join(systems)
     assert translate in sent
     assert score in sent
-    assert "FACTORY-FALLBACK-SENTINEL" not in sent
 
 
 def test_chosen_model_order_skips_a_failed_model(tmp_path: Path):
@@ -513,7 +503,6 @@ def test_chosen_model_order_skips_a_failed_model(tmp_path: Path):
         config,
         client=client,
         environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
-        prompt_text="keep",
         now="2026-11-09T01:00:00Z",
     )
     assert seen == [

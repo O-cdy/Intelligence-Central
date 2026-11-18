@@ -16,7 +16,7 @@
 
 继续使用的判断：
 
-- 新闻价值用 1 到 5 分表示。出厂用词在 `prompts/score.md`，翻译和要点分别在 `prompts/translate.md`、`prompts/brief.md`。程序合成一次请求，不另写一套评分说明。
+- 新闻价值用 1 到 5 分表示。出厂用词在 `prompts/score.md`，翻译和要点分别在 `prompts/translate.md`、`prompts/brief.md`。译文请求一次，评分另请求一次。不另写一套评分说明。
 - 国家指受影响的国家。规则同上。
 - 模型走 Bluetti NewAPI。顺序、重试和 JSON 字段见 `api.md`。
 - 正文用普通 HTTP 和 HTML 解析取得。模型不负责把网页抓下来。
@@ -92,9 +92,11 @@ flowchart TD
   modelOn -->|否| next[处理下一条]
   modelOn -->|是| page[抓取文章 HTML]
   page --> text[抽出正文，失败则改用 RSS 摘要]
-  text --> llm[按目标请求模型，相同配置复用]
-  llm --> save[(写入 goal_readings)]
-  save --> next
+  text --> translate[出厂提示词翻译和要点，一篇一次]
+  translate --> analyses[(写入 analyses)]
+  analyses --> score[按这个目标的评分提示词请求]
+  score --> readings[(写入 goal_readings)]
+  readings --> next
   next --> render[用库渲染 var/board.html]
 ```
 
@@ -124,7 +126,7 @@ news_board/
   docs/test/                计划、用例、报告
   docs/config.md            配置字段
   config.yaml               源和运行参数
-  prompts/                  出厂的翻译、要点、评分，以及整段 analyze.md
+  prompts/                  出厂的翻译、要点、评分
   src/news_board/
     poll.py                 轮询编排
     admin.py                本机控制台，只绑定 127.0.0.1

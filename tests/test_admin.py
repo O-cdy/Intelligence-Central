@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from news_board.admin import AdminApp
-from news_board.analyze import compose_prompt
+from news_board.analyze import translation_instruction
 from news_board.config import load_config
 from news_board.discover import inspect_bytes
 from news_board.feeds import parse_rss, propose_feed_id
@@ -88,7 +88,7 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
     (root / "prompts").mkdir()
     shutil.copy(ROOT / "config.yaml", root / "config.yaml")
     shutil.copy(ROOT / "templates" / "admin.html", root / "templates" / "admin.html")
-    for name in ("translate.md", "brief.md", "score.md", "analyze.md"):
+    for name in ("translate.md", "brief.md", "score.md"):
         shutil.copy(ROOT / "prompts" / name, root / "prompts" / name)
 
     def client(method, url, *, timeout, headers, data=None):
@@ -211,7 +211,7 @@ def test_feed_probe_reports_the_connection_and_delete_keeps_the_list_honest(tmp_
     (root / "prompts").mkdir()
     shutil.copy(ROOT / "config.yaml", root / "config.yaml")
     shutil.copy(ROOT / "templates" / "admin.html", root / "templates" / "admin.html")
-    for name in ("translate.md", "brief.md", "score.md", "analyze.md"):
+    for name in ("translate.md", "brief.md", "score.md"):
         shutil.copy(ROOT / "prompts" / name, root / "prompts" / name)
 
     def client(method, url, *, timeout, headers, data=None):
@@ -250,7 +250,7 @@ def _console_root(tmp_path: Path) -> Path:
     (root / "prompts").mkdir()
     shutil.copy(ROOT / "config.yaml", root / "config.yaml")
     shutil.copy(ROOT / "templates" / "admin.html", root / "templates" / "admin.html")
-    for name in ("translate.md", "brief.md", "score.md", "analyze.md"):
+    for name in ("translate.md", "brief.md", "score.md"):
         shutil.copy(ROOT / "prompts" / name, root / "prompts" / name)
     return root
 
@@ -460,7 +460,6 @@ def test_admin_page_has_poll_button_and_no_external_script():
     assert 'class="nav-icon"' in page
     assert "icon-collapse" in page
     assert "已不在订阅源里" in page
-    text = compose_prompt({"translate": "译", "brief": "要点", "score": "评分"})
+    text = translation_instruction("译", "要点")
     assert "{title}" in text and "{content}" in text
-    assert "country_code" not in text.split("不要判断国家", 1)[0]
     assert "不要判断国家" in text

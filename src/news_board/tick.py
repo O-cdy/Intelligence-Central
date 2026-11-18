@@ -6,21 +6,18 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from .analyze import compose_prompt
 from .config import load_config
 from .jobs import UnknownJob, get_job
 from .overlay import (
-    OverlayError,
     apply_overlay,
     endpoint_targets,
-    factory_prompts,
     load_overlay,
     read_model_keys,
     task_rows,
 )
 from .poll import LockHeld, acquire_lock, execute, release_lock
 from .schedule import slot_for
-from .store import active_tags, begin_fire, connect, finish_fire, has_fire, init_db
+from .store import begin_fire, connect, finish_fire, has_fire, init_db
 
 
 def tick(
@@ -76,7 +73,6 @@ def tick(
                         client=client,
                         environ=environ,
                         now=now,
-                        prompt_text=_prompt(root, active_tags(conn)),
                         targets=endpoint_targets(config, overlay, read_model_keys(root)),
                         only_feed_ids=_only_feed_ids(plan),
                         task_id=plan["id"],
@@ -107,13 +103,6 @@ def _only_feed_ids(plan: dict) -> set[str] | None:
     if scope["mode"] == "selected":
         return set(scope["feed_ids"])
     return None
-
-
-def _prompt(root: Path, tags: list[dict]) -> str | None:
-    try:
-        return compose_prompt(factory_prompts(root), tags)
-    except OverlayError:
-        return None
 
 
 def _fail_slot(conn, task_id: str, slot: str, now: str, error: str) -> None:

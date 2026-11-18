@@ -146,7 +146,7 @@
 | tag_id | TEXT | 主键之一，参照 tags.id | 标签编号 |
 | vocab_version | INTEGER | 非空 | 打标时的词表版本 |
 
-`attributes` 仍是一层扩展字段，不是这套标签库。`tags` 和 `item_tags` 留给共用解析。阅读页上的标签、译文、要点和分数来自当前目标任务的解读。
+`attributes` 仍是一层扩展字段，不是这套标签库。`tags` 和 `item_tags` 是旧的共用打标留下的，阅读页不再读它们。标题和要点见 `analyses`。标签和分数见当前目标任务的 `goal_readings`。
 
 ## indicators
 

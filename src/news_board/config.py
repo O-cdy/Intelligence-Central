@@ -264,5 +264,5 @@ def load_config(path: Path) -> Config:
         flag_label=flag_label.strip(),
         retention_days=_int(_require(log, "retention_days", "log"), "log.retention_days"),
         feeds=tuple(feeds),
-        prompt_path=root / "prompts" / "analyze.md",
+        prompt_path=root / "prompts" / "translate.md",
     )

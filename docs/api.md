@@ -58,13 +58,15 @@ Content-Type: application/json
 
 控制台列出可用模型时，向 `{base}/models` 发 GET，请求头带这把密钥。只取返回里的模型编号。密钥不出现在控制台的响应里。编辑订阅时如果密钥框是空的，用这条订阅已经保存的密钥。
 
-超时和 HTTP 429 对当前模型重试，次数是该订阅自己的重试次数，然后换下一个。HTTP 400、401、403、404、503，以及响应表明模型不存在时，不重试，直接换下一个。目标任务如果排了模型顺序，就按那个顺序换；没排则按订阅里的模型顺序。名单用尽则该条 `analyses.status` 为 `failed`。
+超时和 HTTP 429 对当前模型重试，次数是该订阅自己的重试次数，然后换下一个。HTTP 400、401、403、404、503，以及响应表明模型不存在时，不重试，直接换下一个。翻译按订阅里的模型顺序换。评分在目标任务排了模型时按那个顺序换，没排则按订阅顺序。翻译名单用尽时，这篇不写入共用译文，每个还没成功的目标任务记成 `failed`。评分名单用尽时，只把这个目标任务记成 `failed`。
 
-`poll` 把翻译、要点速览和评分三段合成一条 system 消息。每条目标任务用自己保存的三段。三段都空时，改读出厂文件 `prompts/translate.md`、`prompts/brief.md`、`prompts/score.md`。`var/overlay.json` 里的 `prompts` 不参与解读。字段名单和 `{title}`、`{content}` 由程序补上，不随三段正文删掉。直接调用解析且没有传入合成文本时，仍读 `prompts/analyze.md`。正文不存在时改为 RSS 摘要。送入长度不超过 `extract.max_chars`。提示词写在目标任务上，不写入日志。
+一篇还没有成功译文的新闻，用出厂 `prompts/translate.md` 和 `prompts/brief.md` 请求一次。每个开着模型、且自己还没有成功解读的目标任务，再用该任务的评分提示词请求一次；这段为空时改读 `prompts/score.md`。`var/overlay.json` 里的 `prompts` 不参与解读。字段名单和 `{title}`、`{content}` 由程序补上。正文不存在时改为 RSS 摘要。送入长度不超过 `extract.max_chars`。提示词不写入日志。
 
 响应只读取 `choices[0].message.content`。从中解析一个 JSON 对象。前后若有多余文字，先取出第一个完整对象；取不出或校验失败，按坏 JSON 处理。
 
 ## 模型 JSON
+
+翻译这一次只认四个非空字符串。多出来的 `score`、`tags`、`country_code` 被忽略，不因此拒绝。
 
 | 字段 | 类型 | 约束 |
 |---|---|---|
@@ -72,12 +74,16 @@ Content-Type: application/json
 | title_en | string | 非空。英文标题。原文是小语种时必须是英文翻译，不能照抄原文 |
 | summary_zh | string | 非空。中文要点速览。提示词建议两到四句，大约 80 到 160 字；校验只要求非空 |
 | summary_en | string | 非空。英文要点。原文是小语种时必须是英文翻译，不能照抄原文 |
+
+评分这一次只认分数、理由和标签。`country_code` 被忽略。
+
+| 字段 | 类型 | 约束 |
+|---|---|---|
 | score | integer | 1 到 5 |
 | reason | string | 可空 |
-| tags | array of string | 必填。在用主题指标的编号。可以是空数组，不能重复，不能出现词表外的编号。战争和地缘政治可以同时出现 |
-| attributes | object | 可缺省。出现时只能是一层键值，值只能是字符串、数字或布尔 |
+| tags | array of string | 在用主题指标的编号。可以是空数组，不能重复，不能出现词表外的编号。战争和地缘政治可以同时出现 |
 
-未知的顶层字段视为校验失败，不收进 `attributes`。模型若仍带上 `country_code`，这一字段被忽略，不作为地点，也不因此拒绝整份结果。少字段、类型不对、分数越界、标签不在词表里，整份结果拒绝，不把部分字段写入 `ok` 行。`storage_positive` 不再是模型字段；库里的旧列只留给已经成功的稿。提示词不要求模型输出 `attributes`。
+少字段、类型不对、分数越界、标签不在词表里，这一次拒绝，不把部分字段写成 `ok`。`storage_positive` 不再是模型字段。
 
 这组字段不包含标题原文、链接、发布时间和国家。前三项只来自 RSS。国家只来自标题对 `data/countries.json` 与 `data/country-aliases.json` 的唯一命中，命不中或不止一个国家时记 `UN`。
 

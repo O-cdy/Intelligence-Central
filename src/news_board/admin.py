@@ -9,7 +9,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import http
-from .analyze import compose_prompt
 from .config import ConfigError, load_config
 from .discover import inspect_bytes
 from .feeds import parse_rss
@@ -49,7 +48,6 @@ from .poll import LockHeld, acquire_lock, execute, release_lock, utc_now
 from .runner import Runner
 from .sources import UnknownSource, get_source, source_types
 from .store import (
-    active_tags,
     connect,
     create_goal,
     delete_goal,
@@ -700,16 +698,6 @@ def _run_manual(root: Path, task_id: str, *, progress=None, should_stop=None) ->
     config = load_config(root / "config.yaml")
     overlay = load_overlay(root)
     config = apply_overlay(config, overlay)
-    try:
-        prompt_conn = connect(config.database)
-        try:
-            init_db(prompt_conn)
-            prompt_tags = active_tags(prompt_conn)
-        finally:
-            prompt_conn.close()
-        prompt_text = compose_prompt(factory_prompts(root), prompt_tags)
-    except OverlayError:
-        prompt_text = None
     only = _manual_scope(config, overlay, task_id)
     try:
         fd = acquire_lock(config.lock)
@@ -721,7 +709,6 @@ def _run_manual(root: Path, task_id: str, *, progress=None, should_stop=None) ->
             client=_http_client(config),
             environ=dict(os.environ),
             now=utc_now(),
-            prompt_text=prompt_text,
             targets=endpoint_targets(config, overlay, read_model_keys(root)),
             only_feed_ids=only,
             task_id=task_id,
