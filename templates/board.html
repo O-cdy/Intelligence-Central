@@ -74,7 +74,7 @@ try {
   .board-card[data-card="rank"] { grid-column:span 4; height:460px; }
   .board-card[data-card="feed"] { grid-column:span 12; height:640px; }
   .board-card.dragging { opacity:.55; pointer-events:none; }
-  .card-head { display:flex; align-items:center; gap:8px; min-height:40px; padding:4px 14px; border-bottom:1px solid var(--line); cursor:grab; user-select:none; font-size:14px; font-weight:600; flex:none; }
+  .card-head { display:flex; align-items:center; gap:8px; min-height:52px; padding:10px 16px; border-bottom:1px solid var(--line); cursor:grab; user-select:none; font-size:14px; font-weight:600; flex:none; }
   .card-head .lang { margin-left:auto; cursor:pointer; }
   .card-head:active { cursor:grabbing; }
   .card-grip { color:var(--muted); letter-spacing:-1px; }
@@ -82,7 +82,7 @@ try {
   .map-body { display:flex; flex-direction:column; }
   .resize-y, .resize-x { position:absolute; z-index:2; touch-action:none; }
   .resize-y { left:18px; right:18px; bottom:0; height:14px; cursor:ns-resize; }
-  .resize-x { top:40px; right:0; bottom:14px; width:14px; cursor:ew-resize; }
+  .resize-x { top:56px; right:0; bottom:14px; width:16px; cursor:ew-resize; }
   .resize-y::after { content:""; position:absolute; left:50%; bottom:4px; width:28px; height:3px; margin-left:-14px; border-radius:999px; background:var(--line); }
   .resize-x::after { content:""; position:absolute; top:50%; right:4px; width:3px; height:28px; margin-top:-14px; border-radius:999px; background:var(--line); }
   .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
@@ -110,8 +110,8 @@ try {
   .search { display:flex; align-items:center; gap:8px; height:36px; padding:0 12px; border:1px solid var(--line); border-radius:999px; background:var(--input); min-width:220px; }
   .search input { border:0; outline:0; width:160px; background:transparent; }
   kbd { border:1px solid var(--line); border-radius:4px; padding:0 5px; color:var(--muted); font-size:12px; }
-  .lang { display:flex; padding:2px; border-radius:999px; background:var(--chip); }
-  .lang button { border:0; background:transparent; height:30px; border-radius:999px; padding:0 12px; cursor:pointer; }
+  .lang { display:flex; gap:2px; padding:4px; border-radius:999px; background:var(--chip); font-size:13px; font-weight:500; }
+  .lang button { border:0; background:transparent; height:32px; border-radius:999px; padding:0 16px; cursor:pointer; }
   .lang button.on { background:var(--card); }
   .ranges { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 0; }
   .ranges button { height:32px; padding:0 14px; border:0; border-radius:999px; background:var(--chip); cursor:pointer; }
@@ -156,6 +156,7 @@ try {
   .pager button:disabled { opacity:.45; cursor:default; }
   footer { color:var(--muted); font-size:12px; padding-top:18px; }
   @media (min-width: 901px) {
+    .board-card { padding-right:18px; }
     .shell.collapsed { grid-template-columns:76px minmax(0,1fr); }
     .shell.collapsed .rail { padding:16px 8px 12px; align-items:center; }
     .shell.collapsed .brand { justify-content:center; padding:0 0 12px; }
