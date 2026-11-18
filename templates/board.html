@@ -61,19 +61,26 @@ try {
   .nav-dot { width:7px; height:7px; border-radius:50%; background:var(--accent); margin-left:auto; flex:none; }
   .nav-dot[hidden] { display:none; }
   .shell.collapsed .nav-dot { position:absolute; top:6px; right:8px; margin:0; }
-  .log-view { display:flex; flex-direction:column; gap:16px; min-width:0; }
+  .log-view { display:flex; flex-direction:column; gap:18px; min-width:0; max-width:760px; }
   .log-view[hidden] { display:none; }
-  .log-feature, .log-day { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 22px; }
-  .log-kicker { color:var(--accent); font-size:13px; font-weight:650; }
-  .log-feature h2, .log-item h2 { margin:8px 0 0; font-size:20px; letter-spacing:0; }
-  .log-feature p, .log-item p { margin:8px 0 0; color:var(--ink); }
-  .log-when { color:var(--muted); font-size:13px; margin-top:10px; }
-  .log-section { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
-  .log-section h3 { margin:0; font-size:16px; }
-  .log-item { display:grid; grid-template-columns:72px minmax(0,1fr); gap:8px 16px; padding:16px 0; border-top:1px solid var(--line); }
-  .log-item:first-child { border-top:0; padding-top:4px; }
-  .log-meta { color:var(--muted); font-size:13px; }
-  .kind-dot { width:7px; height:7px; border-radius:50%; display:inline-block; margin-right:6px; vertical-align:middle; }
+  .log-feature, .log-day { background:var(--card); border:1px solid var(--line); border-radius:18px; }
+  .log-feature { padding:28px 32px 32px; }
+  .log-feature-head { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .log-kicker { display:flex; align-items:center; gap:10px; color:var(--accent); font-size:13px; font-weight:650; letter-spacing:.08em; }
+  .log-kicker-rule { width:28px; height:1px; background:var(--accent); flex:none; }
+  .log-feature h2 { margin:22px 0 0; font-size:28px; line-height:1.35; font-weight:650; letter-spacing:0; }
+  .log-lead p, .log-section p, .log-item p { margin:12px 0 0; color:var(--ink); line-height:1.75; }
+  .log-when { margin:0; color:var(--muted); font-size:13px; white-space:nowrap; }
+  .log-section { margin-top:28px; }
+  .log-section h3 { margin:0; display:flex; align-items:baseline; gap:12px; font-size:18px; line-height:1.45; font-weight:650; }
+  .log-num { color:var(--accent); font-size:15px; font-variant-numeric:tabular-nums; letter-spacing:.04em; }
+  .log-day { padding:6px 28px; }
+  .log-item { display:grid; grid-template-columns:64px minmax(0,1fr); gap:8px 20px; padding:20px 0; border-top:1px solid var(--line); }
+  .log-item:first-child { border-top:0; }
+  .log-meta, .log-kind { color:var(--muted); font-size:13px; }
+  .log-kind { display:flex; align-items:center; gap:6px; }
+  .log-item h2 { margin:6px 0 0; font-size:18px; line-height:1.45; letter-spacing:0; }
+  .kind-dot { width:7px; height:7px; border-radius:50%; display:inline-block; flex:none; }
   .kind-update { background:var(--accent); }
   .kind-tune { background:var(--ok); }
   .kind-note { background:var(--warn); }
@@ -230,6 +237,13 @@ try {
     .board-card { grid-column:auto !important; height:auto !important; min-height:280px; }
     .resize-x, .resize-y, .card-grip, .layout-bar { display:none; }
     .card-head { cursor:default; }
+    .log-view { max-width:none; }
+    .log-feature { padding:22px 18px 24px; }
+    .log-feature h2 { font-size:22px; }
+    .log-feature-head { flex-wrap:wrap; }
+    .log-when { white-space:normal; }
+    .log-day { padding:4px 16px; }
+    .log-item { grid-template-columns:52px minmax(0,1fr); gap:8px 12px; }
     .nav-list { flex-direction:row; flex-wrap:wrap; flex:none; overflow:visible; }
     .nav-list button { width:auto; }
     .modal-body { grid-template-columns:128px minmax(0,1fr); }
@@ -977,13 +991,15 @@ function markChangelogSeen() {
   try { localStorage.setItem(CHANGE_SEEN, version); }
   catch (error) { /* 记不住时下次仍显示红点 */ }
 }
-function logDateLabel(iso) {
-  const parts = String(iso || "").split("-").map(Number);
-  if (parts.length < 3 || parts.some(part => Number.isNaN(part))) return String(iso || "");
-  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-  const week = t(WEEK_KEYS[date.getUTCDay()] || "weekSun");
-  if (uiLang === "en") return `${MONTHS[parts[1] - 1]} ${parts[2]}, ${parts[0]} ${week}`;
-  return `${parts[0]}年${parts[1]}月${parts[2]}日 ${week}`;
+const WEEK_SHORT_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const WEEK_SHORT_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function logDateline(item) {
+  const parts = String(item.date || "").split("-").map(Number);
+  const clock = item.time || "";
+  if (parts.length < 3 || parts.some(part => Number.isNaN(part))) return `${item.date || ""} · ${clock}`.trim();
+  const index = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])).getUTCDay();
+  if (uiLang === "en") return `${WEEK_SHORT_EN[index]}, ${MONTHS[parts[1] - 1]} ${parts[2]}, ${parts[0]} · ${clock}`;
+  return `${parts[0]}年${parts[1]}月${parts[2]}日 ${WEEK_SHORT_ZH[index]} · ${clock}`;
 }
 function logParagraphs(lines) {
   return (lines || []).map(line => `<p>${escapeHtml(line)}</p>`).join("");
@@ -991,16 +1007,16 @@ function logParagraphs(lines) {
 function logFeature(item) {
   const sections = (item.sections || []).map((section, index) => {
     const number = index < 9 ? "0" + (index + 1) : String(index + 1);
-    const title = `${number} ${section.title || ""}`;
-    return `<section class="log-section"><h3>${escapeHtml(title)}</h3>${logParagraphs(section.paragraphs)}</section>`;
+    const title = escapeHtml(section.title || "");
+    return `<section class="log-section"><h3><span class="log-num">${number}</span><span>${title}</span></h3>${logParagraphs(section.paragraphs)}</section>`;
   }).join("");
-  const when = `${logDateLabel(item.date)} ${item.time || ""}`;
-  return `<article class="log-feature"><div class="log-kicker">${escapeHtml(t("majorUpdate"))}</div><h2>${escapeHtml(item.title || "")}</h2>${logParagraphs(item.body)}<div class="log-when">${escapeHtml(when)}</div>${sections}</article>`;
+  const kicker = `<div class="log-kicker"><span class="log-kicker-rule" aria-hidden="true"></span>${escapeHtml(t("majorUpdate"))}</div>`;
+  return `<article class="log-feature"><header class="log-feature-head">${kicker}<time class="log-when">${escapeHtml(logDateline(item))}</time></header><h2>${escapeHtml(item.title || "")}</h2><div class="log-lead">${logParagraphs(item.body)}</div>${sections}</article>`;
 }
 function logRow(item) {
   const kind = KIND_CLASS[item.kind] || "kind-note";
   const label = t(KIND_KEY[item.kind] || "kindNote");
-  return `<article class="log-item"><div class="log-meta"><time>${escapeHtml(item.time || "")}</time></div><div><div class="log-meta"><span class="kind-dot ${kind}" aria-hidden="true"></span>${escapeHtml(label)}</div><h2>${escapeHtml(item.title || "")}</h2>${logParagraphs(item.body)}</div></article>`;
+  return `<article class="log-item"><div class="log-meta"><time>${escapeHtml(item.time || "")}</time></div><div><div class="log-kind"><span class="kind-dot ${kind}" aria-hidden="true"></span>${escapeHtml(label)}</div><h2>${escapeHtml(item.title || "")}</h2>${logParagraphs(item.body)}</div></article>`;
 }
 function drawLog() {
   const groups = [];
