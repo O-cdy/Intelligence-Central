@@ -43,6 +43,7 @@ try {
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 "Palatino Linotype","Songti SC","Microsoft YaHei",serif; }
   button, input, select { font:inherit; color:inherit; }
+  button:not(:disabled), select, a[href], label.check, input[type="checkbox"], input[type="date"] { cursor:pointer; }
   .shell { display:grid; grid-template-columns:248px minmax(0,1fr); min-height:100vh; }
   .rail { position:sticky; top:0; height:100vh; overflow:hidden; display:flex; flex-direction:column; padding:22px 16px 16px; background:var(--rail); border-right:1px solid var(--line); }
   .brand { display:flex; gap:10px; align-items:flex-start; padding:0 6px 16px; }
@@ -116,8 +117,14 @@ try {
   .lang button.on { background:var(--card); }
   .time-field { position:relative; flex:1.3 1 210px; max-width:280px; }
   .time-row { display:flex; gap:8px; align-items:center; }
-  .time-current { flex:1; height:36px; display:inline-flex; align-items:center; padding:0 10px; border:1px solid var(--line); border-radius:10px; background:var(--input); color:var(--ink); font-size:14px; white-space:nowrap; }
-  .time-row button { height:36px; padding:0 12px; border:1px solid var(--line); border-radius:10px; background:var(--input); color:var(--ink); cursor:pointer; font-size:14px; flex:none; }
+  .time-pick { position:relative; flex:1; min-width:0; }
+  .time-current { width:100%; height:36px; display:inline-flex; align-items:center; justify-content:space-between; gap:8px; padding:0 10px; border:1px solid var(--line); border-radius:10px; background:var(--input); color:var(--ink); font-size:14px; cursor:pointer; text-align:left; }
+  .time-current::after { content:""; width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid var(--muted); flex:none; }
+  #time-more { height:36px; padding:0 12px; border:1px solid var(--line); border-radius:10px; background:var(--input); color:var(--ink); cursor:pointer; font-size:14px; flex:none; }
+  .time-menu { position:absolute; z-index:7; top:calc(100% + 6px); left:0; right:0; display:flex; flex-direction:column; gap:2px; padding:6px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 24px rgba(44,40,36,.08); }
+  .time-menu[hidden] { display:none; }
+  .time-menu button { height:34px; border:0; background:transparent; border-radius:8px; text-align:left; padding:0 10px; color:var(--ink); cursor:pointer; font-size:14px; }
+  .time-menu button.on { background:var(--nav-on); }
   .time-panel { position:absolute; z-index:6; top:calc(100% + 6px); left:0; width:240px; display:flex; flex-direction:column; gap:10px; padding:14px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 24px rgba(44,40,36,.08); }
   .time-panel[hidden] { display:none; }
   .time-panel strong { font-size:14px; color:var(--ink); }
@@ -318,7 +325,7 @@ const COPY = {
     contentZh: "中文", contentEn: "英文", contentSrc: "原文",
     noEnglishTitle: "这条还没有英文", noEnglishBrief: "这条还没有英文要点", noChineseBrief: "这条还没有中文要点",
     allPlaces: "全部国家", noPlace: "无地点", eu: "欧盟", allOption: "全部",
-    task: "任务", time: "时间", more: "更多", customDates: "自定义日期", resetFilters: "重置筛选",
+    task: "任务", time: "时间", more: "更多", thisMonth: "本月", lastThreeMonths: "近3月", customDates: "自定义日期", resetFilters: "重置筛选",
     region: "区域", tags: "标签", country: "国家", start: "开始", end: "结束",
     score: "分数", scoreAny: "不限", scoreExact: "{n} 分", scoreLeast: "{n} 分及以上",
     undated: "包含未注明日期", onlyFlag: "只看{label}", updated: "更新 {text}", updatedRaw: "最近更新 {text}",
@@ -346,7 +353,7 @@ const COPY = {
     contentZh: "Chinese", contentEn: "English", contentSrc: "Original",
     noEnglishTitle: "No English title yet", noEnglishBrief: "No English brief yet", noChineseBrief: "No Chinese brief yet",
     allPlaces: "All countries", noPlace: "No location", eu: "European Union", allOption: "All",
-    task: "Task", time: "Time", more: "More", customDates: "Custom dates", resetFilters: "Reset",
+    task: "Task", time: "Time", more: "More", thisMonth: "This month", lastThreeMonths: "Last 3 months", customDates: "Custom dates", resetFilters: "Reset",
     region: "Region", tags: "Tags", country: "Country", start: "Start", end: "End",
     score: "Score", scoreAny: "Any", scoreExact: "{n}", scoreLeast: "{n} and up",
     undated: "Include undated", onlyFlag: "Only {label}", updated: "Updated {text}", updatedRaw: "Updated {text}",
@@ -431,7 +438,8 @@ const state = {
   tagsOpen: false,
   goal: "",
   page: 1,
-  timeOpen: false
+  timeOpen: false,
+  timeMenu: false
 };
 
 function readHash() {
@@ -570,6 +578,8 @@ function visible(item) {
   if (state.start && day < state.start) return false;
   if (state.end && day > state.end) return false;
   if (state.range === "today") return day === snapshot.today;
+  if (state.range === "month") return day.slice(0, 7) === String(snapshot.today).slice(0, 7);
+  if (state.range === "quarter") return day >= shiftMonths(snapshot.today, -3) && day <= snapshot.today;
   if (state.range === "recent") {
     const start = shift(snapshot.today, -(snapshot.recent_days - 1));
     return day >= start && day <= snapshot.today;
@@ -581,6 +591,14 @@ function shift(iso, days) {
   const date = new Date(iso + "T00:00:00Z");
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+function shiftMonths(iso, months) {
+  const parts = String(iso).split("-").map(Number);
+  const cursor = new Date(Date.UTC(parts[0], parts[1] - 1 + months, 1));
+  const last = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 0)).getUTCDate();
+  cursor.setUTCDate(Math.min(parts[2], last));
+  return cursor.toISOString().slice(0, 10);
 }
 
 function options(values, selected, allLabel) {
@@ -659,7 +677,7 @@ function drawFilters() {
   ].map(([value, label]) => `<option value="${value}"${value === state.min ? " selected" : ""}>${escapeHtml(label)}</option>`).join("");
   document.getElementById("filters").innerHTML = `
     <label>${escapeHtml(t("task"))}<select id="goal">${goalOptions}</select></label>
-    <div class="filter-field time-field" id="time-filter"><span>${escapeHtml(t("time"))}</span><div class="time-row"><span class="time-current" id="time-current">${escapeHtml(timeLabel())}</span><button type="button" id="time-more">${escapeHtml(t("more"))}</button></div><div class="time-panel" id="time-panel"${state.timeOpen ? "" : " hidden"}><strong>${escapeHtml(t("customDates"))}</strong><label>${escapeHtml(t("start"))}<input id="start" type="date" value="${escapeAttr(state.start)}"></label><label>${escapeHtml(t("end"))}<input id="end" type="date" value="${escapeAttr(state.end)}"></label><button type="button" class="time-reset" id="time-reset">${escapeHtml(t("resetFilters"))}</button></div></div>
+    ${timeFilterHtml()}
     <label>${escapeHtml(t("region"))}<select id="continent">${continentOptions}</select></label>
     <label>${escapeHtml(t("country"))}<select id="country">${countryOptions}</select></label>
     <div class="filter-field multi" id="tag-filter"><span>${escapeHtml(t("tags"))}</span><button type="button" id="tag-toggle" class="multi-toggle">${escapeHtml(tagSummary())}</button><div class="multi-panel"${state.tagsOpen ? "" : " hidden"}>${tagBoxes}</div></div>
@@ -689,17 +707,61 @@ function timeLabel() {
   }
   if (state.range === "all") return t("all");
   if (state.range === "today") return t("today");
+  if (state.range === "month") return t("thisMonth");
+  if (state.range === "quarter") return t("lastThreeMonths");
   return tf("recent", { days: snapshot.recent_days });
+}
+
+function timeChoices() {
+  const choices = [
+    ["recent", tf("recent", { days: snapshot.recent_days })],
+    ["month", t("thisMonth")],
+    ["quarter", t("lastThreeMonths")],
+    ["all", t("all")]
+  ];
+  return choices.map(([value, label]) => {
+    const on = !state.start && !state.end && state.range === value ? ' class="on"' : "";
+    return `<button type="button" data-range="${value}"${on}>${escapeHtml(label)}</button>`;
+  }).join("");
+}
+
+function timeFilterHtml() {
+  const menuHidden = state.timeMenu ? "" : " hidden";
+  const panelHidden = state.timeOpen ? "" : " hidden";
+  const open = state.timeMenu ? "true" : "false";
+  return `<div class="filter-field time-field" id="time-filter"><span>${escapeHtml(t("time"))}</span><div class="time-row"><div class="time-pick"><button type="button" class="time-current" id="time-current" aria-expanded="${open}">${escapeHtml(timeLabel())}</button><div class="time-menu" id="time-menu"${menuHidden}>${timeChoices()}</div></div><button type="button" id="time-more">${escapeHtml(t("more"))}</button></div><div class="time-panel" id="time-panel"${panelHidden}><strong>${escapeHtml(t("customDates"))}</strong><label>${escapeHtml(t("start"))}<input id="start" type="date" value="${escapeAttr(state.start)}"></label><label>${escapeHtml(t("end"))}<input id="end" type="date" value="${escapeAttr(state.end)}"></label><button type="button" class="time-reset" id="time-reset">${escapeHtml(t("resetFilters"))}</button></div></div>`;
 }
 
 function bindTimeFilter() {
   const host = document.getElementById("time-filter");
+  const current = document.getElementById("time-current");
+  const menu = document.getElementById("time-menu");
   const more = document.getElementById("time-more");
   const panel = document.getElementById("time-panel");
-  if (!host || !more || !panel) return;
+  if (!host || !current || !menu || !more || !panel) return;
+  current.onclick = (event) => {
+    event.stopPropagation();
+    state.timeMenu = !state.timeMenu;
+    state.timeOpen = false;
+    render();
+  };
+  menu.onclick = (event) => event.stopPropagation();
+  menu.querySelectorAll("[data-range]").forEach(button => {
+    button.onclick = (event) => {
+      event.stopPropagation();
+      state.range = button.dataset.range || "recent";
+      state.start = "";
+      state.end = "";
+      state.timeMenu = false;
+      state.timeOpen = false;
+      state.page = 1;
+      render();
+    };
+  });
   more.onclick = (event) => {
     event.stopPropagation();
     state.timeOpen = !state.timeOpen;
+    state.timeMenu = false;
     render();
   };
   panel.onclick = (event) => event.stopPropagation();
@@ -907,9 +969,10 @@ document.getElementById("query").addEventListener("input", event => {
   state.query = event.target.value; state.page = 1; render();
 });
 document.addEventListener("click", () => {
-  if (!state.tagsOpen && !state.timeOpen) return;
+  if (!state.tagsOpen && !state.timeOpen && !state.timeMenu) return;
   state.tagsOpen = false;
   state.timeOpen = false;
+  state.timeMenu = false;
   render();
 });
 document.addEventListener("keydown", event => {
