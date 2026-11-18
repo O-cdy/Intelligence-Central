@@ -56,6 +56,9 @@ def test_board_contains_map_list_and_no_external_assets():
     assert "Storm hits" in html
     assert "八天前的新闻" in html
     assert 'class="day"' in html
+    assert 'class="dot"' in html
+    assert 'id="nav-geo"' not in html
+    assert "分布" not in html
     assert "查看原文" in html
     assert "停电" in html
     assert 'id="goal"' in html
