@@ -37,7 +37,7 @@ newapi:
   retry_limit: 1
 
 board:
-  title: 新闻日报
+  title: News Central
   recent_days: 7
   page_size: 10
   attribute_filters: []

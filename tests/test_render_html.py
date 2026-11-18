@@ -70,6 +70,13 @@ def test_board_contains_map_list_and_no_external_assets():
     assert 'data-lang="en"' in html
     assert 'data-lang="src"' in html
     assert "这条还没有英文" in html
+    assert "News Central" in html
+    assert "全球新闻" in html
+    assert "通用配置" in html
+    assert 'data-theme="system"' in html
+    assert 'id="open-settings"' in html
+    feed = TEMPLATE.split('<section class="board-card" data-card="feed">', 1)[1].split("</section>", 1)[0]
+    assert 'id="lang"' in feed
     assert "新闻日报" in html
     assert "上一页" in html
     assert "下一页" in html

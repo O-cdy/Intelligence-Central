@@ -48,7 +48,7 @@ def test_duplicate_feed_id_is_rejected():
 
 def test_real_config_loads_attribute_filters():
     config = load_config(ROOT / "config.yaml")
-    assert config.title == "新闻日报"
+    assert config.title == "News Central"
     assert config.flag_enabled is False
     assert config.flag_label == ""
     assert config.attribute_filters == ()

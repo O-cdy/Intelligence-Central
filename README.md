@@ -1,4 +1,4 @@
-# 新闻看板
+# News Central
 
 内部使用的全球新闻中心。当前通路是 RSS、NewAPI、SQLite 和一份静态阅读页。目标和模块见 [docs/prd.md](docs/prd.md)。
 
