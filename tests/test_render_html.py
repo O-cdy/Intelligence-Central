@@ -49,6 +49,9 @@ def snapshot():
 def test_board_contains_map_list_and_no_external_assets():
     html = render_html(snapshot(), TEMPLATE)
     assert 'id="world-map"' in html
+    assert '"code":"US"' in html
+    assert "ellipse" not in html
+    assert "__WORLD_MAP__" not in html
     assert "风暴来袭" in html
     assert "Storm hits" in html
     assert "八天前的新闻" in html

@@ -143,11 +143,21 @@ def build_snapshot(
     }
 
 
+def _world_map() -> str:
+    path = Path(__file__).resolve().parents[2] / "data" / "world-map.json"
+    if not path.is_file():
+        raise ValueError("world map is missing")
+    return path.read_text(encoding="utf-8").replace("<", "\\u003c")
+
+
 def render_html(snapshot: dict, template: str) -> str:
     payload = json.dumps(snapshot, ensure_ascii=False).replace("<", "\\u003c")
     if "__BOARD_DATA__" not in template:
         raise ValueError("board template is missing __BOARD_DATA__")
-    return template.replace("__BOARD_DATA__", payload)
+    if "__WORLD_MAP__" not in template:
+        raise ValueError("board template is missing __WORLD_MAP__")
+    html = template.replace("__BOARD_DATA__", payload)
+    return html.replace("__WORLD_MAP__", _world_map())
 
 
 def write_board(snapshot: dict, template: str, board_path: Path, data_path: Path) -> None:

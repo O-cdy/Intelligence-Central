@@ -31,8 +31,10 @@
   .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
   .stat b { display:block; font-size:22px; font-weight:600; }
   .stat span { color:var(--muted); font-size:12px; }
-  #world-map { width:100%; height:auto; background:#efe6d8; border-radius:10px; }
-  .dot { cursor:pointer; }
+  #world-map { width:100%; height:auto; display:block; background:#d5e3ea; border-radius:10px; }
+  #world-map .land { cursor:pointer; stroke:#e4d9c8; stroke-width:0.6; }
+  #world-map .land.on { stroke:#9f3d2b; stroke-width:1.6; }
+  .map-note { margin:8px 2px 0; }
   .rank { margin-top:10px; }
   .rank strong { font-size:13px; }
   .rank button { width:100%; display:flex; justify-content:space-between; margin-top:2px; height:32px; border:0; background:transparent; border-radius:8px; padding:0 8px; cursor:pointer; }
@@ -148,7 +150,8 @@
           <div class="stat"><b id="count">0</b><span>当前条数</span></div>
           <div class="stat" id="flag-stat"><b id="flag-count">0%</b><span id="flag-label"></span></div>
         </div>
-        <svg id="world-map" viewBox="0 0 360 180" role="img" aria-label="世界地图"></svg>
+        <svg id="world-map" viewBox="0 0 960 460" role="img" aria-label="世界地图"></svg>
+        <p class="quiet map-note">国界按当前结果着色。没有唯一国家的稿，以及欧盟，不画在地图上。</p>
       </div>
       <div class="panel rank" id="ranking"></div>
     </section>
@@ -160,8 +163,10 @@
   </div>
 </div>
 <script id="board-data" type="application/json">__BOARD_DATA__</script>
+<script id="world-map-data" type="application/json">__WORLD_MAP__</script>
 <script>
 const snapshot = JSON.parse(document.getElementById("board-data").textContent);
+const WORLD = JSON.parse(document.getElementById("world-map-data").textContent);
 const CONTINENTS = ["亚洲", "欧洲", "非洲", "北美洲", "南美洲", "大洋洲", "无地点"];
 const WEEKS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 const state = {
@@ -425,30 +430,30 @@ function bindTagFilter() {
   });
 }
 
-function project(lat, lon) {
-  return [((Number(lon) + 180) / 360) * 360, ((90 - Number(lat)) / 180) * 180];
+function mapFill(count, max) {
+  if (!count || !max) return "#f7f1e8";
+  const scale = Math.sqrt(count / max);
+  const mix = (from, to) => Math.round(from + (to - from) * scale);
+  return `rgb(${mix(240, 159)}, ${mix(194, 61)}, ${mix(180, 43)})`;
 }
 
 function drawMap(items) {
   const counts = new Map();
   items.forEach(item => {
-    if (item.lat == null || item.lon == null) return;
-    const key = item.country_code;
-    const row = counts.get(key) || { item, count: 0 };
-    row.count += 1;
-    counts.set(key, row);
+    if (unresolved(item)) return;
+    counts.set(item.country_code, (counts.get(item.country_code) || 0) + 1);
   });
-  const dots = [...counts.values()].map(row => {
-    const [x, y] = project(row.item.lat, row.item.lon);
-    const radius = Math.min(10, 3 + row.count);
-    return `<circle class="dot" data-country="${escapeAttr(row.item.country_code)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${radius}" fill="#9f3d2b" fill-opacity="0.8"><title>${escapeHtml(row.item.country_name)} ${row.count}</title></circle>`;
+  const max = Math.max(0, ...counts.values());
+  const shapes = WORLD.map(row => {
+    const count = counts.get(row.code) || 0;
+    const name = row.name || row.code;
+    const selected = state.country === row.code ? " on" : "";
+    return `<path class="land${selected}" fill-rule="evenodd" data-country="${escapeAttr(row.code)}" d="${row.d}" fill="${mapFill(count, max)}"><title>${escapeHtml(name)} ${count}</title></path>`;
   }).join("");
-  document.getElementById("world-map").innerHTML = `
-    <rect width="360" height="180" fill="#efe6d8"></rect>
-    <ellipse cx="180" cy="90" rx="168" ry="78" fill="#fffdf8" stroke="#e4d9c8"></ellipse>
-    ${dots}`;
-  document.querySelectorAll(".dot").forEach(dot => dot.onclick = () => {
-    state.country = dot.dataset.country; state.page = 1; render();
+  const map = document.getElementById("world-map");
+  map.innerHTML = shapes;
+  map.querySelectorAll(".land").forEach(land => land.onclick = () => {
+    state.country = land.dataset.country; state.page = 1; render();
   });
 }
 
