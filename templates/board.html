@@ -167,11 +167,12 @@ try {
     .shell.collapsed .nav-list { width:100%; align-items:stretch; }
     .shell.collapsed .nav-list button { flex-direction:column; justify-content:center; height:auto; gap:4px; padding:10px 4px; text-align:center; }
     .shell.collapsed .nav-list button.on .nav-short { color:var(--ink); }
-    .shell.collapsed .rail-foot { flex-direction:column; align-items:stretch; width:100%; gap:8px; }
+    .shell.collapsed .rail-foot { flex-direction:column; align-items:center; width:100%; gap:16px; }
     .shell.collapsed .icon-btn { width:100%; height:auto; border:0; border-radius:12px; display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 4px; }
     .shell.collapsed .icon-btn .nav-short { color:var(--muted); }
-    .shell.collapsed .theme { flex-direction:row; width:100%; }
-    .shell.collapsed .theme svg { width:15px; height:15px; }
+    .shell.collapsed .theme { flex-direction:column; flex:none; width:auto; align-items:center; gap:8px; padding:0; background:transparent; }
+    .shell.collapsed .theme button { width:36px; height:36px; flex:none; }
+    .shell.collapsed .theme button.on { background:var(--nav-on); }
     .shell.collapsed #nav-collapse { border:0; background:transparent; }
     .shell.collapsed #nav-collapse .icon-collapse { display:none; }
     .shell.collapsed #nav-collapse .icon-expand { display:block; }
