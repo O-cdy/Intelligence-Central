@@ -65,6 +65,10 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
         place["lon"] = record["place_lon"]
     status = record.get("status") or "unconfigured"
     translated = status == "ok"
+    body_status = record.get("body_status") or "missing"
+    body_text = record.get("body_text") or ""
+    if body_status != "ok":
+        body_text = ""
     return {
         "title": record.get("title") or "",
         "title_zh": record.get("title_zh") or "" if translated else "",
@@ -87,9 +91,11 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
         "published_time": published_time,
         "updated_date": updated_date,
         "updated_time": updated_time,
+        "id": record.get("id"),
         "source_url": record.get("source_url") or "",
         "status": status,
-        "body_status": record.get("body_status") or "missing",
+        "body_status": body_status,
+        "body_text": body_text,
         "attributes": _attributes(record.get("attributes")),
         "tags": [
             {"id": str(tag["id"]), "name": str(tag["name"])}

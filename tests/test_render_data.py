@@ -49,6 +49,32 @@ def test_missing_country_stays_unresolved():
     assert item["summary_en"] == ""
 
 
+def test_fetched_body_is_kept_and_a_failed_fetch_is_left_out():
+    kept = to_snapshot_item(
+        {
+            "id": 7,
+            "status": "ok",
+            "title_zh": "风暴",
+            "body_status": "ok",
+            "body_text": "全文在这里",
+        },
+        "Asia/Shanghai",
+    )
+    assert kept["id"] == 7
+    assert kept["body_text"] == "全文在这里"
+    dropped = to_snapshot_item(
+        {
+            "status": "ok",
+            "title_zh": "风暴",
+            "body_status": "partial",
+            "body_text": "不要带上",
+        },
+        "Asia/Shanghai",
+    )
+    assert dropped["body_status"] == "partial"
+    assert dropped["body_text"] == ""
+
+
 def test_attributes_pass_through_without_becoming_columns():
     item = to_snapshot_item(
         {

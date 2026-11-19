@@ -181,14 +181,22 @@ try {
   .entry { display:grid; grid-template-columns:78px minmax(0,1fr); gap:14px; position:relative; padding-top:12px; }
   .when { display:grid; grid-template-columns:1fr 9px; column-gap:8px; align-items:start; padding-top:18px; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
   .dot { width:9px; height:9px; margin-top:4px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 3px var(--bg); justify-self:center; position:relative; z-index:1; }
-  .item { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px 12px; }
-  .card-top { display:flex; gap:8px; align-items:center; }
+  .item { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px 12px; cursor:pointer; }
+  .item:hover { border-color:var(--muted); }
+  .card-top { display:flex; gap:8px; align-items:flex-start; }
   .source { color:var(--muted); font-size:13px; }
   .updated-note { color:var(--muted); font-size:13px; margin-left:10px; }
-  .score { margin-left:auto; border:1px solid var(--line); border-radius:999px; padding:1px 8px; color:var(--muted); font-size:12px; white-space:nowrap; }
-  .reason { max-width:46%; color:var(--muted); font-size:12px; text-align:right; }
+  .score { margin-left:auto; flex:none; border-radius:999px; padding:2px 10px; background:var(--pill); color:var(--pill-ink); font-size:12px; font-weight:600; white-space:nowrap; }
+  .reason { margin:0 0 10px; color:var(--muted); font-size:13px; line-height:1.55; }
+  .item .reason { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .item h2 { margin:6px 0; font-size:18px; font-weight:600; letter-spacing:.01em; }
   .brief { margin:0 0 8px; }
+  .read-back { height:32px; margin-bottom:14px; padding:0 12px; border:1px solid var(--line); background:var(--input); border-radius:999px; cursor:pointer; color:var(--ink); }
+  .reading h2 { margin:8px 0; font-size:22px; font-weight:600; }
+  .read-kicker { margin:16px 0 6px; font-size:13px; font-weight:600; color:var(--muted); }
+  .read-note { margin:0 0 10px; color:var(--muted); font-size:13px; }
+  .read-body { margin:0 0 16px; white-space:pre-wrap; line-height:1.7; font-size:15px; }
+  .read-missing { margin:12px 0; color:var(--warn); }
   .tags { display:flex; flex-wrap:wrap; gap:6px; }
   .tag, .badge, .warn { font-size:12px; border-radius:999px; padding:1px 8px; background:var(--tag); color:var(--tag-ink); }
   .badge { background:var(--okbg); color:var(--ok); }
@@ -197,6 +205,7 @@ try {
   .card-actions { margin-top:8px; }
   .empty { color:var(--muted); }
   .pager { display:flex; gap:8px; align-items:center; justify-content:flex-end; padding:0 14px 12px; flex:none; }
+  .pager[hidden] { display:none; }
   .pager button { height:32px; padding:0 12px; border:1px solid var(--line); background:var(--input); border-radius:999px; cursor:pointer; }
   .modal { position:fixed; inset:0; z-index:30; display:grid; place-items:center; background:var(--shadow); }
   .modal[hidden] { display:none; }
@@ -386,7 +395,7 @@ const COPY = {
     byType: "按类型看", byMonth: "按月份", allKinds: "全部", emptyLog: "这一类还没有记录",
     settings: "设置", appearance: "外观",
     themeSystem: "系统", themeLight: "浅色", themeDark: "深色", general: "通用配置",
-    uiLanguage: "语言", uiLanguageNote: "这是界面语言。新闻卡片上的中文、英文、原文只决定这条新闻怎么显示。",
+    uiLanguage: "语言", uiLanguageNote: "这是界面语言。列表上的中文、英文、原文只切换标题和要点。",
     close: "关闭", search: "搜索标题、摘要", today: "今日", recent: "近{days}日", all: "全部",
     resetLayout: "恢复布局", map: "地图", ranking: "国家排行", newsCard: "新闻",
     currentCount: "当前条数", worldMap: "世界地图",
@@ -401,6 +410,7 @@ const COPY = {
     prev: "上一页", next: "下一页", page: "第 {page} / {pages} 页",
     undatedDay: "未注明日期", itemCount: "{count} 条", viewRecent: "全部动态",
     modelTag: "模型", ruleTag: "规则", unread: "未读完", partial: "正文未取到", sourceLink: "查看原文",
+    backToList: "返回列表", fetchedOriginal: "原文", noFullTranslation: "全文译文还没有，这里是抓到的原文。",
     points: "{n} 分",
     collapseNav: "收起侧栏", expandNav: "展开侧栏", defaultGoal: "默认任务",
     newsType: "新闻类型", province: "省", city: "市", district: "区",
@@ -418,7 +428,7 @@ const COPY = {
     byType: "By type", byMonth: "By month", allKinds: "All", emptyLog: "Nothing in this type",
     settings: "Settings", appearance: "Appearance",
     themeSystem: "System", themeLight: "Light", themeDark: "Dark", general: "General",
-    uiLanguage: "Language", uiLanguageNote: "This is the interface language. Chinese, English, and Original on a news card only change how that story is shown.",
+    uiLanguage: "Language", uiLanguageNote: "This is the interface language. Chinese, English, and Original on the list only change the title and brief.",
     close: "Close", search: "Search titles and briefs", today: "Today", recent: "Last {days} days", all: "All",
     resetLayout: "Reset layout", map: "Map", ranking: "Countries", newsCard: "News",
     currentCount: "Showing", worldMap: "World map",
@@ -433,6 +443,7 @@ const COPY = {
     prev: "Previous", next: "Next", page: "{page} / {pages}",
     undatedDay: "Undated", itemCount: "{count} items", viewRecent: "Latest",
     modelTag: "Model", ruleTag: "Rule", unread: "Unread", partial: "Body missing", sourceLink: "Open original",
+    backToList: "Back to list", fetchedOriginal: "Original", noFullTranslation: "No full translation yet. This is the text we fetched.",
     points: "{n}",
     collapseNav: "Collapse sidebar", expandNav: "Expand sidebar", defaultGoal: "Default task",
     newsType: "News type", province: "Province", city: "City", district: "District",
@@ -513,7 +524,8 @@ const state = {
   timeOpen: false,
   timeMenu: false,
   view: "news",
-  logKind: ""
+  logKind: "",
+  item: ""
 };
 
 function readHash() {
@@ -534,6 +546,7 @@ function readHash() {
   state.page = Number(params.get("page") || "1") || 1;
   state.view = params.get("view") === "log" ? "log" : "news";
   state.logKind = LOG_KIND_HASH[params.get("ckind")] || "";
+  state.item = params.get("item") || "";
   state.attributes = {};
   (snapshot.attribute_filters || []).forEach(key => {
     state.attributes[key] = params.get("attr_" + key) || "";
@@ -557,6 +570,7 @@ function writeHash() {
   if (state.page > 1) params.set("page", String(state.page));
   if (state.view === "log") params.set("view", "log");
   if (state.logKind && LOG_KIND_CODE[state.logKind]) params.set("ckind", LOG_KIND_CODE[state.logKind]);
+  if (state.item) params.set("item", state.item);
   Object.keys(state.attributes).forEach(key => {
     if (state.attributes[key]) params.set("attr_" + key, state.attributes[key]);
   });
@@ -960,7 +974,56 @@ function dayParts(iso) {
   return { date: day, week: t(WEEK_KEYS[date.getUTCDay()]) };
 }
 
+function findItem(id) {
+  if (!id) return null;
+  const raw = snapshot.items.find(item => String(item.id) === String(id));
+  return raw ? withGoal(raw) : null;
+}
+
+function tagMarkup(item) {
+  const tags = [];
+  if (item.country_name) tags.push(`<span class="tag">${escapeHtml(placeName(item.country_code, item.country_name))}</span>`);
+  (item.tags || []).forEach(tag => tags.push(`<span class="tag">${escapeHtml(tagLabel(tag))}</span>`));
+  if (item.tag_source === "model") tags.push(`<span class="tag">${escapeHtml(t("modelTag"))}</span>`);
+  else if (item.tag_source === "rule" && (item.tags || []).length) tags.push(`<span class="tag">${escapeHtml(t("ruleTag"))}</span>`);
+  knownAttributeText(item).forEach(text => tags.push(`<span class="tag">${escapeHtml(text)}</span>`));
+  otherAttributeText(item).forEach(text => tags.push(`<span class="tag">${escapeHtml(text)}</span>`));
+  if (snapshot.flag_label && item.storage_positive) tags.push(`<span class="badge">${escapeHtml(snapshot.flag_label)}</span>`);
+  const goal = (snapshot.goals || []).find(entry => entry.id === state.goal);
+  if (goal && goal.read_with_model && (item.status === "failed" || item.status === "unconfigured")) {
+    tags.push(`<span class="warn">${escapeHtml(t("unread"))}</span>`);
+  }
+  return tags.join("");
+}
+
+function scoreMarkup(item) {
+  if (item.score == null || item.score === "") return "";
+  return `<span class="score">${escapeHtml(tf("points", { n: item.score }))}</span>`;
+}
+
+function sourceLink(item) {
+  if (!item.source_url) return "";
+  return `<div class="card-actions"><a class="cta" href="${escapeAttr(item.source_url)}" target="_blank" rel="noopener">${escapeHtml(t("sourceLink"))}</a></div>`;
+}
+
+function readingHtml(item) {
+  const when = [item.published_date, item.published_time].filter(Boolean).join(" ");
+  const reason = item.reason ? `<p class="reason">${escapeHtml(item.reason)}</p>` : "";
+  const body = item.body_text
+    ? `<h3 class="read-kicker">${escapeHtml(t("fetchedOriginal"))}</h3><p class="read-note">${escapeHtml(t("noFullTranslation"))}</p><div class="read-body">${escapeHtml(item.body_text)}</div>`
+    : `<p class="read-missing">${escapeHtml(t("partial"))}</p>`;
+  return `<article class="reading"><button type="button" id="read-back">${escapeHtml(t("backToList"))}</button><div class="card-top"><span class="source">${escapeHtml(item.source_name || "")}</span>${when ? `<span class="updated-note">${escapeHtml(when)}</span>` : ""}${updateNote(item)}${scoreMarkup(item)}</div><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p>${reason}<div class="tags">${tagMarkup(item)}</div>${body}${sourceLink(item)}</article>`;
+}
+
 function drawList(items) {
+  const open = findItem(state.item);
+  const pager = document.getElementById("pager");
+  if (open) {
+    document.getElementById("list").innerHTML = readingHtml(open);
+    pager.hidden = true;
+    document.getElementById("list").scrollTop = 0;
+    return;
+  }
   const size = snapshot.page_size || 10;
   const pages = Math.max(1, Math.ceil(items.length / size));
   state.page = Math.min(state.page, pages);
@@ -981,30 +1044,13 @@ function drawList(items) {
     const parts = dayParts(group.day);
     const meta = `${parts.week ? parts.week + " · " : ""}${tf("itemCount", { count: dayCount.get(group.day) || 0 })}`;
     const cards = group.items.map(item => {
-    const tags = [];
-    if (item.country_name) tags.push(`<span class="tag">${escapeHtml(placeName(item.country_code, item.country_name))}</span>`);
-    (item.tags || []).forEach(tag => tags.push(`<span class="tag">${escapeHtml(tagLabel(tag))}</span>`));
-    if (item.tag_source === "model") tags.push(`<span class="tag">${escapeHtml(t("modelTag"))}</span>`);
-    else if (item.tag_source === "rule" && (item.tags || []).length) tags.push(`<span class="tag">${escapeHtml(t("ruleTag"))}</span>`);
-    knownAttributeText(item).forEach(text => tags.push(`<span class="tag">${escapeHtml(text)}</span>`));
-    otherAttributeText(item).forEach(text => tags.push(`<span class="tag">${escapeHtml(text)}</span>`));
-    if (snapshot.flag_label && item.storage_positive) tags.push(`<span class="badge">${escapeHtml(snapshot.flag_label)}</span>`);
-    const goal = (snapshot.goals || []).find(entry => entry.id === state.goal);
-    if (goal && goal.read_with_model && (item.status === "failed" || item.status === "unconfigured")) {
-      tags.push(`<span class="warn">${escapeHtml(t("unread"))}</span>`);
-    }
-    if (item.body_status === "partial") tags.push(`<span class="warn">${escapeHtml(t("partial"))}</span>`);
-    const link = item.source_url
-      ? `<div class="card-actions"><a class="cta" href="${escapeAttr(item.source_url)}" target="_blank" rel="noopener">${escapeHtml(t("sourceLink"))}</a></div>`
-      : "";
-    const score = item.score == null || item.score === "" ? "" : `<span class="score">${escapeHtml(tf("points", { n: item.score }))}</span>`;
-    const reason = item.reason ? `<span class="reason">${escapeHtml(item.reason)}</span>` : "";
-    return `<div class="entry"><div class="when"><time>${escapeHtml(item.published_time || "")}</time><span class="dot" aria-hidden="true"></span></div><article class="item"><div class="card-top"><span class="source">${escapeHtml(item.source_name || "")}</span>${updateNote(item)}${score}${reason}</div><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p><div class="tags">${tags.join("")}</div>${link}</article></div>`;
+    const reason = item.reason ? `<p class="reason">${escapeHtml(item.reason)}</p>` : "";
+    const identity = item.id == null || item.id === "" ? "" : ` data-id="${escapeAttr(item.id)}"`;
+    return `<div class="entry"><div class="when"><time>${escapeHtml(item.published_time || "")}</time><span class="dot" aria-hidden="true"></span></div><article class="item"${identity}><div class="card-top"><span class="source">${escapeHtml(item.source_name || "")}</span>${updateNote(item)}${scoreMarkup(item)}</div><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p>${reason}<div class="tags">${tagMarkup(item)}</div>${sourceLink(item)}</article></div>`;
     }).join("");
     return `<section class="day"><div class="day-mark"><strong>${escapeHtml(parts.date)}</strong><span>${escapeHtml(meta)}</span></div><div class="day-items">${cards}</div></section>`;
   }).join("");
   document.getElementById("list").innerHTML = html || `<p class="empty">${escapeHtml(t("empty"))}</p>`;
-  const pager = document.getElementById("pager");
   pager.hidden = items.length === 0;
   pager.innerHTML = `
     <button type="button" id="prev" ${state.page <= 1 ? "disabled" : ""}>${escapeHtml(t("prev"))}</button>
@@ -1121,6 +1167,7 @@ function drawLog() {
 }
 
 function render() {
+  if (state.item && !findItem(state.item)) state.item = "";
   writeHash();
   applyChrome();
   setNavCollapsed(document.querySelector(".shell").classList.contains("collapsed"));
@@ -1167,7 +1214,19 @@ function setNavCollapsed(collapsed) {
 document.getElementById("nav-collapse").onclick = () => {
   setNavCollapsed(!document.querySelector(".shell").classList.contains("collapsed"));
 };
-document.getElementById("nav-news").onclick = () => { state.view = "news"; render(); };
+document.getElementById("nav-news").onclick = () => { state.view = "news"; state.item = ""; render(); };
+document.getElementById("list").addEventListener("click", event => {
+  if (event.target.closest("#read-back")) {
+    state.item = "";
+    render();
+    return;
+  }
+  if (event.target.closest("a, button")) return;
+  const card = event.target.closest("article.item[data-id]");
+  if (!card) return;
+  state.item = card.dataset.id;
+  render();
+});
 document.getElementById("nav-log").onclick = () => { state.view = "log"; render(); };
 document.getElementById("log-view").addEventListener("click", event => {
   const kindButton = event.target.closest("[data-log-kind]");

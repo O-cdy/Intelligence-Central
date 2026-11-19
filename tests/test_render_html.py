@@ -21,7 +21,9 @@ def snapshot():
                 "published_at": "2026-11-09T01:00:00Z",
                 "source_url": "https://example.com/storm",
                 "status": "ok",
+                "id": 7,
                 "body_status": "ok",
+                "body_text": "Fetched storm body",
                 "attributes": {"news_type": "灾害"},
                 "tags": [{"id": "outage", "name": "停电"}],
             },
@@ -32,6 +34,9 @@ def snapshot():
                 "published_at": "2026-11-01T01:00:00Z",
                 "source_name": "France 24",
                 "source_url": "https://example.com/old",
+                "id": 8,
+                "body_status": "partial",
+                "body_text": "do not embed this body",
             },
         ],
         generated_at="2026-11-09T02:00:00Z",
@@ -62,6 +67,14 @@ def test_board_contains_map_list_and_no_external_assets():
     assert "恢复布局" in html
     assert "分布" not in html
     assert "查看原文" in html
+    assert "Fetched storm body" in html
+    assert "do not embed this body" not in html
+    assert '"id": 7' in html
+    assert "返回列表" in html
+    assert "全文译文还没有，这里是抓到的原文。" in html
+    assert "-webkit-line-clamp:2" in html
+    assert "max-width:46%" not in html
+    assert ".pager[hidden] { display:none; }" in html
     assert "停电" in html
     assert 'id="goal"' in html
     assert 'id="time-more"' in html
