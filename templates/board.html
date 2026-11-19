@@ -191,8 +191,17 @@ try {
   .item .reason { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .item h2 { margin:6px 0; font-size:18px; font-weight:600; letter-spacing:.01em; }
   .brief { margin:0 0 8px; }
-  .read-back { height:32px; margin-bottom:14px; padding:0 12px; border:1px solid var(--line); background:var(--input); border-radius:999px; cursor:pointer; color:var(--ink); }
-  .reading h2 { margin:8px 0; font-size:22px; font-weight:600; }
+  .read-modal { position:fixed; inset:0; z-index:40; display:grid; place-items:center; padding:24px; background:var(--shadow); }
+  .read-modal[hidden] { display:none; }
+  body.reading-open { overflow:hidden; }
+  .read-card { width:min(760px, 100%); max-height:calc(100vh - 48px); display:flex; flex-direction:column; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+  .read-top { padding:16px 16px 0 22px; }
+  .read-tools { margin-left:auto; display:flex; align-items:center; gap:8px; flex:none; }
+  .read-close { width:36px; height:36px; border:0; border-radius:999px; background:transparent; color:var(--ink); cursor:pointer; display:grid; place-items:center; }
+  .read-close:hover { background:var(--chip); }
+  .read-close svg { width:18px; height:18px; }
+  .read-scroll { overflow:auto; padding:4px 28px 24px; }
+  .read-scroll h2 { margin:8px 0; font-size:22px; font-weight:600; }
   .read-kicker { margin:16px 0 6px; font-size:13px; font-weight:600; color:var(--muted); }
   .read-note { margin:0 0 10px; color:var(--muted); font-size:13px; }
   .read-body { margin:0 0 16px; white-space:pre-wrap; line-height:1.7; font-size:15px; }
@@ -343,6 +352,7 @@ try {
     <div class="log-view" id="log-view" hidden></div>
   </div>
 </div>
+<div class="read-modal" id="reader" hidden></div>
 <div class="modal" id="settings" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <header class="modal-head">
@@ -1012,18 +1022,25 @@ function readingHtml(item) {
   const body = item.body_text
     ? `<h3 class="read-kicker">${escapeHtml(t("fetchedOriginal"))}</h3><p class="read-note">${escapeHtml(t("noFullTranslation"))}</p><div class="read-body">${escapeHtml(item.body_text)}</div>`
     : `<p class="read-missing">${escapeHtml(t("partial"))}</p>`;
-  return `<article class="reading"><button type="button" id="read-back">${escapeHtml(t("backToList"))}</button><div class="card-top"><span class="source">${escapeHtml(item.source_name || "")}</span>${when ? `<span class="updated-note">${escapeHtml(when)}</span>` : ""}${updateNote(item)}${scoreMarkup(item)}</div><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p>${reason}<div class="tags">${tagMarkup(item)}</div>${body}${sourceLink(item)}</article>`;
+  const close = `<button type="button" class="read-close" id="read-back" aria-label="${escapeAttr(t("backToList"))}" title="${escapeAttr(t("backToList"))}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  return `<div class="read-card" role="dialog" aria-modal="true"><div class="card-top read-top"><span class="source">${escapeHtml(item.source_name || "")}</span>${when ? `<span class="updated-note">${escapeHtml(when)}</span>` : ""}${updateNote(item)}<div class="read-tools">${scoreMarkup(item)}${close}</div></div><div class="read-scroll"><h2>${escapeHtml(cardTitle(item))}</h2><p class="brief">${escapeHtml(cardBrief(item))}</p>${reason}<div class="tags">${tagMarkup(item)}</div>${body}${sourceLink(item)}</div></div>`;
+}
+
+function drawReading() {
+  const modal = document.getElementById("reader");
+  const open = state.view === "news" ? findItem(state.item) : null;
+  document.body.classList.toggle("reading-open", Boolean(open));
+  if (!open) {
+    modal.hidden = true;
+    modal.innerHTML = "";
+    return;
+  }
+  modal.hidden = false;
+  modal.innerHTML = readingHtml(open);
 }
 
 function drawList(items) {
-  const open = findItem(state.item);
   const pager = document.getElementById("pager");
-  if (open) {
-    document.getElementById("list").innerHTML = readingHtml(open);
-    pager.hidden = true;
-    document.getElementById("list").scrollTop = 0;
-    return;
-  }
   const size = snapshot.page_size || 10;
   const pages = Math.max(1, Math.ceil(items.length / size));
   state.page = Math.min(state.page, pages);
@@ -1050,7 +1067,12 @@ function drawList(items) {
     }).join("");
     return `<section class="day"><div class="day-mark"><strong>${escapeHtml(parts.date)}</strong><span>${escapeHtml(meta)}</span></div><div class="day-items">${cards}</div></section>`;
   }).join("");
-  document.getElementById("list").innerHTML = html || `<p class="empty">${escapeHtml(t("empty"))}</p>`;
+  const list = document.getElementById("list");
+  const keepScroll = list.dataset.page === String(state.page);
+  const scroll = keepScroll ? list.scrollTop : 0;
+  list.dataset.page = String(state.page);
+  list.innerHTML = html || `<p class="empty">${escapeHtml(t("empty"))}</p>`;
+  list.scrollTop = scroll;
   pager.hidden = items.length === 0;
   pager.innerHTML = `
     <button type="button" id="prev" ${state.page <= 1 ? "disabled" : ""}>${escapeHtml(t("prev"))}</button>
@@ -1199,6 +1221,7 @@ function render() {
   drawMap(items);
   drawRanking(items);
   drawList(items);
+  drawReading();
 }
 
 function setNavCollapsed(collapsed) {
@@ -1216,15 +1239,15 @@ document.getElementById("nav-collapse").onclick = () => {
 };
 document.getElementById("nav-news").onclick = () => { state.view = "news"; state.item = ""; render(); };
 document.getElementById("list").addEventListener("click", event => {
-  if (event.target.closest("#read-back")) {
-    state.item = "";
-    render();
-    return;
-  }
   if (event.target.closest("a, button")) return;
   const card = event.target.closest("article.item[data-id]");
   if (!card) return;
   state.item = card.dataset.id;
+  render();
+});
+document.getElementById("reader").addEventListener("click", event => {
+  if (event.target.id !== "reader" && !event.target.closest("#read-back")) return;
+  state.item = "";
   render();
 });
 document.getElementById("nav-log").onclick = () => { state.view = "log"; render(); };
@@ -1258,6 +1281,11 @@ document.addEventListener("click", () => {
   render();
 });
 document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && state.item) {
+    state.item = "";
+    render();
+    return;
+  }
   if (event.key === "/" && document.activeElement !== document.getElementById("query")) {
     event.preventDefault();
     document.getElementById("query").focus();

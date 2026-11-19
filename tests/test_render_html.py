@@ -71,6 +71,8 @@ def test_board_contains_map_list_and_no_external_assets():
     assert "do not embed this body" not in html
     assert '"id": 7' in html
     assert "返回列表" in html
+    assert 'id="reader"' in html
+    assert 'class="read-close"' in html
     assert "全文译文还没有，这里是抓到的原文。" in html
     assert "-webkit-line-clamp:2" in html
     assert "max-width:46%" not in html
