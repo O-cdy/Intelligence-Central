@@ -2,6 +2,26 @@
 
 内部使用的全球新闻中心。当前通路是 RSS、NewAPI、SQLite 和一份静态阅读页。目标和模块见 [docs/prd.md](docs/prd.md)。
 
+日常启动在仓库根目录，两个终端各跑一条。端口已经有进程就不要再开，直接打开地址。没有单独的前端工程，也不用构建。
+
+阅读页：
+
+```powershell
+.\.venv\Scripts\python -m http.server 8765
+```
+
+打开 http://127.0.0.1:8765/var/board.html
+
+控制台：
+
+```powershell
+.\.venv\Scripts\python -m news_board admin
+```
+
+打开 http://127.0.0.1:8766
+
+阅读页只看已经写出的看板。控制台改配置，并负责到点抓取。第一次安装、改模板之后怎样才能在页面上看到，见 [docs/development.md](docs/development.md) 的「先启动」。
+
 | 文档 | 内容 |
 |---|---|
 | [docs/config.md](docs/config.md) | 配置 |
@@ -17,6 +37,6 @@
 | [CONSTITUTION.md](CONSTITUTION.md) | 不可违背的规则 |
 | [DEVLOG.md](DEVLOG.md) | 变更记录 |
 
-安装和测试见 [docs/development.md](docs/development.md)。
+安装、启动和测试见 [docs/development.md](docs/development.md)。
 
 出厂默认在 `config.yaml`。本机改过的源、定时计划和模型订阅在 overlay。目标任务和标签指标在 SQLite。定时任务只决定何时抓。界面上的「任务」是代码里的 `goal`。译文和分数怎么分开，见 [docs/design.md](docs/design.md)。模型默认关。
