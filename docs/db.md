@@ -122,7 +122,7 @@
 
 ## 不保存的内容
 
-密钥、网页原始 HTML 和 RSS 原文不入库。日志文件也不写入这个库。目标任务的三段提示词存在 `goals`。地方的中文名、大洲和坐标存在 `indicators`，出厂文件只在第一次写入时种入。
+密钥、网页原始 HTML 和 RSS 原文不入库。日志文件也不写入这个库。目标任务的评分提示词存在 `goals`。翻译和要点字段仍在表里，轮询不读。地方的中文名、大洲和坐标存在 `indicators`，出厂文件只在第一次写入时种入。
 
 ## tags
 
@@ -180,11 +180,11 @@
 | feed_ids | TEXT | 非空 | JSON 数组。空数组是「全部」，含以后新增的启用源 |
 | place_ids | TEXT | 非空 | JSON 数组。空数组是「全球」。否则地点必须落在所选指标或其下级 |
 | topic_ids | TEXT | 非空 | JSON 数组。空数组是「全部」。模型仍只能交在用主题 |
-| translate_model | TEXT | 非空，可为空串 | 翻译模型。一个编号，或按顺序排列的 JSON 数组。空着则沿用订阅顺序 |
-| translate_prompt | TEXT | 非空，可为空串 | 翻译提示词 |
-| brief_model | TEXT | 非空，可为空串 | 要点模型。形状同翻译模型 |
-| brief_prompt | TEXT | 非空，可为空串 | 要点提示词 |
-| score_model | TEXT | 非空，可为空串 | 评分模型。形状同翻译模型 |
+| translate_model | TEXT | 非空，可为空串 | 留下的列。轮询不读，控制台不再编辑。保存任务时原样写回 |
+| translate_prompt | TEXT | 非空，可为空串 | 同上 |
+| brief_model | TEXT | 非空，可为空串 | 同上 |
+| brief_prompt | TEXT | 非空，可为空串 | 同上 |
+| score_model | TEXT | 非空，可为空串 | 评分模型。一个编号，或按顺序排列的 JSON 数组。空着则沿用订阅顺序 |
 | score_prompt | TEXT | 非空，可为空串 | 评分提示词。分值仍是 1 到 5，尺度写在这段提示词里 |
 | read_with_model | INTEGER | 非空，默认 0 | 1 时才用模型阅读之后的新稿。已有任务升级时写成 0 |
 

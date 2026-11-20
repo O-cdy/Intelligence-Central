@@ -32,7 +32,6 @@
 | [docs/ui.md](docs/ui.md) | 界面 |
 | [docs/test](docs/test/README.md) | 测试计划、用例、报告 |
 | [docs/adr](docs/adr/README.md) | 已定取舍 |
-| [docs/plans/2026-11-09-phase1.md](docs/plans/2026-11-09-phase1.md) | 第一阶段实现顺序 |
 | [docs/development.md](docs/development.md) | 安装与维护 |
 | [CONSTITUTION.md](CONSTITUTION.md) | 不可违背的规则 |
 | [DEVLOG.md](DEVLOG.md) | 变更记录 |

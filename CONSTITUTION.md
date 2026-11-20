@@ -10,7 +10,7 @@
 | 命令、NewAPI 报文、模型 JSON | `docs/api.md` |
 | 可修改的路径、上限、模型名单和源 | `docs/config.md` 与 `config.yaml` |
 | 交给模型的用词 | `prompts/translate.md`、`prompts/brief.md`、`prompts/score.md`。评分用词可以改在目标任务上 |
-| 第一阶段的实现顺序 | `docs/plans/` |
+| 阶段和里程碑 | `docs/prd.md` |
 | 看板的版面、分组、筛选和空状态 | `docs/ui.md` |
 | 测什么、用例、某一次测得怎样 | `docs/test/` |
 | 已经选定、不再反复讨论的取舍 | `docs/adr/` |

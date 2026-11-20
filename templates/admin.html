@@ -229,7 +229,7 @@
         <button type="button" id="new-goal" class="primary">新建</button>
       </div>
     </div>
-    <p class="muted">同一个源只抓一次。每个目标任务用自己的模型和提示词解读。</p>
+    <p class="muted">同一个源只抓一次。中文标题和要点属于这条新闻。分数和理由跟着当前任务。</p>
     <div id="goals"></div>
     <p id="goal-note" class="note"></p>
   </section>
@@ -240,11 +240,7 @@
       <div class="stack-label">关心的源<div id="goal-feeds"></div></div>
       <div class="stack-label">地点范围<div id="goal-places"></div></div>
       <div class="stack-label">主题范围<div id="goal-topics"></div></div>
-      <p class="muted">选项来自订阅源和标签指标。选「全部」或「全球」时，那边以后新增的也会算进来。勾选具体项时，只保留勾中的。</p>
-      <div class="stack-label">翻译模型<div id="goal-translate-model"></div></div>
-      <label>翻译提示词<textarea id="goal-translate-prompt"></textarea></label>
-      <div class="stack-label">要点模型<div id="goal-brief-model"></div></div>
-      <label>要点提示词<textarea id="goal-brief-prompt"></textarea></label>
+      <p class="muted">选项来自订阅源和标签指标。选「全部」或「全球」时，那边以后新增的也会算进来。勾选具体项时，只保留勾中的。关心的源留空表示全部启用中的源，任意一个启用任务留空，这一轮就会去抓全部启用源。</p>
       <div class="stack-label">评分模型<div id="goal-score-model"></div></div>
       <label>评分提示词<textarea id="goal-score-prompt"></textarea></label>
       <label class="check"><input id="goal-read-model" type="checkbox">用模型阅读新稿</label>
@@ -277,6 +273,7 @@
   <dialog id="indicator-dialog">
     <form id="indicator-form" class="stack">
       <h3 id="indicator-dialog-title">新建指标</h3>
+      <p class="muted">边界说明这条指标算什么、不算什么。命中词自己填写，一行一个，只看标题。选了上级以后，任务勾选这个上级，就包含它下面的地方或主题。</p>
       <label>词表
         <select id="indicator-vocabulary">
           <option value="place">地方</option>
@@ -1378,10 +1375,12 @@ readState().then(data => {
 }).catch(error => note(notes.feed, error.message, true));
 
 const pickerState = {"goal-feeds": [], "goal-places": [], "goal-topics": []};
-const chainState = {
-  "goal-translate-model": [],
-  "goal-brief-model": [],
-  "goal-score-model": []
+const chainState = {"goal-score-model": []};
+let keptTranslation = {
+  translate_model: [],
+  translate_prompt: "",
+  brief_model: [],
+  brief_prompt: ""
 };
 function modelNames(value) {
   if (Array.isArray(value)) return value.map(item => String(item).trim()).filter(Boolean);
@@ -1607,17 +1606,17 @@ async function openGoal(goal) {
   pickerState["goal-feeds"] = current ? current.feed_ids.slice() : [];
   pickerState["goal-places"] = current ? current.place_ids.slice() : [];
   pickerState["goal-topics"] = current ? current.topic_ids.slice() : [];
-  chainState["goal-translate-model"] = modelNames(current ? current.translate_model : "");
-  chainState["goal-brief-model"] = modelNames(current ? current.brief_model : "");
+  keptTranslation = {
+    translate_model: modelNames(current ? current.translate_model : ""),
+    translate_prompt: current ? current.translate_prompt : "",
+    brief_model: modelNames(current ? current.brief_model : ""),
+    brief_prompt: current ? current.brief_prompt : ""
+  };
   chainState["goal-score-model"] = modelNames(current ? current.score_model : "");
   renderScope("goal-feeds", "全部", feedChoices());
   renderScope("goal-places", "全球", placeChoices());
   renderScope("goal-topics", "全部", topicChoices());
-  renderChain("goal-translate-model");
-  renderChain("goal-brief-model");
   renderChain("goal-score-model");
-  document.getElementById("goal-translate-prompt").value = current ? current.translate_prompt : factoryPrompts.translate;
-  document.getElementById("goal-brief-prompt").value = current ? current.brief_prompt : factoryPrompts.brief;
   document.getElementById("goal-score-prompt").value = current ? current.score_prompt : factoryPrompts.score;
   document.getElementById("goal-read-model").checked = current ? !!current.read_with_model : false;
   document.getElementById("goal-enabled-wrap").hidden = !current;
@@ -1636,10 +1635,10 @@ document.getElementById("goal-save").onclick = async () => {
     feed_ids: pickerState["goal-feeds"].slice(),
     place_ids: pickerState["goal-places"].slice(),
     topic_ids: pickerState["goal-topics"].slice(),
-    translate_model: chainState["goal-translate-model"].slice(),
-    translate_prompt: document.getElementById("goal-translate-prompt").value,
-    brief_model: chainState["goal-brief-model"].slice(),
-    brief_prompt: document.getElementById("goal-brief-prompt").value,
+    translate_model: keptTranslation.translate_model.slice(),
+    translate_prompt: keptTranslation.translate_prompt,
+    brief_model: keptTranslation.brief_model.slice(),
+    brief_prompt: keptTranslation.brief_prompt,
     score_model: chainState["goal-score-model"].slice(),
     score_prompt: document.getElementById("goal-score-prompt").value,
     read_with_model: document.getElementById("goal-read-model").checked

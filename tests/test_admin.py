@@ -446,7 +446,9 @@ def test_admin_page_has_poll_button_and_no_external_script():
     assert 'data-view="prompts"' not in page
     assert 'data-panel="prompts"' not in page
     assert "保存提示词" not in page
-    assert "factoryPrompts.translate" in page
+    assert "factoryPrompts.score" in page
+    assert "命中词自己填写" in page
+    assert "每个目标任务用自己的模型和提示词" not in page
     assert "订阅源和标签指标" in page
     assert "全球" in page
     assert "失败就换下一个" in page
