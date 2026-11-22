@@ -108,6 +108,8 @@ def parse_rss(data: bytes, feed_url: str) -> list[dict]:
         if not link:
             continue
         source_url = urljoin(feed_url, link)
+        if urlsplit(source_url).scheme.lower() not in {"http", "https"}:
+            continue
         title = _plain(_text(node, "title")) or source_url
         summary = _plain(
             _text(node, "description") or _text(node, "summary") or _text(node, "content")

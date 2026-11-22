@@ -31,13 +31,55 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _pid_alive(pid: int) -> bool:
+    if sys.platform == "win32":
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        kernel32.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_bool, ctypes.c_ulong]
+        kernel32.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        handle = kernel32.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return kernel32.GetLastError() != 87
+        try:
+            code = ctypes.c_ulong()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return True
+            return code.value == 259
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _stale_lock(path: Path) -> bool:
+    try:
+        pid = int(path.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return False
+    return pid > 0 and not _pid_alive(pid)
+
+
 def acquire_lock(path: Path) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
     try:
         fd = os.open(path, flags)
     except FileExistsError as exc:
-        raise LockHeld(str(path)) from exc
+        if not _stale_lock(path):
+            raise LockHeld(str(path)) from exc
+        path.unlink(missing_ok=True)
+        try:
+            fd = os.open(path, flags)
+        except FileExistsError as retry_exc:
+            raise LockHeld(str(path)) from retry_exc
     os.write(fd, str(os.getpid()).encode())
     return fd
 
@@ -548,6 +590,7 @@ def execute(
             title=config.title,
             flag_label=config.flag_label if config.flag_enabled else "",
             recent_days=config.recent_days,
+            export_days=config.export_days,
             page_size=config.page_size,
             attribute_filters=list(config.attribute_filters),
             failed_feeds=failed,

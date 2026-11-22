@@ -1,10 +1,13 @@
 import json
+import os
 from dataclasses import replace
 from pathlib import Path
 
-from news_board import http
+import pytest
+
+from news_board import http, poll
 from news_board.config import load_config
-from news_board.poll import execute, main
+from news_board.poll import LockHeld, acquire_lock, execute, main, release_lock
 from news_board.store import connect
 
 ROOT = Path(__file__).parents[1]
@@ -113,6 +116,56 @@ def test_failed_feed_still_writes_the_board(tmp_path: Path):
     assert "风暴造成停电" in (tmp_path / "board.html").read_text(encoding="utf-8")
     assert net.gets.count(FEED_A) == 1
     assert net.gets.count(ARTICLE) == 1
+
+
+def test_stale_lock_from_dead_pid_is_reclaimed(tmp_path: Path, monkeypatch):
+    lock = tmp_path / "poll.lock"
+    lock.write_text("999999", encoding="utf-8")
+    monkeypatch.setattr(poll, "_pid_alive", lambda pid: False)
+    fd = acquire_lock(lock)
+    assert lock.read_text(encoding="utf-8") == str(os.getpid())
+    release_lock(fd, lock)
+    assert not lock.exists()
+
+
+def test_live_pid_lock_is_still_held(tmp_path: Path):
+    lock = tmp_path / "poll.lock"
+    lock.write_text(str(os.getpid()), encoding="utf-8")
+    with pytest.raises(LockHeld):
+        acquire_lock(lock)
+    assert lock.read_text(encoding="utf-8") == str(os.getpid())
+
+
+def test_invalid_lock_content_is_still_held(tmp_path: Path):
+    lock = tmp_path / "poll.lock"
+    lock.write_text("held", encoding="utf-8")
+    with pytest.raises(LockHeld):
+        acquire_lock(lock)
+    assert lock.read_text(encoding="utf-8") == "held"
+
+
+def test_execute_trims_snapshot_to_export_window(tmp_path: Path):
+    config = replace(board_config(tmp_path), export_days=2)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    old_link = "https://example.com/old-storm"
+    feed_body = f"""<?xml version="1.0"?>
+<rss><channel>
+<item><title>New storm</title><link>{ARTICLE}</link>
+<pubDate>Mon, 09 Nov 2026 01:00:00 GMT</pubDate><description>rain</description></item>
+<item><title>Old storm</title><link>{old_link}</link>
+<pubDate>Thu, 29 Oct 2026 01:00:00 GMT</pubDate><description>rain</description></item>
+</channel></rss>""".encode()
+    net = FakeNet(
+        {FEED_A: (200, feed_body), ARTICLE: (200, article()), old_link: (200, article())}
+    )
+    execute(config, client=net, environ={}, now="2026-11-09T02:00:00Z")
+    snapshot = json.loads((tmp_path / "board-data.json").read_text(encoding="utf-8"))
+    assert snapshot["export_days"] == 2
+    assert {item["title"] for item in snapshot["items"]} == {"New storm"}
+    conn = connect(config.database)
+    assert conn.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 2
+    conn.close()
 
 
 def test_missing_key_keeps_the_rss_title_and_second_run_refreshes_time(tmp_path: Path):

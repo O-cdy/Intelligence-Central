@@ -406,7 +406,7 @@ const COPY = {
     settings: "设置", appearance: "外观",
     themeSystem: "系统", themeLight: "浅色", themeDark: "深色", general: "通用配置",
     uiLanguage: "语言", uiLanguageNote: "这是界面语言。列表上的中文、英文、原文只切换标题和要点。",
-    close: "关闭", search: "搜索标题、摘要", today: "今日", recent: "近{days}日", all: "全部",
+    close: "关闭", search: "搜索标题、摘要", today: "今日", recent: "近{days}日", all: "全部", allWindow: "全部（近{days}日）",
     resetLayout: "恢复布局", map: "地图", ranking: "国家排行", newsCard: "新闻",
     currentCount: "当前条数", worldMap: "世界地图",
     contentZh: "中文", contentEn: "英文", contentSrc: "原文",
@@ -439,7 +439,7 @@ const COPY = {
     settings: "Settings", appearance: "Appearance",
     themeSystem: "System", themeLight: "Light", themeDark: "Dark", general: "General",
     uiLanguage: "Language", uiLanguageNote: "This is the interface language. Chinese, English, and Original on the list only change the title and brief.",
-    close: "Close", search: "Search titles and briefs", today: "Today", recent: "Last {days} days", all: "All",
+    close: "Close", search: "Search titles and briefs", today: "Today", recent: "Last {days} days", all: "All", allWindow: "All (last {days} days)",
     resetLayout: "Reset layout", map: "Map", ranking: "Countries", newsCard: "News",
     currentCount: "Showing", worldMap: "World map",
     contentZh: "Chinese", contentEn: "English", contentSrc: "Original",
@@ -816,12 +816,16 @@ function drawFilters() {
   document.getElementById("undated").onchange = (event) => { state.undated = event.target.checked; state.page = 1; render(); };
 }
 
+function allTimeLabel() {
+  return snapshot.export_days ? tf("allWindow", { days: snapshot.export_days }) : t("all");
+}
+
 function timeLabel() {
   if (state.start || state.end) {
     if (state.start && state.end) return state.start + " – " + state.end;
     return state.start || state.end;
   }
-  if (state.range === "all") return t("all");
+  if (state.range === "all") return allTimeLabel();
   if (state.range === "today") return t("today");
   if (state.range === "month") return t("thisMonth");
   if (state.range === "quarter") return t("lastThreeMonths");
@@ -833,7 +837,7 @@ function timeChoices() {
     ["recent", tf("recent", { days: snapshot.recent_days })],
     ["month", t("thisMonth")],
     ["quarter", t("lastThreeMonths")],
-    ["all", t("all")]
+    ["all", allTimeLabel()]
   ];
   return choices.map(([value, label]) => {
     const on = !state.start && !state.end && state.range === value ? ' class="on"' : "";
@@ -1012,7 +1016,7 @@ function scoreMarkup(item) {
 }
 
 function sourceLink(item) {
-  if (!item.source_url) return "";
+  if (!item.source_url || !/^https?:\/\//i.test(item.source_url)) return "";
   return `<div class="card-actions"><a class="cta" href="${escapeAttr(item.source_url)}" target="_blank" rel="noopener">${escapeHtml(t("sourceLink"))}</a></div>`;
 }
 

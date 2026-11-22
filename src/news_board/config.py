@@ -22,7 +22,7 @@ NEWAPI_KEYS = {
     "temperature",
     "retry_limit",
 }
-BOARD_KEYS = {"title", "recent_days", "page_size", "attribute_filters", "flag"}
+BOARD_KEYS = {"title", "recent_days", "export_days", "page_size", "attribute_filters", "flag"}
 FLAG_KEYS = {"enabled", "label"}
 LOG_KEYS = {"retention_days"}
 FEED_KEYS = {"id", "name", "url", "enabled", "kind"}
@@ -65,6 +65,7 @@ class Config:
     retry_limit: int
     title: str
     recent_days: int
+    export_days: int
     page_size: int
     attribute_filters: tuple[str, ...]
     flag_enabled: bool
@@ -258,6 +259,7 @@ def load_config(path: Path) -> Config:
         retry_limit=_int(_require(newapi, "retry_limit", "newapi"), "newapi.retry_limit"),
         title=_text(_require(board, "title", "board"), "board.title"),
         recent_days=_int(_require(board, "recent_days", "board"), "board.recent_days"),
+        export_days=_int(board.get("export_days", 30), "board.export_days"),
         page_size=_int(_require(board, "page_size", "board"), "board.page_size"),
         attribute_filters=tuple(filters),
         flag_enabled=flag_enabled,

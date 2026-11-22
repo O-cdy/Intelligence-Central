@@ -24,26 +24,37 @@ from news_board.store import (
 ROOT = Path(__file__).parents[1]
 
 
-def test_unknown_config_field_is_rejected_before_any_database():
+def test_unknown_config_field_is_rejected_before_any_database(tmp_path: Path):
     path = ROOT / "config.yaml"
     text = path.read_text(encoding="utf-8")
-    broken = ROOT / "var" / "bad-config.yaml"
-    broken.parent.mkdir(parents=True, exist_ok=True)
+    broken = tmp_path / "bad-config.yaml"
     broken.write_text(text + "\nextra: 1\n", encoding="utf-8")
-    database = ROOT / "var" / "should-not-exist.sqlite"
-    if database.exists():
-        database.unlink()
+    database = tmp_path / "should-not-exist.sqlite"
     with pytest.raises(ConfigError, match="unknown"):
         load_config(broken)
     assert not database.exists()
 
 
-def test_duplicate_feed_id_is_rejected():
+def test_duplicate_feed_id_is_rejected(tmp_path: Path):
     path = ROOT / "config.yaml"
     text = path.read_text(encoding="utf-8").replace("france24_weather", "ercc_echo_flash", 1)
-    broken = ROOT / "var" / "duplicate-config.yaml"
+    broken = tmp_path / "duplicate-config.yaml"
     broken.write_text(text, encoding="utf-8")
     with pytest.raises(ConfigError, match="duplicate feed id"):
+        load_config(broken)
+
+
+def test_board_export_days_defaults_to_30_and_reads_override(tmp_path: Path):
+    text = (ROOT / "config.yaml").read_text(encoding="utf-8")
+    without = tmp_path / "without.yaml"
+    without.write_text(text.replace("  export_days: 30\n", ""), encoding="utf-8")
+    assert load_config(without).export_days == 30
+    override = tmp_path / "override.yaml"
+    override.write_text(text.replace("export_days: 30", "export_days: 14"), encoding="utf-8")
+    assert load_config(override).export_days == 14
+    broken = tmp_path / "broken.yaml"
+    broken.write_text(text.replace("export_days: 30", "export_days: x"), encoding="utf-8")
+    with pytest.raises(ConfigError):
         load_config(broken)
 
 

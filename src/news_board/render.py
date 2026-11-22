@@ -139,14 +139,32 @@ def build_snapshot(
     tag_catalog: list[dict] | None = None,
     goals: list[dict] | None = None,
     goal_id: str = "",
+    export_days: int | None = None,
 ) -> dict:
     today = shanghai_date(datetime.fromisoformat(generated_at.replace("Z", "+00:00")), timezone)
+    if export_days is not None:
+        start = date.fromisoformat(today) - timedelta(days=max(export_days, 1) - 1)
+        kept = []
+        for record in records:
+            stamp = (
+                record.get("published_at")
+                or record.get("source_updated_at")
+                or record.get("first_seen_at")
+            )
+            if not stamp:
+                kept.append(record)
+                continue
+            _, day, _ = _local_clock(stamp, timezone)
+            if day and date.fromisoformat(day) >= start:
+                kept.append(record)
+        records = kept
     return {
         "title": title,
         "flag_label": flag_label,
         "generated_at": generated_at,
         "today": today,
         "recent_days": recent_days,
+        "export_days": export_days,
         "page_size": page_size,
         "attribute_filters": list(attribute_filters),
         "known_attribute_keys": list(KNOWN_ATTRIBUTE_KEYS),

@@ -51,6 +51,21 @@ def snapshot():
     )
 
 
+def test_template_guards_non_http_source_links():
+    assert "!/^https?:\\/\\//i.test(item.source_url)" in TEMPLATE
+
+
+def test_all_time_choice_shows_the_export_window():
+    data = snapshot()
+    data["export_days"] = 30
+    html = render_html(data, TEMPLATE)
+    assert "allWindow" in html
+    assert "全部（近{days}日）" in html
+    assert '"export_days": 30' in html
+    data["export_days"] = None
+    assert '"export_days": null' in render_html(data, TEMPLATE)
+
+
 def test_board_contains_map_list_and_no_external_assets():
     html = render_html(snapshot(), TEMPLATE)
     assert 'id="world-map"' in html

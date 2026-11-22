@@ -39,6 +39,7 @@ newapi:
 board:
   title: News Central
   recent_days: 7
+  export_days: 30
   page_size: 10
   attribute_filters: []
   flag:

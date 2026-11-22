@@ -121,6 +121,62 @@ def test_default_range_hides_old_and_undated_items_but_keeps_them_in_the_snapsho
     assert not in_default_range("", today, 7)
 
 
+def _window_records():
+    return [
+        {"title": "today", "published_at": "2026-11-09T01:00:00Z", "status": "ok"},
+        {"title": "eight-days", "published_at": "2026-11-01T01:00:00Z", "status": "ok"},
+        {"title": "too-old", "published_at": "2026-10-10T01:00:00Z", "status": "ok"},
+        {"title": "undated-recent", "status": "ok", "first_seen_at": "2026-11-05T01:00:00Z"},
+        {"title": "undated-old", "status": "ok", "first_seen_at": "2026-09-01T01:00:00Z"},
+        {"title": "no-stamps", "status": "ok"},
+    ]
+
+
+def _window_snapshot(records, export_days):
+    return build_snapshot(
+        records,
+        generated_at="2026-11-09T02:00:00Z",
+        timezone="Asia/Shanghai",
+        title="新闻日报",
+        flag_label="",
+        recent_days=7,
+        page_size=10,
+        attribute_filters=[],
+        export_days=export_days,
+    )
+
+
+def test_export_window_drops_old_records_and_keeps_undated_by_first_seen():
+    snapshot = _window_snapshot(_window_records(), 30)
+    titles = {item["title"] for item in snapshot["items"]}
+    assert titles == {"today", "eight-days", "undated-recent", "no-stamps"}
+    assert snapshot["export_days"] == 30
+
+
+def test_export_window_uses_update_then_first_seen_fallback():
+    records = [
+        {
+            "title": "updated-only",
+            "source_updated_at": "2026-11-05T01:00:00Z",
+            "status": "ok",
+        },
+        {
+            "title": "published-wins",
+            "published_at": "2026-10-01T01:00:00Z",
+            "source_updated_at": "2026-11-05T01:00:00Z",
+            "status": "ok",
+        },
+    ]
+    snapshot = _window_snapshot(records, 30)
+    assert [item["title"] for item in snapshot["items"]] == ["updated-only"]
+
+
+def test_no_export_days_keeps_every_record():
+    snapshot = _window_snapshot(_window_records(), None)
+    assert len(snapshot["items"]) == 6
+    assert snapshot["export_days"] is None
+
+
 def test_timeline_keeps_publish_day_and_notes_only_a_later_day():
     same = to_snapshot_item(
         {

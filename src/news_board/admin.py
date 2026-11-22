@@ -730,6 +730,13 @@ def _manual_scope(config, overlay, task_id: str) -> set[str] | None:
     return None
 
 
+def _stop_for_exit(runner) -> None:
+    try:
+        runner.request_stop()
+    except OverlayError:
+        pass
+
+
 def main(argv: list[str] | None = None, cwd: Path | None = None) -> int:
     del argv
     root = Path.cwd() if cwd is None else Path(cwd)
@@ -760,6 +767,7 @@ def main(argv: list[str] | None = None, cwd: Path | None = None) -> int:
         print("控制台已停止")
     finally:
         stop.set()
+        _stop_for_exit(app.runner)
         try:
             scheduler.join()
             app.runner.join()

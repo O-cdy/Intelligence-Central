@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from news_board.admin import AdminApp
+from news_board.admin import AdminApp, _stop_for_exit
 from news_board.analyze import translation_instruction
 from news_board.config import load_config
 from news_board.discover import inspect_bytes
@@ -413,6 +413,43 @@ def test_stop_poll_asks_the_runner_to_pause(tmp_path: Path):
     finally:
         release.set()
         app.runner.join(2)
+
+
+def test_exit_helper_asks_a_busy_runner_to_pause(tmp_path: Path):
+    root = _console_root(tmp_path)
+    started = threading.Event()
+    release = threading.Event()
+
+    def worker(kind, task_id=""):
+        started.set()
+        release.wait(5)
+
+    app = AdminApp(
+        root,
+        client=_offline_client,
+        runner=Runner(worker),
+        startup_dir=tmp_path / "startup",
+    )
+    app.runner.start("poll")
+    assert started.wait(2)
+    try:
+        _stop_for_exit(app.runner)
+        assert app.runner.snapshot()["stopping"] is True
+    finally:
+        release.set()
+        app.runner.join(2)
+
+
+def test_exit_helper_is_quiet_when_idle(tmp_path: Path):
+    root = _console_root(tmp_path)
+    app = AdminApp(
+        root,
+        client=_offline_client,
+        runner=Runner(lambda kind, task_id="": None),
+        startup_dir=tmp_path / "startup",
+    )
+    _stop_for_exit(app.runner)
+    assert app.runner.snapshot()["running"] is False
 
 
 def test_admin_page_has_poll_button_and_no_external_script():

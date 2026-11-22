@@ -17,6 +17,26 @@ RSS = b"""<?xml version="1.0"?>
 """
 
 
+def test_rss_item_with_javascript_link_is_dropped():
+    data = b"""<?xml version="1.0"?>
+<rss><channel>
+<item><title>bad</title><link>javascript:alert(1)</link></item>
+<item><title>good</title><link>https://example.com/ok</link></item>
+</channel></rss>"""
+    items = parse_rss(data, "https://feeds.example/a")
+    assert [item["title"] for item in items] == ["good"]
+
+
+def test_atom_entry_with_data_link_is_dropped():
+    data = b"""<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<entry><title>bad</title><link rel="alternate" href="data:text/html,hi"/></entry>
+<entry><title>good</title><link rel="alternate" href="https://example.com/ok"/></entry>
+</feed>"""
+    items = parse_rss(data, "https://feeds.example/a")
+    assert [item["title"] for item in items] == ["good"]
+
+
 def test_rss_items_keep_pubdate_and_canonical_links():
     items = parse_rss(RSS, "https://feeds.example.com/weather")
     assert items[0]["title"] == "Storm & flood"

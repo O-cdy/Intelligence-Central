@@ -1,3 +1,20 @@
+2026-11-22T06:37:30Z
+
+## 变更
+- 测试卫生：`test_config_store.py` 两个往真实 `var/` 写 fixture 的用例改到 tmp_path，跑测试不再碰现网目录。
+- 导出窗口：board 段新增可选 `board.export_days`（默认 30，出厂写 30）。`build_snapshot` 按北京日期裁剪，年龄按发布→源更新→入库时间兜底，三个时间全空的保留；数据库不动。时间菜单「全部」显示为「全部（近 N 日）。prd FR-2、design、config、ui、tc 与 changelog 同批更新。
+- 锁恢复：`acquire_lock` 遇到残留锁先查持有进程是否存活（Windows 用 OpenProcess/GetExitCodeProcess，绝不用 os.kill(pid,0)；POSIX 用 os.kill(pid,0)），死了清理并重试一次；内容无效或进程仍活照旧拒绝。PID 复用只会往「判活→不清理」方向误判，后果等同现状；残余 TOCTOU 单机单用户接受。
+- Ctrl+C：控制台退出路径先 `runner.request_stop()` 再 join；一次请求同时覆盖手动轮询和正在跑的定时 tick。不加 join 超时、不做二次 Ctrl+C 强退（os._exit 会跳过锁释放）；最坏等一条目的模型链。
+- 协议白名单：`http.exchange` 入口拒绝非 http/https，`_SafeRedirect` 拒绝跳到其它协议的重定向（urllib 默认放行 ftp）；`parse_rss` 对非 http(s) 链接的条目整条丢弃；阅读页 sourceLink 不为这类地址生成链接。
+
+## 验证
+- 只读复核（sqlite mode=ro，两次独立查询一致）：两个目标的 feed_ids 都恰好 17 个试点源，无空列表目标；daily/2026-11-22 已写入（partial），今天重启控制台不会自动补跑；items 14877，启用源 540，无日期条目 52。
+- 全量测试 118 项通过（基线 102 + 新增 16），ruff 通过；跑完 var/ 无新增文件。
+- dry-run（只读取库 → 窗口 30 → 写系统临时目录，不碰 var/）：13973/14877 条，HTML 38.2MB（现网 43MB）。库龄约两周，94% 条目在窗口内，当下仅减约 6%；封顶随库龄生效。现网看板不主动重写，下次正常轮询自然刷新。
+- 执行记录见 `docs/test/tr-2026-11-22-hardening.md`。
+
+---
+
 2026-11-20T10:11:21Z
 
 ## 变更
