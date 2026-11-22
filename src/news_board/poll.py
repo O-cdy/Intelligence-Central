@@ -429,6 +429,12 @@ def execute(
         cache: dict[str, tuple[int, bytes]] = {}
         selected = _selected_feeds(config, goals, only_feed_ids)
         total = len(selected)
+        if not only_feed_ids and any(goal["enabled"] and not goal["feed_ids"] for goal in goals):
+            _log(
+                config.logs,
+                f"警告：有启用任务的源名单为空，这一轮抓全部 {total} 个启用源。",
+                config.retention_days,
+            )
         for index, feed in enumerate(selected, start=1):
             if _stopped(should_stop):
                 paused = True

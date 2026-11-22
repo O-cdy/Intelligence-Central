@@ -415,6 +415,42 @@ def test_stop_poll_asks_the_runner_to_pause(tmp_path: Path):
         app.runner.join(2)
 
 
+def test_empty_feed_list_goal_needs_visible_confirmation(tmp_path: Path):
+    root = _console_root(tmp_path)
+    app = AdminApp(root, client=_offline_client, startup_dir=tmp_path / "startup")
+    payload = {"name": "全量任务", "enabled": True, "feed_ids": []}
+    with pytest.raises(OverlayError, match="源名单为空"):
+        app.save_goal(payload)
+    with pytest.raises(OverlayError, match="源名单为空"):
+        app.save_goal_edit({**payload, "id": "default"})
+    app.save_goal({**payload, "confirm_all_feeds": True})
+    app.save_goal({"name": "停用任务", "enabled": False, "feed_ids": []})
+    app.save_goal({"name": "有源任务", "enabled": True, "feed_ids": ["ercc_echo_flash"]})
+    row = next(goal for goal in app.state()["goals"] if goal["name"] == "停用任务")
+    with pytest.raises(OverlayError, match="源名单为空"):
+        app.enable_goal({"id": row["id"]})
+    app.enable_goal({"id": row["id"], "confirm_all_feeds": True})
+    enabled = next(goal for goal in app.state()["goals"] if goal["id"] == row["id"])
+    assert enabled["enabled"]
+
+
+def test_state_does_not_reinitialize_the_database(tmp_path: Path, monkeypatch):
+    root = _console_root(tmp_path)
+    app = AdminApp(root, client=_offline_client, startup_dir=tmp_path / "startup")
+
+    def refuse(conn):
+        raise AssertionError("init_db must not run on the request path")
+
+    monkeypatch.setattr("news_board.admin.init_db", refuse)
+    assert app.state()["ok"] is True
+
+
+def test_admin_page_confirms_before_saving_an_empty_feed_list():
+    page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
+    assert "confirm_all_feeds" in page
+    assert "allFeedsWarning" in page
+
+
 def test_exit_helper_asks_a_busy_runner_to_pause(tmp_path: Path):
     root = _console_root(tmp_path)
     started = threading.Event()

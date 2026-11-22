@@ -24,11 +24,11 @@ python -m news_board admin
 
 这些接口只在 `127.0.0.1:8766`。
 
-`GET /api/state` 增加 `tasks`（含 `next_text` 和 `last_status`）、`goals`、`indicators`、`job_types`、`launch_at_login`、`poll_status`、`runs`。`runs` 是最近 8 次，含每个源的 `status`、`error`、`item_count`。`poll_status` 含 `running`、`stopping`、`message` 和 `progress`。`progress` 有当前源、第几个源、第几条和 `step`。
+`GET /api/state` 增加 `tasks`（含 `next_text` 和 `last_status`）、`goals`、`indicators`、`job_types`、`launch_at_login`、`poll_status`、`runs`。`runs` 是最近 8 次，含每个源的 `status`、`error`、`item_count`。`poll_status` 含 `running`、`stopping`、`message` 和 `progress`。`progress` 有当前源、第几个源、第几条和 `step`。数据库在控制台启动时初始化一次，读状态不再触发写库。
 
 `POST /api/tasks` 新建定时计划。`POST /api/tasks/update` 修改。`POST /api/tasks/disable` 停用。`POST /api/tasks/delete` 只删计划。定时计划只决定何时跑，不再用它上面的源勾选过滤这一轮。
 
-`POST /api/goals` 新建目标任务。`POST /api/goals/update` 修改。`POST /api/goals/disable` 停用。`POST /api/goals/enable` 重新启用。`POST /api/goals/delete` 删除。`default` 不能删。请求体含名称、源、地点、主题，以及翻译、要点、评分各自的模型和提示词。`read_with_model` 为真时，才用模型阅读之后的新稿；缺省和已有任务都是关。范围空着表示不限制。主题指标可以带 `terms`，一行一个命中词。
+`POST /api/goals` 新建目标任务。`POST /api/goals/update` 修改。`POST /api/goals/disable` 停用。`POST /api/goals/enable` 重新启用。`POST /api/goals/delete` 删除。`default` 不能删。请求体含名称、源、地点、主题，以及翻译、要点、评分各自的模型和提示词。`read_with_model` 为真时，才用模型阅读之后的新稿；缺省和已有任务都是关。范围空着表示不限制。启用且源名单为空时，新建、修改和启用要求请求体带 `confirm_all_feeds: true`，否则拒绝并说明将抓全部启用源；控制台页面先弹可视确认，确认后才带上这个标记。主题指标可以带 `terms`，一行一个命中词。
 
 `POST /api/indicators` 新建或修改一条指标。`POST /api/indicators/retire` 停用。`POST /api/indicators/delete` 删除。有下级、已经被解读使用，或已有新闻用这个地点时，删除被拒绝，只能停用。
 

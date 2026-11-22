@@ -123,6 +123,12 @@ class AdminApp:
         self.page = (root / "templates" / "admin.html").read_text(encoding="utf-8")
         self.runner = runner or Runner(self._worker)
         self.startup_dir = startup_dir
+        config = load_config(root / "config.yaml")
+        conn = connect(config.database)
+        try:
+            init_db(conn)
+        finally:
+            conn.close()
 
     def _worker(self, kind: str, task_id: str = "") -> None:
         if kind == "tick":
@@ -198,7 +204,6 @@ class AdminApp:
     def _board_snapshot(self, config, task_ids: list[str]):
         conn = connect(config.database)
         try:
-            init_db(conn)
             return (
                 latest_fire_statuses(conn, task_ids),
                 list_recent_runs(conn, limit=8),
@@ -401,6 +406,16 @@ class AdminApp:
             raise OverlayError("密钥未配置")
         return {"ok": True, "api_key": own}
 
+    def _guard_all_feeds(self, payload: dict, *, enabled: bool, feed_ids: list) -> None:
+        if not enabled or feed_ids or payload.get("confirm_all_feeds"):
+            return
+        config = apply_overlay(self._config(), load_overlay(self.root))
+        count = sum(1 for feed in config.feeds if feed.enabled)
+        raise OverlayError(
+            f"源名单为空，启用后每一轮会抓全部 {count} 个启用源，"
+            "打开模型的任务还会消耗额度。请二次确认后再保存。"
+        )
+
     def _goals_conn(self):
         config = load_config(self.root / "config.yaml")
         overlay = load_overlay(self.root)
@@ -408,18 +423,26 @@ class AdminApp:
         return connect(config.database)
 
     def save_goal(self, payload: dict) -> dict:
+        self._guard_all_feeds(
+            payload,
+            enabled=bool(payload.get("enabled", True)),
+            feed_ids=list(payload.get("feed_ids") or []),
+        )
         conn = self._goals_conn()
         try:
-            init_db(conn)
             create_goal(conn, payload)
         finally:
             conn.close()
         return {"ok": True}
 
     def save_goal_edit(self, payload: dict) -> dict:
+        self._guard_all_feeds(
+            payload,
+            enabled=bool(payload.get("enabled", True)),
+            feed_ids=list(payload.get("feed_ids") or []),
+        )
         conn = self._goals_conn()
         try:
-            init_db(conn)
             update_goal(conn, payload)
         finally:
             conn.close()
@@ -428,7 +451,6 @@ class AdminApp:
     def stop_goal(self, payload: dict) -> dict:
         conn = self._goals_conn()
         try:
-            init_db(conn)
             set_goal_enabled(conn, str(payload.get("id") or ""), False)
         finally:
             conn.close()
@@ -437,8 +459,11 @@ class AdminApp:
     def enable_goal(self, payload: dict) -> dict:
         conn = self._goals_conn()
         try:
-            init_db(conn)
-            set_goal_enabled(conn, str(payload.get("id") or ""), True)
+            goal_id = str(payload.get("id") or "")
+            row = next((goal for goal in list_goals(conn) if goal["id"] == goal_id), None)
+            if row is not None:
+                self._guard_all_feeds(payload, enabled=True, feed_ids=row["feed_ids"])
+            set_goal_enabled(conn, goal_id, True)
         finally:
             conn.close()
         return {"ok": True}
@@ -446,7 +471,6 @@ class AdminApp:
     def remove_goal(self, payload: dict) -> dict:
         conn = self._goals_conn()
         try:
-            init_db(conn)
             delete_goal(conn, str(payload.get("id") or ""))
         finally:
             conn.close()
@@ -455,7 +479,6 @@ class AdminApp:
     def save_indicator_row(self, payload: dict) -> dict:
         conn = self._goals_conn()
         try:
-            init_db(conn)
             save_indicator(conn, payload)
         finally:
             conn.close()
@@ -464,7 +487,6 @@ class AdminApp:
     def retire_indicator_row(self, payload: dict) -> dict:
         conn = self._goals_conn()
         try:
-            init_db(conn)
             retire_indicator(conn, str(payload.get("id") or ""))
         finally:
             conn.close()
@@ -473,7 +495,6 @@ class AdminApp:
     def remove_indicator(self, payload: dict) -> dict:
         conn = self._goals_conn()
         try:
-            init_db(conn)
             delete_indicator(conn, str(payload.get("id") or ""))
         finally:
             conn.close()

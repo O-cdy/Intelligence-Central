@@ -1573,8 +1573,17 @@ function renderGoals() {
       button("编辑", "", () => openGoal(goal)),
       button(goal.enabled ? "停用" : "启用", "", async () => {
         const path = goal.enabled ? "/api/goals/disable" : "/api/goals/enable";
-        await api(path, {id: goal.id});
-        applyBoard(await readState());
+        const payload = {id: goal.id};
+        if (!goal.enabled && !(goal.feed_ids || []).length) {
+          if (!confirm(allFeedsWarning())) return;
+          payload.confirm_all_feeds = true;
+        }
+        try {
+          await api(path, payload);
+          applyBoard(await readState());
+        } catch (error) {
+          note(document.getElementById("goal-note"), error.message, true);
+        }
       })
     );
     if (goal.id !== "default") {
@@ -1590,6 +1599,10 @@ function renderGoals() {
     row.append(body, actions);
     root.append(row);
   });
+}
+function allFeedsWarning() {
+  const count = feeds.filter(feed => feed.enabled).length;
+  return "源名单为空，启用后每一轮会抓全部 " + count + " 个启用源，打开模型的任务还会消耗额度。确定继续吗？";
 }
 async function openGoal(goal) {
   const goalId = goal ? goal.id : "";
@@ -1644,6 +1657,10 @@ document.getElementById("goal-save").onclick = async () => {
     read_with_model: document.getElementById("goal-read-model").checked
   };
   if (goalDialogId) payload.id = goalDialogId;
+  if (payload.enabled && !payload.feed_ids.length) {
+    if (!confirm(allFeedsWarning())) return;
+    payload.confirm_all_feeds = true;
+  }
   try {
     await api(goalDialogId ? "/api/goals/update" : "/api/goals", payload);
     document.getElementById("goal-dialog").close();
