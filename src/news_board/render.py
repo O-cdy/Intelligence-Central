@@ -76,6 +76,7 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
         "summary": record.get("summary") or "",
         "summary_zh": record.get("summary_zh") or "" if translated else "",
         "summary_en": record.get("summary_en") or "" if translated else "",
+        "brief_grade": (record.get("brief_grade") or "") if translated else "",
         "country_code": record.get("country_code") or "",
         "continent": place["continent"],
         "country_name": place["country_name"],
@@ -96,11 +97,12 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
         "status": status,
         "body_status": body_status,
         "body_text": body_text,
+        "body_zh": (record.get("body_zh") or "") if translated else "",
         "attributes": _attributes(record.get("attributes")),
-        "tags": [
-            {"id": str(tag["id"]), "name": str(tag["name"])}
-            for tag in (record.get("tags") or [])
-            if isinstance(tag, dict) and tag.get("id") and tag.get("name")
+        "topics": [
+            {"id": str(topic["id"]), "name": str(topic["name"])}
+            for topic in (record.get("topics") or [])
+            if isinstance(topic, dict) and topic.get("id") and topic.get("name")
         ],
         "readings": {
             str(goal_id): {
@@ -111,11 +113,11 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
                 "summary_en": reading.get("summary_en") or "",
                 "score": reading.get("score"),
                 "reason": reading.get("reason") or "",
-                "tag_source": reading.get("tag_source") or "",
-                "tags": [
-                    {"id": str(tag["id"]), "name": str(tag["name"])}
-                    for tag in (reading.get("tags") or [])
-                    if isinstance(tag, dict) and tag.get("id") and tag.get("name")
+                "topic_source": reading.get("topic_source") or "",
+                "topics": [
+                    {"id": str(topic["id"]), "name": str(topic["name"])}
+                    for topic in (reading.get("topics") or [])
+                    if isinstance(topic, dict) and topic.get("id") and topic.get("name")
                 ],
             }
             for goal_id, reading in (record.get("readings") or {}).items()
@@ -136,7 +138,7 @@ def build_snapshot(
     page_size: int,
     attribute_filters: list[str],
     failed_feeds: list[dict] | None = None,
-    tag_catalog: list[dict] | None = None,
+    topic_catalog: list[dict] | None = None,
     goals: list[dict] | None = None,
     goal_id: str = "",
     export_days: int | None = None,
@@ -158,33 +160,57 @@ def build_snapshot(
             if day and date.fromisoformat(day) >= start:
                 kept.append(record)
         records = kept
+    items = [to_snapshot_item(record, timezone) for record in records]
+    catalog = [
+        {
+            "id": str(topic["id"]),
+            "name": str(topic["name"]),
+            "parent_id": str(topic.get("parent_id") or ""),
+        }
+        for topic in (topic_catalog or [])
+        if topic.get("id") and topic.get("name")
+    ]
+    used: set[str] = set()
+    for item in items:
+        for topic in item.get("topics") or []:
+            used.add(str(topic["id"]))
+        for reading in (item.get("readings") or {}).values():
+            for topic in reading.get("topics") or []:
+                used.add(str(topic["id"]))
+    parents = {row["id"]: row["parent_id"] for row in catalog}
+    pending = list(used)
+    while pending:
+        topic_id = pending.pop()
+        parent = parents.get(topic_id) or ""
+        if parent and parent not in used:
+            used.add(parent)
+            pending.append(parent)
+    catalog = [row for row in catalog if row["id"] in used]
     return {
         "title": title,
         "flag_label": flag_label,
         "generated_at": generated_at,
         "today": today,
+        "legacy_min_until": "2027-02-24",
         "recent_days": recent_days,
         "export_days": export_days,
         "page_size": page_size,
         "attribute_filters": list(attribute_filters),
         "known_attribute_keys": list(KNOWN_ATTRIBUTE_KEYS),
-        "tags": [
-            {"id": str(tag["id"]), "name": str(tag["name"])}
-            for tag in (tag_catalog or [])
-            if tag.get("id") and tag.get("name")
-        ],
+        "topics": catalog,
         "failed_feeds": failed_feeds or [],
         "goals": [
             {
                 "id": str(goal["id"]),
-                "name": str(goal["name"]),
+                "name": str(goal.get("name") or ""),
+                "name_en": str(goal.get("name_en") or ""),
                 "read_with_model": bool(goal.get("read_with_model")),
             }
             for goal in (goals or [])
-            if goal.get("id") and goal.get("name")
+            if goal.get("id") and (goal.get("name") or goal.get("name_en"))
         ],
         "goal_id": goal_id,
-        "items": [to_snapshot_item(record, timezone) for record in records],
+        "items": items,
     }
 
 

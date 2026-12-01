@@ -1,0 +1,43 @@
+{
+  "name": "光储",
+  "name_en": "PV and storage",
+  "feed_ids": [
+    "pv_mag_global",
+    "pv_ess_news",
+    "pv_ess",
+    "pv_mag_de",
+    "pv_mag_fr",
+    "pv_mag_it",
+    "pv_mag_au",
+    "pv_mag_us",
+    "pv_mag_es",
+    "pv_mag_mx",
+    "pv_mag_br",
+    "pv_mag_latam"
+  ],
+  "topic_ids": ["pv"],
+  "qualify_terms": [
+    "photovoltaic",
+    "solar",
+    "pv",
+    "bess",
+    "battery storage",
+    "energy storage",
+    "inverter",
+    "net metering",
+    "photovoltaik",
+    "speicher",
+    "batterie",
+    "photovoltaïque",
+    "stockage",
+    "fotovoltaico",
+    "accumulo",
+    "batteria",
+    "fotovoltaica",
+    "almacenamiento",
+    "batería",
+    "armazenamento",
+    "bateria"
+  ],
+  "score_prompt": "分数是 1 到 100 的整数，只评这一篇对光伏和储能从业者值不值得看。\n- 补贴、电价、并网、装机、结算或产品竞争有明确新事实，按影响面打 60 到 100。\n- 有新事实但影响面一般，打 60。\n- 常规复述、没有数字的设想，打 20 到 40。\n- 和光伏、储能都无关的，打 20。\n- topics 只写最具体的编号，可以多选。上级由程序补上。"
+}

@@ -8,6 +8,7 @@ from news_board.analyze import (
     content_from_response,
     parse_stage_text,
     parse_translation_text,
+    translation_instruction,
 )
 
 TRANSLATION = {
@@ -22,7 +23,7 @@ TRANSLATION = {
 SCORE = {
     "score": 4,
     "reason": "大面积停电",
-    "tags": ["outage"],
+    "topics": ["outage"],
     "country_code": "FR",
 }
 
@@ -37,6 +38,27 @@ def test_translation_keeps_the_four_fields_and_ignores_a_score():
     }
 
 
+def test_title_only_translation_allows_empty_summaries():
+    payload = {
+        "title_zh": "风暴造成停电",
+        "title_en": "Storm causes outages",
+        "summary_zh": "",
+        "summary_en": "",
+    }
+    parsed = parse_translation_text(json.dumps(payload), require_summary=False)
+    assert parsed["summary_zh"] == ""
+    assert parsed["summary_en"] == ""
+
+
+def test_lede_instruction_translates_the_paragraph():
+    text = translation_instruction("译标题", "写要点", "lede")
+    assert "导语" in text
+    assert "不要扩写" in text
+    assert "要点速览" not in text
+    body = translation_instruction("译标题", "写要点", "body")
+    assert "要点速览" in body
+
+
 def test_translation_rejects_an_empty_title():
     payload = dict(TRANSLATION)
     payload["title_zh"] = ""
@@ -44,22 +66,35 @@ def test_translation_rejects_an_empty_title():
         parse_translation_text(json.dumps(payload))
 
 
-def test_score_accepts_an_empty_tag_list_and_ignores_country():
-    parsed = parse_stage_text(json.dumps({**SCORE, "tags": []}), "score")
-    assert parsed["tags"] == []
+def test_score_accepts_an_empty_topic_list_and_ignores_country():
+    parsed = parse_stage_text(json.dumps({**SCORE, "topics": []}), "score")
+    assert parsed["topics"] == []
     assert "country_code" not in parsed
     assert parsed["score"] == 4
 
 
-@pytest.mark.parametrize("score", [6, True, "4"])
+def test_score_accepts_eighty_and_rejects_zero():
+    parsed = parse_stage_text(json.dumps({**SCORE, "score": 80}), "score")
+    assert parsed["score"] == 80
+    with pytest.raises(AnalyzeError, match="score"):
+        parse_stage_text(json.dumps({**SCORE, "score": 0}), "score")
+
+
+def test_score_rejects_a_response_that_still_says_tags():
+    payload = {"score": 80, "reason": "大面积停电", "tags": ["outage"]}
+    with pytest.raises(AnalyzeError, match="topics"):
+        parse_stage_text(json.dumps(payload), "score")
+
+
+@pytest.mark.parametrize("score", [0, 101, True, "4"])
 def test_score_rejects_a_bad_number(score):
     with pytest.raises(AnalyzeError, match="score"):
         parse_stage_text(json.dumps({**SCORE, "score": score}), "score")
 
 
-def test_score_rejects_an_unknown_tag():
-    with pytest.raises(AnalyzeError, match="unknown tag"):
-        parse_stage_text(json.dumps({**SCORE, "tags": ["storage"]}), "score")
+def test_score_rejects_an_unknown_topic():
+    with pytest.raises(AnalyzeError, match="unknown topic"):
+        parse_stage_text(json.dumps({**SCORE, "topics": ["storage"]}), "score")
 
 
 def test_messages_fill_the_prompt_and_do_not_send_http():
@@ -73,3 +108,4 @@ def test_response_content_is_read_from_the_chat_envelope():
     body = json.dumps({"choices": [{"message": {"content": content}}]}).encode()
     parsed = parse_translation_text(content_from_response(body))
     assert parsed["title_zh"] == "风暴造成停电"
+

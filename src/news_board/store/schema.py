@@ -7,8 +7,7 @@ import sqlite3
 from pathlib import Path
 
 from .. import geo
-from ..tags import SEED_TAGS, VOCAB_VERSION
-from ..topics import load_seed
+from ..topics import EVENT_TOPICS, load_seed
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -43,6 +42,8 @@ CREATE TABLE IF NOT EXISTS analyses (
     title_en TEXT,
     summary_zh TEXT,
     summary_en TEXT,
+    brief_grade TEXT NOT NULL DEFAULT '',
+    body_zh TEXT NOT NULL DEFAULT '',
     score INTEGER,
     reason TEXT,
     storage_positive INTEGER,
@@ -50,6 +51,12 @@ CREATE TABLE IF NOT EXISTS analyses (
     model TEXT,
     error TEXT,
     analyzed_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS outlet_sends (
+    goal_id TEXT NOT NULL,
+    item_id INTEGER NOT NULL,
+    sent_at TEXT NOT NULL,
+    PRIMARY KEY (goal_id, item_id)
 );
 CREATE TABLE IF NOT EXISTS poll_runs (
     id INTEGER PRIMARY KEY,
@@ -75,19 +82,6 @@ CREATE TABLE IF NOT EXISTS poll_run_feeds (
     item_count INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (run_id, feed_id)
 );
-CREATE TABLE IF NOT EXISTS tags (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    definition TEXT NOT NULL,
-    status TEXT NOT NULL,
-    vocab_version INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS item_tags (
-    item_id INTEGER NOT NULL REFERENCES items(id),
-    tag_id TEXT NOT NULL REFERENCES tags(id),
-    vocab_version INTEGER NOT NULL,
-    PRIMARY KEY (item_id, tag_id)
-);
 CREATE TABLE IF NOT EXISTS indicators (
     id TEXT PRIMARY KEY,
     vocabulary TEXT NOT NULL,
@@ -104,6 +98,7 @@ CREATE TABLE IF NOT EXISTS indicators (
 CREATE TABLE IF NOT EXISTS goals (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
+    name_en TEXT NOT NULL DEFAULT '',
     enabled INTEGER NOT NULL DEFAULT 1,
     feed_ids TEXT NOT NULL DEFAULT '[]',
     place_ids TEXT NOT NULL DEFAULT '[]',
@@ -114,7 +109,8 @@ CREATE TABLE IF NOT EXISTS goals (
     brief_prompt TEXT NOT NULL DEFAULT '',
     score_model TEXT NOT NULL DEFAULT '',
     score_prompt TEXT NOT NULL DEFAULT '',
-    read_with_model INTEGER NOT NULL DEFAULT 0
+    read_with_model INTEGER NOT NULL DEFAULT 0,
+    qualify_terms TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS goal_readings (
     goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
@@ -129,14 +125,14 @@ CREATE TABLE IF NOT EXISTS goal_readings (
     model TEXT,
     error TEXT,
     analyzed_at TEXT NOT NULL,
-    tag_source TEXT NOT NULL DEFAULT '',
+    topic_source TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (goal_id, item_id)
 );
-CREATE TABLE IF NOT EXISTS goal_reading_tags (
+CREATE TABLE IF NOT EXISTS goal_reading_topics (
     goal_id TEXT NOT NULL,
     item_id INTEGER NOT NULL,
-    tag_id TEXT NOT NULL REFERENCES indicators(id),
-    PRIMARY KEY (goal_id, item_id, tag_id),
+    topic_id TEXT NOT NULL REFERENCES indicators(id),
+    PRIMARY KEY (goal_id, item_id, topic_id),
     FOREIGN KEY (goal_id, item_id) REFERENCES goal_readings(goal_id, item_id) ON DELETE CASCADE
 );
 """
@@ -206,17 +202,6 @@ def _read_prompt(name: str) -> str:
         return ""
     return path.read_text(encoding="utf-8").strip()
 
-def _seed_tags(conn: sqlite3.Connection) -> None:
-    for tag in SEED_TAGS:
-        conn.execute(
-            """
-            INSERT INTO tags(id, name, definition, status, vocab_version)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO NOTHING
-            """,
-            (tag["id"], tag["name"], tag["definition"], tag["status"], VOCAB_VERSION),
-        )
-
 def _seed_indicators(conn: sqlite3.Connection) -> None:
     path = _repo_root() / "data" / "countries.json"
     if path.is_file():
@@ -246,7 +231,7 @@ def _seed_indicators(conn: sqlite3.Connection) -> None:
         ON CONFLICT(id) DO NOTHING
         """
     )
-    for tag in SEED_TAGS:
+    for tag in EVENT_TOPICS:
         conn.execute(
             """
             INSERT INTO indicators(
@@ -269,6 +254,22 @@ def _ensure_v8_columns(conn: sqlite3.Connection) -> None:
     if "source_updated_at" not in _column_names(conn, "items"):
         conn.execute("ALTER TABLE items ADD COLUMN source_updated_at TEXT")
 
+
+def _ensure_v11_columns(conn: sqlite3.Connection) -> None:
+    if "name_en" not in _column_names(conn, "goals"):
+        conn.execute("ALTER TABLE goals ADD COLUMN name_en TEXT NOT NULL DEFAULT ''")
+
+
+def _ensure_v12_columns(conn: sqlite3.Connection) -> None:
+    if "brief_grade" not in _column_names(conn, "analyses"):
+        conn.execute(
+            "ALTER TABLE analyses ADD COLUMN brief_grade TEXT NOT NULL DEFAULT ''"
+        )
+
+def _ensure_v9_columns(conn: sqlite3.Connection) -> None:
+    if "body_zh" not in _column_names(conn, "analyses"):
+        conn.execute("ALTER TABLE analyses ADD COLUMN body_zh TEXT NOT NULL DEFAULT ''")
+
 def _ensure_v7_columns(conn: sqlite3.Connection) -> None:
     for table in ("analyses", "goal_readings"):
         names = _column_names(conn, table)
@@ -284,7 +285,8 @@ def _ensure_v6_columns(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE goals ADD COLUMN read_with_model INTEGER NOT NULL DEFAULT 0"
         )
-    if "tag_source" not in _column_names(conn, "goal_readings"):
+    names = _column_names(conn, "goal_readings")
+    if "tag_source" not in names and "topic_source" not in names:
         conn.execute(
             "ALTER TABLE goal_readings ADD COLUMN tag_source TEXT NOT NULL DEFAULT ''"
         )
@@ -327,41 +329,188 @@ def _seed_topic_terms(conn: sqlite3.Connection) -> None:
             (json.dumps(words, ensure_ascii=False), row["id"]),
         )
 
+def _table_exists(conn: sqlite3.Connection, name: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        (name,),
+    ).fetchone()
+    return row is not None
+
+
+def _rename_topic_schema(conn: sqlite3.Connection) -> None:
+    """Move reading links onto topic names before any later statement uses them."""
+    if _table_exists(conn, "goal_reading_tags"):
+        if _table_exists(conn, "goal_reading_topics"):
+            count = conn.execute("SELECT COUNT(*) AS n FROM goal_reading_topics").fetchone()["n"]
+            if count:
+                raise RuntimeError("goal_reading_topics already has rows")
+            conn.execute("DROP TABLE goal_reading_topics")
+        conn.execute("ALTER TABLE goal_reading_tags RENAME TO goal_reading_topics")
+    if _table_exists(conn, "goal_reading_topics"):
+        columns = _column_names(conn, "goal_reading_topics")
+        if "tag_id" in columns and "topic_id" not in columns:
+            conn.execute(
+                "ALTER TABLE goal_reading_topics RENAME COLUMN tag_id TO topic_id"
+            )
+    if _table_exists(conn, "goal_readings"):
+        columns = _column_names(conn, "goal_readings")
+        if "tag_source" in columns and "topic_source" not in columns:
+            conn.execute(
+                "ALTER TABLE goal_readings RENAME COLUMN tag_source TO topic_source"
+            )
+    if _table_exists(conn, "goals") and "qualify_terms" not in _column_names(conn, "goals"):
+        conn.execute(
+            "ALTER TABLE goals ADD COLUMN qualify_terms TEXT NOT NULL DEFAULT '[]'"
+        )
+
+
+def _scale_scores(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "UPDATE goal_readings SET score = score * 20 WHERE score BETWEEN 1 AND 5"
+    )
+    conn.execute(
+        "UPDATE analyses SET score = score * 20 WHERE score BETWEEN 1 AND 5"
+    )
+
+
+def _scale_goal_prompts(conn: sqlite3.Connection) -> None:
+    root = _repo_root() / "data"
+    for goal_id, filename in (("ai", "ai-goal.json"), ("storage", "pilot-goal.json")):
+        path = root / filename
+        if not path.is_file():
+            continue
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if goal_id == "storage" and isinstance(payload.get("storage"), dict):
+            payload = payload["storage"]
+        prompt = str(payload.get("score_prompt") or "").strip()
+        if not prompt:
+            continue
+        conn.execute(
+            "UPDATE goals SET score_prompt = ? WHERE id = ?",
+            (prompt, goal_id),
+        )
+
+
+def _refresh_topic_copy(conn: sqlite3.Connection) -> None:
+    """Write display names from the topic files. A later open does not do this again."""
+    from ..topics import load_ai_topics
+
+    def walk(nodes: list) -> None:
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            topic_id = str(node.get("id") or "").strip()
+            name = str(node.get("name") or "").strip()
+            if topic_id and name:
+                conn.execute(
+                    """
+                    UPDATE indicators
+                    SET name = ?, definition = ?
+                    WHERE id = ? AND vocabulary = 'topic'
+                    """,
+                    (name, str(node.get("definition") or name).strip(), topic_id),
+                )
+            children = node.get("children") or []
+            if isinstance(children, list):
+                walk(children)
+
+    walk(load_ai_topics()["topics"])
+
+
+def _drop_legacy_tag_tables(conn: sqlite3.Connection) -> None:
+    if _table_exists(conn, "item_tags"):
+        orphan = conn.execute(
+            """
+            SELECT tag_id FROM item_tags
+            WHERE tag_id NOT IN (SELECT id FROM indicators)
+            LIMIT 1
+            """
+        ).fetchone()
+        if orphan is not None:
+            raise RuntimeError(
+                f"item tag {orphan['tag_id']} is not a topic; migration stopped"
+            )
+        if _table_exists(conn, "goal_reading_topics"):
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO goal_reading_topics(goal_id, item_id, topic_id)
+                SELECT goal_readings.goal_id, item_tags.item_id, item_tags.tag_id
+                FROM item_tags
+                JOIN goal_readings ON goal_readings.item_id = item_tags.item_id
+                JOIN indicators
+                  ON indicators.id = item_tags.tag_id
+                 AND indicators.vocabulary = 'topic'
+                """
+            )
+        conn.execute("DROP TABLE item_tags")
+    if _table_exists(conn, "tags"):
+        conn.execute("DROP TABLE tags")
+
+
 def init_db(conn: sqlite3.Connection) -> None:
     """Create or migrate the database.
 
     国家来自标题规则，写在 analyses.country_code。模型不判断国家。
-    规则标签和模型解读都进 goal_readings，tag_source 分别是 rule 和 model。
-    analyses 保存这条新闻共用的译文。分数和标签留在目标任务上。
+    规则主题和模型解读都进 goal_readings，topic_source 分别是 rule 和 model。
+    analyses 保存这条新闻共用的译文。分数和主题留在目标任务上。
+    1 到 5 的旧分数在版本 13 乘以 20。已经大于 5 的不再乘。
     """
     version = _stored_version(conn)
-    if version not in (None, 1, 2, 3, 4, 5, 6, 7, 8):
+    if version not in (None, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14):
         raise RuntimeError(f"unsupported schema version: {version}")
     conn.executescript(SCHEMA)
     _ensure_run_v2(conn)
     _ensure_v6_columns(conn)
     _ensure_v7_columns(conn)
     _ensure_v8_columns(conn)
-    _seed_tags(conn)
+    _ensure_v9_columns(conn)
+    _ensure_v11_columns(conn)
+    _ensure_v12_columns(conn)
+    _rename_topic_schema(conn)
     _seed_indicators(conn)
     _seed_topic_terms(conn)
-    from .goals import _backfill_rule_readings, _ensure_default_goal, copy_shared_titles
+    from .goals import (
+        _backfill_rule_readings,
+        _ensure_default_goal,
+        apply_ai_topic_tree,
+        copy_shared_titles,
+        ensure_pv_goal,
+        fill_handwritten_goal_names,
+        retag_ai_goal,
+    )
 
     _ensure_default_goal(conn)
     copy_shared_titles(conn)
     if version is None:
-        conn.execute("INSERT INTO schema_meta(version) VALUES (8)")
-    elif version < 8:
-        if version < 7:
-            if version < 6:
-                if version < 5:
-                    _backfill_countries(conn, "1970-01-01T00:00:00Z")
-                conn.execute(
-                    "UPDATE goal_readings SET tag_source = 'model' WHERE status = 'ok'"
-                )
-                conn.execute("UPDATE goals SET read_with_model = 0")
-                _backfill_rule_readings(conn, "1970-01-01T00:00:00Z")
-        conn.execute("UPDATE schema_meta SET version = 8")
+        apply_ai_topic_tree(conn)
+        fill_handwritten_goal_names(conn)
+        conn.execute("INSERT INTO schema_meta(version) VALUES (14)")
+    elif version < 14:
+        if version < 12:
+            if version < 11:
+                if version < 10:
+                    if version < 9:
+                        if version < 8:
+                            if version < 7:
+                                if version < 6:
+                                    if version < 5:
+                                        _backfill_countries(conn, "1970-01-01T00:00:00Z")
+                                    conn.execute(
+                                        "UPDATE goal_readings SET topic_source = 'model' "
+                                        "WHERE status = 'ok'"
+                                    )
+                                    conn.execute("UPDATE goals SET read_with_model = 0")
+                                    _backfill_rule_readings(conn, "1970-01-01T00:00:00Z")
+                    apply_ai_topic_tree(conn)
+                    retag_ai_goal(conn)
+                fill_handwritten_goal_names(conn)
+        if version < 13:
+            _scale_scores(conn)
+            _scale_goal_prompts(conn)
+        _refresh_topic_copy(conn)
+        conn.execute("UPDATE schema_meta SET version = 14")
+    ensure_pv_goal(conn)
+    _drop_legacy_tag_tables(conn)
     conn.commit()
 
 def sync_feeds(conn: sqlite3.Connection, feeds: list[dict]) -> None:
@@ -453,18 +602,24 @@ def _flag(value):
     return int(bool(value))
 
 def save_translation(conn: sqlite3.Connection, item_id: int, result: dict, now: str) -> bool:
-    """Write the shared title and brief once. Does not touch score or tags."""
+    """Write the shared title and text. A lede may be replaced once by a body brief."""
     row = conn.execute(
-        "SELECT status, title_zh FROM analyses WHERE item_id = ?",
+        "SELECT status, title_zh, brief_grade FROM analyses WHERE item_id = ?",
         (item_id,),
     ).fetchone()
-    if row is not None and row["status"] == "ok" and (row["title_zh"] or "").strip():
+    current = "" if row is None else (row["brief_grade"] or "")
+    incoming = result.get("brief_grade") or ""
+    if current == "body":
+        return False
+    titled = row is not None and row["status"] == "ok" and bool((row["title_zh"] or "").strip())
+    if titled and not (current == "lede" and incoming == "body"):
         return False
     fields = (
         result.get("title_zh"),
         result.get("title_en"),
         result.get("summary_zh"),
         result.get("summary_en"),
+        incoming,
         result.get("model"),
         now,
         item_id,
@@ -474,8 +629,8 @@ def save_translation(conn: sqlite3.Connection, item_id: int, result: dict, now: 
             """
             INSERT INTO analyses(
                 item_id, status, country_code, title_zh, title_en, summary_zh, summary_en,
-                attributes, model, analyzed_at
-            ) VALUES (?, 'ok', 'UN', ?, ?, ?, ?, '{}', ?, ?)
+                brief_grade, attributes, model, analyzed_at
+            ) VALUES (?, 'ok', 'UN', ?, ?, ?, ?, ?, '{}', ?, ?)
             """,
             (item_id, *fields[:-1]),
         )
@@ -485,13 +640,14 @@ def save_translation(conn: sqlite3.Connection, item_id: int, result: dict, now: 
             UPDATE analyses SET
                 status = 'ok',
                 title_zh = ?, title_en = ?, summary_zh = ?, summary_en = ?,
-                model = ?, analyzed_at = ?
+                brief_grade = ?, model = ?, analyzed_at = ?
             WHERE item_id = ?
             """,
             fields,
         )
     conn.commit()
     return True
+
 
 def assign_country(conn: sqlite3.Connection, item_id: int, code: str, now: str) -> None:
     """Store the gazetteer country without touching a translation, score, or tag."""
@@ -551,19 +707,6 @@ def save_analysis(conn: sqlite3.Connection, item_id: int, result: dict, now: str
         """,
         payload,
     )
-    if result.get("status") == "ok" and isinstance(result.get("tags"), list):
-        conn.execute("DELETE FROM item_tags WHERE item_id = ?", (item_id,))
-        known = {row["id"] for row in conn.execute("SELECT id FROM tags")}
-        for tag_id in result["tags"]:
-            if not isinstance(tag_id, str) or tag_id not in known:
-                continue
-            conn.execute(
-                """
-                INSERT INTO item_tags(item_id, tag_id, vocab_version)
-                VALUES (?, ?, ?)
-                """,
-                (item_id, tag_id, VOCAB_VERSION),
-            )
     conn.commit()
     return True
 
@@ -715,6 +858,7 @@ def list_board_records(conn: sqlite3.Connection) -> list[dict]:
         """
         SELECT items.*, feeds.name AS source_name, analyses.status, analyses.country_code,
                analyses.title_zh, analyses.title_en, analyses.summary_zh, analyses.summary_en,
+               analyses.brief_grade, analyses.body_zh,
                analyses.score, analyses.reason,
                analyses.storage_positive, analyses.attributes, analyses.error
         FROM items
@@ -733,7 +877,7 @@ def list_board_records(conn: sqlite3.Connection) -> list[dict]:
             record["attributes"] = json.loads(raw) if isinstance(raw, str) else {}
         except json.JSONDecodeError:
             record["attributes"] = {}
-        record["tags"] = []
+        record["topics"] = []
         records.append(record)
     if records:
         by_id = {record["id"]: record for record in records}
@@ -759,6 +903,32 @@ def _attach_places(conn: sqlite3.Connection, by_id: dict) -> None:
         record["place_lat"] = place["lat"]
         record["place_lon"] = place["lon"]
 
+def _order_tag_rows(rows: list) -> list:
+    """Parent before child. Sibling branches stay together."""
+    by_id = {row["id"]: row for row in rows}
+    children: dict[str, list] = {}
+    roots = []
+    for row in rows:
+        parent = row["parent_id"] or ""
+        if parent and parent in by_id:
+            children.setdefault(parent, []).append(row)
+        else:
+            roots.append(row)
+    roots.sort(key=lambda row: str(row["id"]))
+    for kids in children.values():
+        kids.sort(key=lambda row: str(row["id"]))
+    ordered: list = []
+
+    def walk(row) -> None:
+        ordered.append(row)
+        for child in children.get(row["id"], []):
+            walk(child)
+
+    for root in roots:
+        walk(root)
+    return ordered
+
+
 def _attach_readings(conn: sqlite3.Connection, by_id: dict) -> None:
     for record in by_id.values():
         record["readings"] = {}
@@ -775,18 +945,23 @@ def _attach_readings(conn: sqlite3.Connection, by_id: dict) -> None:
     ).fetchall()
     tag_rows = conn.execute(
         f"""
-        SELECT goal_reading_tags.goal_id, goal_reading_tags.item_id, indicators.id, indicators.name
-        FROM goal_reading_tags
-        JOIN indicators ON indicators.id = goal_reading_tags.tag_id
-        WHERE goal_reading_tags.item_id IN ({marks})
-        ORDER BY indicators.id
+        SELECT goal_reading_topics.goal_id, goal_reading_topics.item_id,
+               indicators.id, indicators.name, indicators.parent_id
+        FROM goal_reading_topics
+        JOIN indicators ON indicators.id = goal_reading_topics.topic_id
+        WHERE goal_reading_topics.item_id IN ({marks})
         """,
         tuple(ids),
     ).fetchall()
-    tags: dict[tuple, list] = {}
+    grouped: dict[tuple, list] = {}
     for row in tag_rows:
         key = (row["goal_id"], int(row["item_id"]))
-        tags.setdefault(key, []).append({"id": row["id"], "name": row["name"]})
+        grouped.setdefault(key, []).append(row)
+    tags: dict[tuple, list] = {}
+    for key, grouped_rows in grouped.items():
+        tags[key] = [
+            {"id": row["id"], "name": row["name"]} for row in _order_tag_rows(grouped_rows)
+        ]
     for row in rows:
         item_id = int(row["item_id"])
         reading = {
@@ -797,8 +972,8 @@ def _attach_readings(conn: sqlite3.Connection, by_id: dict) -> None:
             "summary_en": row["summary_en"] or "",
             "score": row["score"],
             "reason": row["reason"] or "",
-            "tag_source": row["tag_source"] or "",
-            "tags": tags.get((row["goal_id"], item_id), []),
+            "topic_source": row["topic_source"] or "",
+            "topics": tags.get((row["goal_id"], item_id), []),
         }
         by_id[item_id]["readings"][row["goal_id"]] = reading
 

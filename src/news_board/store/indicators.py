@@ -1,38 +1,20 @@
-"""Place and topic indicators. active_tags reads topic rows, not the old tags table."""
+"""Place and topic indicators."""
 
 from __future__ import annotations
 
 import json
 import sqlite3
 
-from ..tags import VOCAB_VERSION
+from ..topics import VOCAB_VERSION
 from .schema import _clean_id, _parse_terms
 
 
-def active_tags(conn: sqlite3.Connection) -> list[dict]:
+def active_topics(conn: sqlite3.Connection) -> list[dict]:
     rows = conn.execute(
         """
-        SELECT id, name, definition
+        SELECT id, name, definition, parent_id
         FROM indicators
         WHERE vocabulary = 'topic' AND status = 'active'
-        ORDER BY id
-        """
-    ).fetchall()
-    if rows:
-        return [
-            {
-                "id": row["id"],
-                "name": row["name"],
-                "definition": row["definition"],
-                "vocab_version": VOCAB_VERSION,
-            }
-            for row in rows
-        ]
-    legacy = conn.execute(
-        """
-        SELECT id, name, definition, vocab_version
-        FROM tags
-        WHERE status = 'active'
         ORDER BY id
         """
     ).fetchall()
@@ -41,9 +23,10 @@ def active_tags(conn: sqlite3.Connection) -> list[dict]:
             "id": row["id"],
             "name": row["name"],
             "definition": row["definition"],
-            "vocab_version": int(row["vocab_version"]),
+            "parent_id": row["parent_id"] or "",
+            "vocab_version": VOCAB_VERSION,
         }
-        for row in legacy
+        for row in rows
     ]
 
 def list_indicators(conn: sqlite3.Connection, vocabulary: str | None = None) -> list[dict]:
@@ -186,7 +169,7 @@ def delete_indicator(conn: sqlite3.Connection, indicator_id: str) -> None:
     if child is not None:
         raise ValueError("还有下级，只能停用")
     used = conn.execute(
-        "SELECT 1 FROM goal_reading_tags WHERE tag_id = ? LIMIT 1",
+        "SELECT 1 FROM goal_reading_topics WHERE topic_id = ? LIMIT 1",
         (indicator_id,),
     ).fetchone()
     if used is not None:

@@ -9,6 +9,8 @@ from email.utils import parsedate_to_datetime
 from html import unescape
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
+from .extract import looks_like_menu
+
 _DROP_QUERY = {
     "utm_source",
     "utm_medium",
@@ -19,6 +21,25 @@ _DROP_QUERY = {
     "gclid",
 }
 _TAG = re.compile(r"<[^>]+>")
+_PROLOG = re.compile(rb"^(?:\s|<\?[^>]*\?>|<!--.*?-->)*", re.DOTALL)
+_LEDE_TAILS = (
+    "appeared first on",
+    "read the full story",
+    "read the full article",
+    "continue reading",
+    "click here",
+    "read more",
+    "阅读全文",
+    "点击阅读",
+)
+
+
+def _reject_dtd(data: bytes) -> None:
+    # 实体声明只能出现在序言里；正文 CDATA 里的 "<!DOCTYPE" 字样不算。
+    probe = data[2:].replace(b"\x00", b"") if data[:2] in (b"\xff\xfe", b"\xfe\xff") else data
+    rest = probe[_PROLOG.match(probe).end() :]
+    if rest[:9].upper() == b"<!DOCTYPE":
+        raise ValueError("invalid RSS: DTD/entity declarations are not allowed")
 
 
 def canonicalize(url: str, base: str = "") -> str:
@@ -42,9 +63,32 @@ def _local(tag: str) -> str:
 
 def _text(node: ET.Element, name: str) -> str:
     for child in list(node):
-        if _local(child.tag) == name and child.text:
-            return child.text.strip()
+        if _local(child.tag) != name:
+            continue
+        text = "".join(child.itertext()).strip()
+        if text:
+            return text
     return ""
+
+
+def lede_text(title: str, summary: str) -> str:
+    """Publisher paragraph worth showing. A click-through tail is not a lede."""
+    raw = (summary or "").strip()
+    if not raw:
+        return ""
+    lowered = raw.casefold()
+    cut = len(raw)
+    for marker in _LEDE_TAILS:
+        index = lowered.find(marker.casefold())
+        if index >= 0:
+            cut = min(cut, index)
+    text = raw[:cut].strip()
+    title_clean = (title or "").strip()
+    if len(text) < 40 or len(text) <= len(title_clean):
+        return ""
+    if text.casefold() == title_clean.casefold() or looks_like_menu(text):
+        return ""
+    return text
 
 
 def _plain(value: str) -> str:
@@ -96,6 +140,7 @@ def propose_feed_id(url: str, existing: set[str]) -> str:
 
 
 def parse_rss(data: bytes, feed_url: str) -> list[dict]:
+    _reject_dtd(data)
     try:
         root = ET.fromstring(data)
     except ET.ParseError as exc:
@@ -111,15 +156,17 @@ def parse_rss(data: bytes, feed_url: str) -> list[dict]:
         if urlsplit(source_url).scheme.lower() not in {"http", "https"}:
             continue
         title = _plain(_text(node, "title")) or source_url
-        summary = _plain(
-            _text(node, "description") or _text(node, "summary") or _text(node, "content")
-        )
+        summary = _plain(_text(node, "description") or _text(node, "summary"))
+        content = _plain(_text(node, "encoded") or _text(node, "content"))
+        if content and summary and content == summary:
+            content = ""
         published = parse_published(_text(node, "pubDate") or _text(node, "published"))
         source_updated = parse_published(_text(node, "updated") or _text(node, "modified"))
         items.append(
             {
                 "title": title,
                 "summary": summary,
+                "content": content,
                 "source_url": source_url,
                 "canonical_url": canonicalize(source_url),
                 "published_at": published,

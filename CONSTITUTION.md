@@ -28,4 +28,4 @@
 8. 当前通路是 RSS、共用译文加按任务评分的 NewAPI、SQLite 和静态 HTML。本机控制台只监听 127.0.0.1，不替代阅读页，也不把普通网页列表当成源。任务模块下面是定时任务和目标任务，不另设目标模块。地方和主题两套标签指标在控制台维护。评分用词、主题范围和模型选择属于目标任务的配置，不写进表结构或程序分支。新的源类型、可交互地图、账号和出口，都要先改 `docs/prd.md` 再改 `docs/design.md`，并且接在同一条新闻记录上。第一阶段的范围和长期目标以 `docs/prd.md` 为准，不在本文展开。不加浏览器自动化、Excel、船舶、航空、行情或卫星图层。ScrapeGraphAI 不进入依赖、接口和实现，见 `docs/adr/0002-exclude-scrapegraphai.md`。取舍见 `docs/adr/0004-goals-and-vocabularies.md`、`docs/adr/0005-task-module.md` 和 `docs/adr/0006-shared-translation.md`。
 9. 编排只放在 `poll` 和 `admin`。抓取、正文提取、模型校验、存储、渲染各自独立，不互相调用对方的内部步骤。
 10. 老项目可以当行为样本，不把目录、配置形状和补丁原样搬过来。
-11. 读者能感知的变化，同一次提交里往 `data/changelog.json` 顶部加一条，用读者的话，不写文件名。内部重构只写在 `DEVLOG.md`。关于、反馈和 Agent 接入不进阅读页导航。
+11. 第一版发布之前，网页上的更新日志只放发版说明，不记每一次小改。小改写在 `DEVLOG.md`。发版时再往 `data/changelog.json` 顶部加一条，用读者的话，不写文件名。内部重构只写在 `DEVLOG.md`。关于、反馈和 Agent 接入不进阅读页导航。

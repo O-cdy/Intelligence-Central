@@ -3,116 +3,174 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>News Central</title>
+<title>Global News Central</title>
 <style>
   :root {
     --bg:#f3efe6; --card:#fffdf8; --ink:#1c1915; --text:#1c1915; --muted:#6f675c;
-    --line:#e4d9c8; --accent:#9f3d2b; --ok:#3f6212; --okbg:#ecfccb; --warn:#9a3412;
-    --nav:#231f1a; --navtext:#e7e0d4; --brass:#c4a574;
+    --line:#e7dccb; --accent:#9f3d2b; --accent-soft:#f8ebe6; --ok:#3f6212; --okbg:#eef6d6; --warn:#9a3412;
+    --nav:#1c1916; --navtext:#ece6dc; --brass:#c4a574;
+    --shadow:0 1px 2px rgba(28,25,21,.04), 0 10px 28px rgba(28,25,21,.05);
+    --sans:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;
   }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Palatino Linotype","Songti SC","Microsoft YaHei",serif; }
-  .shell { display:grid; grid-template-columns:228px minmax(0,1fr); min-height:100vh; }
-  .nav { background:var(--nav); color:var(--navtext); padding:22px 14px; display:flex; flex-direction:column; gap:4px; position:sticky; top:0; height:100vh; overflow:auto; }
-  .brand { display:flex; gap:10px; align-items:center; padding:0 8px 18px; }
-  .brand-mark { width:36px; height:36px; display:grid; place-items:center; border:1px solid var(--brass); color:var(--brass); font-size:18px; flex:none; }
-  .brand strong { display:block; font-size:18px; letter-spacing:.08em; }
+  body { margin:0; background:radial-gradient(900px 280px at 100% -40px, rgba(196,165,116,.22), transparent 55%), var(--bg); color:var(--text); font:14px/1.55 var(--sans); }
+  .shell { display:grid; grid-template-columns:248px minmax(0,1fr); min-height:100vh; }
+  .nav { background:var(--nav); color:var(--navtext); padding:20px 12px 16px; display:flex; flex-direction:column; gap:2px; position:sticky; top:0; height:100vh; overflow:auto; }
+  .brand { display:flex; gap:10px; align-items:center; padding:4px 8px 18px; }
+  .brand-mark { width:36px; height:36px; display:grid; place-items:center; border-radius:10px; background:#2a2520; color:var(--brass); font-size:15px; font-weight:600; flex:none; }
+  .brand strong { display:block; font-size:14px; font-weight:600; letter-spacing:0; line-height:1.25; }
   .brand span { color:#a39888; font-size:12px; }
-  .nav-label { margin:14px 8px 4px; color:#8d8376; font-size:12px; letter-spacing:.14em; }
-  .nav button { width:100%; text-align:left; height:36px; border:0; background:transparent; color:var(--navtext); border-radius:0; display:flex; align-items:center; gap:8px; }
+  .nav-label { margin:16px 10px 6px; color:#8d8376; font-size:11px; letter-spacing:.16em; }
+  .nav button { width:100%; text-align:left; height:38px; border:0; background:transparent; color:var(--navtext); border-radius:10px; display:flex; align-items:center; gap:10px; padding:0 10px; }
+  .nav button:hover { background:#2a2520; }
   .nav-icon { width:18px; height:18px; flex:none; display:block; }
-  #nav-collapse { margin-top:auto; border:1px solid #4a433a; justify-content:center; }
+  #nav-collapse { margin-top:auto; border:0; background:#2a2520; justify-content:center; }
   #nav-collapse .icon-expand { display:none; }
-  .workspace { min-width:0; padding:22px 28px 48px; }
-  h1 { margin:0; font-size:28px; font-weight:normal; letter-spacing:.04em; }
-  .kicker { margin:0; color:var(--accent); font-size:12px; letter-spacing:.16em; }
-  h2 { margin:0; font-size:18px; }
-  header.top { display:flex; gap:16px; align-items:flex-end; padding-bottom:16px; border-bottom:1px solid var(--line); }
-  .nav button.on { background:#342e27; color:#f6f1e7; box-shadow:inset 3px 0 0 var(--brass); }
-  .run-desk { background:var(--card); border:1px solid var(--line); padding:14px 16px; margin:8px 0 18px; }
-  .meter { height:6px; background:#efe8dc; margin-top:10px; }
+  .workspace { min-width:0; padding:28px 36px 64px; max-width:1180px; }
+  h1 { margin:0; font-size:26px; font-weight:600; letter-spacing:0; }
+  .kicker { margin:0 0 4px; color:var(--accent); font-size:12px; letter-spacing:.14em; }
+  h2 { margin:0; font-size:16px; font-weight:600; }
+  header.top { display:flex; gap:16px; align-items:flex-end; padding-bottom:18px; }
+  .nav button.on { background:#342e27; color:#f6f1e7; }
+  .run-desk, .model-chain, .guide, .health-card, .stat, .inspector, #feeds, #tasks, #goals, #models, #runs, #indicators.directory, .run-banner {
+    background:var(--card); border:1px solid rgba(228,217,200,.9); border-radius:16px; box-shadow:var(--shadow);
+  }
+  .run-desk { padding:18px 20px; margin:0 0 22px; }
+  .meter { height:6px; background:#efe8dc; margin-top:10px; border-radius:999px; overflow:hidden; }
   .meter span { display:block; height:100%; background:var(--accent); width:0; }
-  .run-banner { display:flex; gap:12px; align-items:center; justify-content:space-between; margin:12px 0 0; padding:8px 12px; background:var(--card); border:1px solid var(--line); }
+  .run-banner { display:flex; gap:12px; align-items:center; justify-content:space-between; margin:12px 0 0; padding:10px 14px; }
   .run-banner[hidden] { display:none; }
   #nav-toggle { display:none; }
-  .lede { margin:16px 0; max-width:42em; }
-  .stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin:8px 0 18px; }
-  .stat { background:var(--card); border:1px solid var(--line); padding:12px 14px; }
-  .stat strong { display:block; font-size:22px; font-weight:normal; }
+  .lede { margin:0 0 18px; max-width:46em; color:var(--muted); }
+  .stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; margin:0 0 18px; }
+  .stat { padding:14px 16px; }
+  .stat strong { display:block; font-size:22px; font-weight:600; }
   .stat span { color:var(--muted); font-size:13px; }
-  section { background:transparent; border:0; padding:0; margin-top:18px; }
-  #feeds, #tasks, #models, #runs { background:var(--card); border:1px solid var(--line); padding:4px 16px 8px; }
-  .section-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:12px; }
-  label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:13px; }
-  input, textarea, select { width:100%; border:1px solid var(--line); border-radius:0; padding:8px; font:inherit; color:var(--text); background:#fff; }
-  textarea { min-height:180px; resize:vertical; }
+  .health { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; margin:0 0 18px; }
+  .health-card { padding:16px 18px; min-width:0; }
+  .health-card h2 { font-size:12px; color:var(--muted); font-weight:600; letter-spacing:.08em; margin:0 0 8px; }
+  .health-card p { margin:0; }
+  .health-card .jump { margin-top:12px; }
+  .guide { padding:16px 18px; margin:0 0 18px; }
+  .guide ol { margin:8px 0 0; padding-left:1.2em; }
+  .guide li { margin:4px 0; }
+  .run-line { width:100%; display:flex; gap:8px; align-items:center; min-height:36px; border:0; background:transparent; text-align:left; padding:0; }
+  .run-detail { margin:8px 0 4px; padding:10px 12px; border-radius:12px; background:#f7f2ea; }
+  .run-detail .muted { margin:3px 0; }
+  .feed-tools { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; align-items:center; }
+  .feed-tools input, .feed-tools select { width:auto; min-width:148px; height:36px; }
+  .host { color:var(--muted); font-size:13px; }
+  .steps { display:flex; gap:6px; padding:4px; background:#f6f1e7; border-radius:12px; }
+  .steps button { border:0; background:transparent; border-radius:8px; }
+  .steps button.on { background:#fff; color:var(--accent); box-shadow:0 1px 2px rgba(28,25,21,.06); }
+  details.fold { border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:#fff; }
+  details.fold summary { cursor:pointer; color:var(--muted); }
+  .model-chain { padding:16px 18px; margin:0 0 12px; }
+  .model-chain p { margin:0 0 6px; }
+  .model-chain p:last-child { margin:0; }
+  .indicator-split { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start; }
+  .indicator-split.with-inspector { grid-template-columns:minmax(0,1.2fr) minmax(280px,.8fr); }
+  .inspector { padding:16px 18px; }
+  .inspector[hidden] { display:none; }
+  .tree-row { display:flex; align-items:flex-start; gap:2px; border-top:1px solid var(--line); }
+  .tree-row.on { background:#f6f1e7; }
+  .twist { width:28px; height:36px; border:0; background:transparent; flex:none; padding:0; color:var(--muted); border-radius:8px; }
+  .twist:hover { background:#f6f1e7; }
+  .twist.spacer { visibility:hidden; }
+  #indicators button.indicator { border-top:0; border-left:0; flex:1; }
+  section { background:transparent; border:0; padding:0; margin-top:8px; }
+  #feeds, #tasks, #goals, #models, #runs { padding:6px 16px 10px; }
+  .section-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:22px 0 12px; }
+  label { display:flex; flex-direction:column; gap:6px; color:var(--muted); font-size:13px; }
+  input, textarea, select { width:100%; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font:inherit; color:var(--text); background:#fff; }
+  input:focus, textarea:focus, select:focus { outline:2px solid rgba(159,61,43,.28); border-color:#d7b2a8; }
+  textarea { min-height:160px; resize:vertical; }
+  input[type="checkbox"] { accent-color:var(--accent); width:16px; height:16px; }
   #sub-models { min-height:72px; }
   #feed-probe-result:empty { display:none; }
   #model-catalog:empty, #task-feeds:empty { display:none; }
-  #model-catalog, #task-feeds { max-height:180px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:4px 10px; }
+  #model-catalog, #task-feeds { max-height:180px; overflow:auto; border:1px solid var(--line); border-radius:12px; padding:4px 10px; background:#fff; }
   #model-catalog label, #task-feeds label { flex-direction:row; align-items:center; gap:8px; color:var(--text); font-size:14px; padding:4px 0; }
   #model-catalog input, #task-feeds input { width:auto; }
-  dialog { max-height:calc(100% - 32px); overflow:auto; }
-  dialog { border:0; border-radius:12px; padding:16px; width:min(560px, calc(100% - 32px)); color:var(--text); background:#fff; }
-  #goal-dialog { width:min(640px, calc(100% - 32px)); }
-  .stack-label { display:flex; flex-direction:column; gap:4px; color:var(--muted); font-size:13px; }
-  .picker-toggle { width:100%; text-align:left; height:auto; min-height:34px; background:#fff; }
-  .picker-panel { border:1px solid var(--line); max-height:240px; overflow:auto; padding:8px 10px; background:#fff; }
+  dialog { max-height:calc(100% - 32px); overflow:auto; border:0; border-radius:18px; padding:20px; width:min(560px, calc(100% - 32px)); color:var(--text); background:#fffdf8; box-shadow:0 24px 60px rgba(28,25,21,.18); }
+  #goal-dialog { width:min(680px, calc(100% - 32px)); }
+  .stack-label { display:flex; flex-direction:column; gap:6px; color:var(--muted); font-size:13px; }
+  .picker-toggle { width:100%; text-align:left; height:auto; min-height:38px; background:#fff; border-radius:10px; }
+  .picker-panel { border:1px solid var(--line); border-radius:12px; max-height:260px; overflow:auto; padding:8px 10px; background:#fff; margin-top:6px; }
   .picker-panel[hidden] { display:none; }
   .picker-query { margin-bottom:8px; }
   .picker-option { display:flex; flex-direction:row; align-items:center; gap:8px; color:var(--text); font-size:14px; padding:3px 0; }
   .picker-option input { width:auto; }
-  .picker-group { margin:8px 0 2px; color:var(--muted); font-size:12px; }
+  .picker-group { margin:8px 0 2px; color:var(--muted); font-size:12px; letter-spacing:.08em; }
   .chain { display:flex; flex-direction:column; gap:6px; }
   .chain-row { display:flex; gap:8px; align-items:center; }
   .chain-row span { flex:1; min-width:0; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .chain-add { display:flex; gap:8px; align-items:center; }
   .chain-add select { flex:1; }
   .chain-empty { margin:0; }
-  dialog::backdrop { background:rgba(15,23,42,.45); }
-  h3 { margin:0; font-size:18px; }
+  dialog::backdrop { background:rgba(28,25,21,.42); }
+  h3 { margin:0; font-size:18px; font-weight:600; }
   dialog .grid { grid-template-columns:1fr 1fr; }
-  button { border:1px solid var(--line); background:#fff; border-radius:0; height:34px; padding:0 12px; cursor:pointer; color:var(--text); font:inherit; }
+  button { border:1px solid transparent; background:#f6f1e7; border-radius:9px; height:34px; padding:0 12px; cursor:pointer; color:var(--text); font:inherit; }
+  button:hover { background:#efe6d8; }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
-  button.warn { color:var(--warn); border-color:#fdba74; background:#fff7ed; }
+  button.primary:hover { background:#8a3424; }
+  button.warn { color:var(--warn); border-color:transparent; background:#fff1e6; }
+  button.danger { color:var(--warn); background:transparent; }
+  button.danger:hover { background:#fff1e6; }
   button:disabled { opacity:.55; cursor:wait; }
-  .row, .actions { display:flex; gap:8px; align-items:end; flex-wrap:wrap; }
+  button:focus-visible { outline:2px solid rgba(159,61,43,.4); outline-offset:2px; }
+  .row { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; border-top:1px solid var(--line); padding:14px 0; }
+  .row-body { flex:1; min-width:220px; display:flex; flex-direction:column; gap:4px; }
+  .actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .grow { flex:1; min-width:220px; }
   .muted { color:var(--muted); }
   .note { min-height:1.5em; margin:8px 0 0; }
   .error { color:var(--warn); }
   .composer { display:flex; flex-direction:column; gap:10px; padding-bottom:12px; }
-  .feed, .model { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; align-items:center; border-top:1px solid var(--line); padding:12px 0; }
-  .feed.editor, .feed.confirm, .model.editor, .model.confirm { grid-template-columns:1fr; }
-  .feed-main { min-width:0; }
-  .feed-title { display:flex; gap:8px; align-items:center; min-width:0; }
-  .feed-title strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .feed, .model { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 16px; align-items:center; border-top:1px solid var(--line); padding:14px 4px; }
+  #feeds .feed:first-child, #tasks .feed:first-child, #models .model:first-child, #runs .feed:first-child, #goals .row:first-child { border-top:0; }
+  .feed.editor, .feed.confirm, .model.editor, .model.confirm { grid-template-columns:1fr; align-items:stretch; }
+  .feed-main { min-width:0; display:flex; flex-direction:column; gap:4px; }
+  .feed-title { display:flex; gap:8px; align-items:center; min-width:0; flex-wrap:wrap; }
+  .feed-title strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .feed-title button { height:28px; padding:0 10px; background:transparent; color:var(--accent); }
+  .feed-title button:hover { background:var(--accent-soft); }
   .feed-url, .url-line { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .pill { flex:none; font-size:12px; line-height:1.6; border-radius:999px; padding:0 8px; }
+  .pill { flex:none; font-size:12px; line-height:1.7; border-radius:999px; padding:0 8px; }
   .pill.on { background:var(--okbg); color:var(--ok); }
-  .pill.off { background:#f1f5f9; color:var(--muted); }
+  .pill.off { background:#f3eee6; color:#5c564c; }
   .candidate { display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:8px 0; border-top:1px solid var(--line); }
-  .candidate button.picked { border-color:var(--accent); color:var(--accent); }
-  .preview { margin-top:8px; padding:12px; border:1px solid var(--line); border-radius:10px; background:#f8fafc; }
+  .candidate button.picked { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+  .preview { margin-top:8px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#f7f2ea; }
   .preview ul { margin:8px 0; padding-left:18px; }
   .grid { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin-top:10px; }
-  .stack { display:flex; flex-direction:column; gap:10px; }
-  .tabs { display:flex; gap:8px; margin-bottom:10px; }
-  .lookup { max-width:320px; margin:0 0 12px; }
-  #indicators.directory { background:var(--card); border:1px solid var(--line); }
-  #indicators .group-label { margin:0; padding:14px 14px 6px; color:var(--muted); font-size:12px; letter-spacing:.14em; font-weight:normal; }
-  #indicators .group-items { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); }
+  .stack { display:flex; flex-direction:column; gap:12px; }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; padding:4px; width:max-content; background:#f6f1e7; border-radius:12px; }
+  .tabs button { border:0; background:transparent; }
+  .lookup { max-width:360px; margin:0 0 12px; }
+  #indicators.directory { overflow:hidden; }
+  #indicators .group { padding:4px 0 8px; }
+  #indicators .group-label { margin:0; padding:14px 14px 6px; color:var(--muted); font-size:12px; letter-spacing:.14em; font-weight:600; }
+  #indicators .group-items { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); }
   #indicators .group-items.single { grid-template-columns:1fr; }
-  #indicators button.indicator { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; height:auto; min-height:36px; margin:0; padding:8px 12px; border:0; border-top:1px solid var(--line); border-left:1px solid var(--line); background:transparent; text-align:left; }
+  #indicators button.indicator { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; height:auto; min-height:40px; margin:0; padding:8px 12px; border:0; background:transparent; text-align:left; border-radius:0; }
+  .tree-row button.indicator { border:0; background:transparent; }
+  .place-board { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; align-items:start; padding:12px; }
+  .place-board .group { background:#f7f2ea; border-radius:12px; }
+  .place-board .group-items { display:block; }
   #indicators button.indicator:hover { background:#f6f1e7; }
   #indicators .indicator-title { display:flex; gap:8px; align-items:baseline; min-width:0; max-width:100%; }
-  #indicators .indicator-title strong { font-weight:normal; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #indicators .code { flex:none; color:var(--muted); font-size:12px; letter-spacing:.06em; }
+  #indicators .indicator-title strong { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #indicators .code { flex:none; color:var(--muted); font-size:12px; letter-spacing:.04em; }
   #indicators .definition { font-size:13px; white-space:normal; }
   #indicators .indicator.retired strong { color:var(--muted); }
   #indicators .empty { margin:0; padding:14px; }
-  .tabs button.on { border-color:var(--accent); color:var(--accent); }
-  .check { flex-direction:row; align-items:center; color:var(--text); font-size:16px; }
+  .tabs button.on { background:#fff; color:var(--accent); box-shadow:0 1px 2px rgba(28,25,21,.06); }
+  [data-step] { display:flex; flex-direction:column; gap:12px; }
+  [data-step][hidden] { display:none; }
+  .summary { white-space:normal; line-height:1.55; }
+  .check { flex-direction:row; align-items:center; color:var(--text); font-size:14px; gap:8px; }
   .check input { width:auto; }
   @media (min-width: 861px) {
     .shell.collapsed { grid-template-columns:72px minmax(0,1fr); }
@@ -132,8 +190,9 @@
     #nav-toggle { display:inline-flex; align-items:center; }
     header.top { flex-wrap:wrap; align-items:center; }
     .grid { grid-template-columns:1fr 1fr; }
-    .stats { grid-template-columns:1fr; }
+    .stats, .health { grid-template-columns:1fr; }
     .feed, .model { grid-template-columns:minmax(0,1fr); }
+    .indicator-split.with-inspector, .place-board { grid-template-columns:1fr; }
     .workspace { padding:16px; }
     #nav-collapse { display:none; }
   }
@@ -145,14 +204,14 @@
     <div class="brand">
       <span class="brand-mark">台</span>
       <div class="brand-copy">
-        <strong>News Central</strong>
+        <strong>Global News Central</strong>
         <span>本机控制台</span>
       </div>
     </div>
     <p class="nav-label">运行</p>
     <button type="button" data-view="overview" title="概览" aria-label="概览"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7"/><rect x="13.5" y="3.5" width="7" height="7"/><rect x="3.5" y="13.5" width="7" height="7"/><rect x="13.5" y="13.5" width="7" height="7"/></svg><span class="nav-text">概览</span></button>
     <button type="button" data-view="tasks" title="任务" aria-label="任务"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg><span class="nav-text">任务</span></button>
-    <button type="button" data-view="indicators" title="标签指标" aria-label="标签指标"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-8-8V4h8z"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/></svg><span class="nav-text">标签指标</span></button>
+    <button type="button" data-view="indicators" title="指标" aria-label="指标"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-8-8V4h8z"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/></svg><span class="nav-text">指标</span></button>
     <p class="nav-label">内容</p>
     <button type="button" data-view="feeds" title="订阅源" aria-label="订阅源"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z" fill="currentColor" stroke="none"/><path d="M5 12a7 7 0 0 1 7 7"/><path d="M5 5.5A13.5 13.5 0 0 1 18.5 19"/></svg><span class="nav-text">订阅源</span></button>
     <p class="nav-label">接入</p>
@@ -170,17 +229,20 @@
   <div id="run-banner" class="run-banner" hidden></div>
   <section data-panel="overview">
     <p class="lede">定时随这个控制台进程运行。关掉浏览器不停，关掉这个进程才停。</p>
-    <label class="check"><input id="launch-at-login" type="checkbox">登录后自动运行</label>
+    <label class="check" id="launch-wrap"><input id="launch-at-login" type="checkbox">登录后自动运行</label>
+    <p id="launch-unsupported" class="muted" hidden>登录后自动运行仅 Windows 支持，这个系统上不会生效。</p>
+    <div id="overview-health" class="health"></div>
+    <div id="overview-guide" class="guide" hidden></div>
     <div class="run-desk">
       <div class="section-head">
         <h2>本轮抓取</h2>
         <button type="button" id="poll" class="primary">立即抓取</button>
       </div>
+      <p id="poll-scope" class="muted"></p>
       <p class="muted">暂停会在当前这一条结束后停住。已经解析成功的不再重算，再点立即抓取会从剩下的继续。</p>
       <p id="poll-note" class="note"></p>
       <div id="poll-progress"></div>
     </div>
-    <div id="overview-stats" class="stats"></div>
     <div class="section-head"><h2>最近运行</h2></div>
     <div id="runs"></div>
   </section>
@@ -191,6 +253,21 @@
         <span id="feed-count" class="muted"></span>
         <button type="button" id="new-feed" class="primary">新建</button>
       </div>
+    </div>
+    <div class="feed-tools">
+      <input id="feed-query" placeholder="名称或主机" aria-label="查找订阅源">
+      <select id="feed-health" aria-label="健康">
+        <option value="">全部健康</option>
+        <option value="failed">失败</option>
+        <option value="ok">完成</option>
+        <option value="missed">未进入最近一轮</option>
+      </select>
+      <select id="feed-enabled" aria-label="启用">
+        <option value="">全部状态</option>
+        <option value="on">启用</option>
+        <option value="off">停用</option>
+      </select>
+      <select id="feed-goal" aria-label="目标"></select>
     </div>
     <div id="feeds"></div>
     <p id="feed-note" class="note"></p>
@@ -229,24 +306,39 @@
         <button type="button" id="new-goal" class="primary">新建</button>
       </div>
     </div>
-    <p class="muted">同一个源只抓一次。中文标题和要点属于这条新闻。分数和理由跟着当前任务。</p>
+    <p class="muted">同一个源只抓一次。中文标题和要点属于这条新闻。分数和理由跟着当前任务。中文名称和英文名称在这里填写。某一边留空时，阅读页用已经填写的那一边，不另做翻译。</p>
     <div id="goals"></div>
     <p id="goal-note" class="note"></p>
   </section>
   <dialog id="goal-dialog">
     <form id="goal-form" class="stack">
       <h3 id="goal-dialog-title">新建目标任务</h3>
-      <label>名称<input id="goal-name"></label>
+      <div class="steps" id="goal-steps">
+        <button type="button" data-goal-step="scope">范围</button>
+        <button type="button" data-goal-step="score">评分</button>
+        <button type="button" data-goal-step="switch">开关</button>
+      </div>
+      <div data-step="scope">
+      <label>中文名称<input id="goal-name"></label>
+      <label>英文名称<input id="goal-name-en" placeholder="留空则英文界面沿用已填写的中文名称"></label>
       <div class="stack-label">关心的源<div id="goal-feeds"></div></div>
       <div class="stack-label">地点范围<div id="goal-places"></div></div>
       <div class="stack-label">主题范围<div id="goal-topics"></div></div>
-      <p class="muted">选项来自订阅源和标签指标。选「全部」或「全球」时，那边以后新增的也会算进来。勾选具体项时，只保留勾中的。关心的源留空表示全部启用中的源，任意一个启用任务留空，这一轮就会去抓全部启用源。</p>
+      <p class="muted">选项来自订阅源和指标。选「全部」或「全球」时，那边以后新增的也会算进来。勾选具体项时，只保留勾中的。关心的源留空表示全部启用中的源，任意一个启用任务留空，这一轮就会去抓全部启用源。</p>
+      </div>
+      <div data-step="score">
       <div class="stack-label">评分模型<div id="goal-score-model"></div></div>
-      <label>评分提示词<textarea id="goal-score-prompt"></textarea></label>
+      <details class="fold" id="goal-prompt-fold">
+        <summary>评分提示词</summary>
+        <textarea id="goal-score-prompt"></textarea>
+      </details>
+      <p class="muted">模型来自模型页已经添加的订阅。按从上到下的顺序尝试，失败就换下一个。不选则按订阅顺序，新加的模型也会排进去。</p>
+      </div>
+      <div data-step="switch">
       <label class="check"><input id="goal-read-model" type="checkbox">用模型阅读新稿</label>
       <p class="note">只作用于之后的新稿，会消耗模型额度。</p>
-      <p class="muted">模型来自模型页已经添加的订阅。按从上到下的顺序尝试，失败就换下一个。不选则按订阅顺序，新加的模型也会排进去。</p>
       <label class="check" id="goal-enabled-wrap" hidden><input id="goal-enabled" type="checkbox">启用</label>
+      </div>
       <p id="goal-dialog-note" class="note"></p>
       <div class="actions">
         <button type="button" id="goal-cancel">取消</button>
@@ -256,7 +348,7 @@
   </dialog>
   <section data-panel="indicators" hidden>
     <div class="section-head">
-      <h2>标签指标</h2>
+      <h2>指标</h2>
       <div class="actions">
         <span id="indicator-count" class="muted"></span>
         <button type="button" id="new-indicator" class="primary">新建</button>
@@ -266,13 +358,20 @@
       <button type="button" class="on" data-vocabulary="place">地方</button>
       <button type="button" data-vocabulary="topic">主题</button>
     </div>
-    <label class="lookup">查找<input id="indicator-query" placeholder="名称或编号"></label>
-    <div id="indicators" class="directory"></div>
+    <label class="lookup">查找<input id="indicator-query" placeholder="名称、编号或命中词"></label>
+    <label class="check" id="retired-wrap"><input id="indicator-retired" type="checkbox">显示停用</label>
+    <div id="indicator-pane" class="indicator-split">
+      <div id="indicators" class="directory"></div>
+      <div id="indicator-inspector" class="inspector" hidden>
+        <p id="inspector-empty" class="muted">从左边选一个主题，在这里改边界、命中词和上级。</p>
+      </div>
+    </div>
     <p id="indicator-note" class="note"></p>
   </section>
   <dialog id="indicator-dialog">
     <form id="indicator-form" class="stack">
       <h3 id="indicator-dialog-title">新建指标</h3>
+      <p id="indicator-used" class="muted"></p>
       <p class="muted">边界说明这条指标算什么、不算什么。命中词自己填写，一行一个，只看标题。选了上级以后，任务勾选这个上级，就包含它下面的地方或主题。</p>
       <label>词表
         <select id="indicator-vocabulary">
@@ -333,6 +432,7 @@
         <button type="button" id="new-model" class="primary">新建</button>
       </div>
     </div>
+    <div id="model-chain" class="model-chain"></div>
     <div id="models"></div>
     <p id="settings-note" class="note"></p>
   </section>
@@ -348,12 +448,15 @@
       </div>
       <div id="model-catalog"></div>
       <label>模型<textarea id="sub-models" placeholder="一行一个"></textarea></label>
-      <div class="grid">
-        <label>超时秒数<input id="sub-timeout" type="number" min="1"></label>
-        <label>max_tokens<input id="sub-max-tokens" type="number" min="1"></label>
-        <label>temperature<input id="sub-temperature" type="number" step="0.1"></label>
-        <label>重试次数<input id="sub-retry" type="number" min="0"></label>
-      </div>
+      <details class="fold" id="sub-advanced">
+        <summary>高级参数</summary>
+        <div class="grid">
+          <label>超时秒数<input id="sub-timeout" type="number" min="1"></label>
+          <label>max_tokens<input id="sub-max-tokens" type="number" min="1"></label>
+          <label>temperature<input id="sub-temperature" type="number" step="0.1"></label>
+          <label>重试次数<input id="sub-retry" type="number" min="0"></label>
+        </div>
+      </details>
       <label class="check" id="sub-enabled-wrap"><input id="sub-enabled" type="checkbox">启用</label>
       <p id="dialog-note" class="note"></p>
       <div class="actions">
@@ -393,6 +496,18 @@ let lastPollStatus = {running: false, stopping: false, message: "", progress: {}
 let defaults = {timeout_seconds: 60, max_tokens: 800, temperature: 0, retry_limit: 1};
 let keyLoaded = false;
 let factoryPrompts = {translate: "", brief: "", score: ""};
+let openRunId = "";
+let goalConfirm = "";
+let goalSaveConfirmed = false;
+let probedUrl = "";
+let selectedIndicator = "";
+let showRetired = false;
+const topicOpen = new Set();
+const placeOpen = new Set();
+let topicOpenReady = false;
+let placeOpenReady = false;
+const pickerOpen = {"goal-topics": new Set(), "goal-places": new Set()};
+const pickerReady = {};
 
 function note(target, text, isError) {
   target.className = isError ? "note error" : "note muted";
@@ -430,15 +545,87 @@ function sourceLabel(kind) {
   const found = sourceTypes.find(item => item.kind === kind);
   return found ? found.label : kind;
 }
+function hostOf(url) {
+  try { return new URL(url).host; } catch (error) { return url || ""; }
+}
+function latestFeedResult(feedId) {
+  for (const run of runs) {
+    const hit = (run.feeds || []).find(feed => feed.feed_id === feedId);
+    if (hit) return hit;
+  }
+  return null;
+}
+function feedRank(feed) {
+  const hit = latestFeedResult(feed.id);
+  if (hit && hit.status === "failed") return 0;
+  if (!hit) return 2;
+  return 1;
+}
+function feedClaimText(feed) {
+  const named = goals.filter(goal => (goal.feed_ids || []).includes(feed.id)).map(goal => goal.name || goal.id);
+  const blanket = goals.filter(goal => goal.enabled && !(goal.feed_ids || []).length).map(goal => goal.name || goal.id);
+  const parts = [];
+  if (named.length) parts.push(named.join("、") + " 点名");
+  if (blanket.length) parts.push(blanket.join("、") + " 因空名单每轮会抓");
+  return parts.join(" · ") || "没有目标点名";
+}
+function feedVisible(feed) {
+  const query = (document.getElementById("feed-query").value || "").trim().toLowerCase();
+  const host = hostOf(feed.url).toLowerCase();
+  if (query && !(feed.name + " " + host + " " + (feed.url || "")).toLowerCase().includes(query)) return false;
+  const health = document.getElementById("feed-health").value;
+  const hit = latestFeedResult(feed.id);
+  if (health === "failed" && !(hit && hit.status === "failed")) return false;
+  if (health === "ok" && !(hit && hit.status === "ok")) return false;
+  if (health === "missed" && hit) return false;
+  const enabled = document.getElementById("feed-enabled").value;
+  if (enabled === "on" && !feed.enabled) return false;
+  if (enabled === "off" && feed.enabled) return false;
+  const goalId = document.getElementById("feed-goal").value;
+  if (goalId) {
+    const goal = goals.find(item => item.id === goalId);
+    if (!goal) return false;
+    const named = (goal.feed_ids || []).includes(feed.id);
+    const blanket = !(goal.feed_ids || []).length;
+    if (!named && !blanket) return false;
+  }
+  return true;
+}
+function fillFeedGoalFilter() {
+  const select = document.getElementById("feed-goal");
+  const current = select.value;
+  select.replaceChildren();
+  const all = document.createElement("option");
+  all.value = "";
+  all.textContent = "全部目标";
+  select.append(all);
+  goals.forEach(goal => {
+    const option = document.createElement("option");
+    option.value = goal.id;
+    option.textContent = goal.name || goal.id;
+    select.append(option);
+  });
+  if ([...select.options].some(option => option.value === current)) select.value = current;
+}
 function renderFeeds() {
   const root = document.getElementById("feeds");
+  fillFeedGoalFilter();
   root.replaceChildren();
-  document.getElementById("feed-count").textContent = feeds.length + " 条";
+  const visible = feeds.filter(feedVisible).slice().sort((a, b) => {
+    const rank = feedRank(a) - feedRank(b);
+    if (rank) return rank;
+    return String(a.name || "").localeCompare(String(b.name || ""), "zh");
+  });
+  document.getElementById("feed-count").textContent = visible.length + " / " + feeds.length + " 条";
   if (!feeds.length) {
     root.append(el("p", "muted", "还没有订阅源。"));
     return;
   }
-  feeds.forEach(feed => {
+  if (!visible.length) {
+    root.append(el("p", "muted", "没有匹配的订阅源。"));
+    return;
+  }
+  visible.forEach(feed => {
     if (feedConfirm === "stop:" + feed.id || feedConfirm === "delete:" + feed.id) root.append(feedConfirmRow(feed));
     else root.append(summaryRow(feed));
   });
@@ -452,9 +639,16 @@ function summaryRow(feed) {
     el("span", "pill off", sourceLabel(feed.kind)),
     el("span", feed.enabled ? "pill on" : "pill off", feed.enabled ? "启用中" : "已停用")
   );
-  const url = el("div", "feed-url muted", feed.url);
-  url.title = feed.url;
-  main.append(title, url);
+  const url = el("div", "host", hostOf(feed.url));
+  url.title = feed.url || "";
+  const hit = latestFeedResult(feed.id);
+  let health = "未进入最近一轮";
+  if (hit) {
+    health = statusText(hit.status || "");
+    if (hit.item_count != null) health += " · " + hit.item_count + " 条";
+    if (hit.error) health += " · " + hit.error;
+  }
+  main.append(title, url, el("div", "muted", health), el("div", "muted", feedClaimText(feed)));
   const actions = el("div", "actions");
   actions.append(button("编辑", "", () => openFeed(feed)));
   if (feed.enabled) actions.append(button("停用", "", () => { feedConfirm = "stop:" + feed.id; renderFeeds(); }));
@@ -495,7 +689,8 @@ function fillFeed(feed) {
   document.getElementById("feed-enabled").checked = feed ? !!feed.enabled : true;
   document.getElementById("feed-save").textContent = feed ? "保存" : "添加";
   document.getElementById("feed-probe-result").replaceChildren();
-  note(document.getElementById("feed-dialog-note"), "");
+  probedUrl = "";
+  note(document.getElementById("feed-dialog-note"), feed ? "" : "先测试连接，看到标题后再添加。");
 }
 function openFeed(feed) {
   feedConfirm = "";
@@ -544,7 +739,8 @@ async function probeFeed() {
       kind: document.getElementById("feed-kind").value,
       url
     });
-    showProbe(data);
+  showProbe(data);
+    probedUrl = data.accepted ? url : "";
   } catch (error) {
     document.getElementById("feed-probe-result").replaceChildren();
     note(document.getElementById("feed-dialog-note"), error.message, true);
@@ -555,6 +751,11 @@ async function probeFeed() {
 }
 async function saveFeedDialog() {
   const save = document.getElementById("feed-save");
+  const url = document.getElementById("feed-url").value.trim();
+  if (!feedDialogId && probedUrl !== url) {
+    note(document.getElementById("feed-dialog-note"), "先测试连接，看到标题后再添加。", true);
+    return;
+  }
   save.disabled = true;
   const payload = {
     kind: document.getElementById("feed-kind").value,
@@ -625,6 +826,9 @@ function applyBoard(data) {
   factoryPrompts = data.factory_prompts || factoryPrompts;
   jobTypes = data.job_types || jobTypes;
   runs = data.runs || [];
+  const launchSupported = !!data.login_launch_supported;
+  document.getElementById("launch-wrap").hidden = !launchSupported;
+  document.getElementById("launch-unsupported").hidden = launchSupported;
   document.getElementById("launch-at-login").checked = !!data.launch_at_login;
   renderFeeds();
   renderModels();
@@ -636,27 +840,78 @@ function applyBoard(data) {
   renderPoll(data.poll_status || lastPollStatus);
 }
 function renderOverview() {
-  const box = document.getElementById("overview-stats");
-  const enabled = feeds.filter(feed => feed.enabled).length;
-  const active = tasks.filter(task => task.enabled).length;
-  const last = runs[0];
-  const cards = [
-    [String(enabled), "启用中的源"],
-    [String(active), "启用中的任务"],
-    [last ? statusText(last.status) || "进行中" : "还没有", "最近一次运行"]
-  ];
+  const box = document.getElementById("overview-health");
   box.replaceChildren();
-  cards.forEach(pair => {
-    const card = el("div", "stat");
-    card.append(el("strong", "", pair[0]), el("span", "", pair[1]));
-    box.append(card);
-  });
+  box.append(healthCard("下次定时", nextScheduleText()));
+  box.append(healthCard("今天这档", todaySlotText()));
+  const failed = runs.length ? (runs[0].feeds || []).filter(feed => feed.status === "failed") : [];
+  const failCard = healthCard("失败的源", failed.length ? failed.map(feed => feedName(feed.feed_id)).join("、") : (runs.length ? "最近一轮没有失败" : "还没有运行"));
+  if (failed.length) {
+    failCard.append(button("查看订阅源", "jump", () => {
+      document.getElementById("feed-health").value = "failed";
+      showView("feeds");
+      renderFeeds();
+    }));
+  }
+  box.append(failCard);
+  const modelCard = healthCard("打开模型的目标", modelGoalText());
+  const missing = models.filter(item => item.enabled && !item.key_configured);
+  if (missing.length) {
+    modelCard.append(el("p", "error", missing.map(item => item.name).join("、") + " 还没有密钥"));
+    modelCard.append(button("查看模型", "jump", () => showView("models")));
+  }
+  box.append(modelCard);
+  const guide = document.getElementById("overview-guide");
+  guide.replaceChildren();
+  guide.hidden = runs.length > 0;
+  if (!runs.length) {
+    guide.append(el("strong", "", "还没有运行"));
+    const list = document.createElement("ol");
+    ["先有启用的订阅源。", "再有启用的目标任务。", "目标打开模型时，先在模型页配好密钥。", "然后立即抓取，或等到定时。"].forEach(text => list.append(el("li", "", text)));
+    guide.append(list);
+  }
+  document.getElementById("poll-scope").textContent = pollScopeText();
+}
+function healthCard(title, text) {
+  const card = el("div", "health-card");
+  card.append(el("h2", "", title), el("p", "", text));
+  return card;
+}
+function nextScheduleText() {
+  const rows = tasks.filter(task => task.enabled);
+  if (!rows.length) return "没有启用的定时";
+  return rows.map(task => (task.name || task.id) + " " + (task.next_text || "")).join("；");
+}
+function todaySlotText() {
+  if (!tasks.length) return "没有定时";
+  return tasks.map(task => {
+    const name = task.name || task.id;
+    if (!task.due_slot) return name + "：还没到";
+    if (task.fire_slot === task.due_slot) return name + "：已跑过，" + (statusText(task.last_status) || "已记录");
+    return name + "：还没跑";
+  }).join("；");
+}
+function modelGoalText() {
+  const names = goals.filter(goal => goal.enabled && goal.read_with_model).map(goal => goal.name || goal.id);
+  return names.length ? names.join("、") : "没有";
+}
+function pollScopeText() {
+  const enabled = goals.filter(goal => goal.enabled);
+  if (!enabled.length) return "现在没有启用的目标。立即抓取仍会按已启用的源去抓，但没有目标会打分。";
+  const names = enabled.map(goal => goal.name || goal.id).join("、");
+  const openFeeds = enabled.filter(goal => !(goal.feed_ids || []).length);
+  const modelOn = enabled.filter(goal => goal.read_with_model);
+  const count = feeds.filter(feed => feed.enabled).length;
+  let text = "将跑：" + names + "。";
+  if (openFeeds.length) text += openFeeds.map(goal => goal.name || goal.id).join("、") + " 的源名单为空，会抓全部 " + count + " 个启用源。";
+  if (modelOn.length) text += modelOn.map(goal => goal.name || goal.id).join("、") + " 打开了模型，会消耗额度。";
+  return text;
 }
 function showView(name) {
   const meta = {
     overview: ["运行", "概览"],
     tasks: ["运行", "任务"],
-    indicators: ["内容", "标签指标"],
+    indicators: ["内容", "指标"],
     feeds: ["内容", "订阅源"],
     models: ["接入", "模型"]
   };
@@ -728,8 +983,8 @@ function taskRow(task) {
   );
   main.append(
     title,
-    el("div", "muted", scheduleText(task.schedule) + " · " + scopeText(task.scope)),
-    el("div", "muted", "下次运行 " + (task.next_text || "") + " · 最近结果 " + (task.last_status ? task.last_status : "还没有"))
+    el("div", "summary", willRunText(task)),
+    el("div", "muted", "下次运行 " + (task.next_text || "") + " · 最近结果 " + (task.last_status ? statusText(task.last_status) : "还没有"))
   );
   const actions = el("div", "actions");
   actions.append(button("编辑", "", () => openTask(task)));
@@ -925,22 +1180,45 @@ function renderRuns() {
   }
   runs.forEach(run => root.append(runRow(run)));
 }
+function willRunText(task) {
+  const schedule = task.schedule || {};
+  const clock = schedule.freq === "hourly"
+    ? "每小时第 " + schedule.minute + " 分钟"
+    : (schedule.time || "");
+  const names = goals.filter(goal => goal.enabled).map(goal => goal.name || goal.id);
+  if (!names.length) return clock + " 将跑：没有启用的目标";
+  return clock + " 将跑：" + names.join("、");
+}
 function runRow(run) {
+  const listed = run.feeds || [];
+  const failed = listed.filter(feed => feed.status === "failed").length;
+  const done = listed.filter(feed => feed.status === "ok").length;
+  const open = openRunId === String(run.id);
   const row = el("div", "feed");
   const main = el("div", "feed-main");
   const title = el("div", "feed-title");
-  title.append(el("strong", "", run.started_at || ""));
+  const toggle = button(open ? "收起" : "展开", "", () => {
+    openRunId = open ? "" : String(run.id);
+    renderRuns();
+  });
+  title.append(toggle, el("strong", "", run.started_at || ""));
   if (run.status) title.append(el("span", "pill off", statusText(run.status)));
   const trigger = triggerText(run.trigger);
   if (trigger) title.append(el("span", "pill off", trigger));
+  title.append(el("span", "muted", "完成 " + done + " · 失败 " + failed));
   main.append(title);
-  (run.feeds || []).forEach(feed => {
-    const parts = [feedName(feed.feed_id)];
-    if (feed.status) parts.push(statusText(feed.status));
-    if (feed.error) parts.push(feed.error);
-    if (feed.item_count != null) parts.push(String(feed.item_count));
-    main.append(el("div", "muted", parts.join(" · ")));
-  });
+  if (open) {
+    const detail = el("div", "run-detail");
+    if (!listed.length) detail.append(el("p", "muted", "这一轮没有源记录"));
+    listed.forEach(feed => {
+      const parts = [feedName(feed.feed_id)];
+      if (feed.status) parts.push(statusText(feed.status));
+      if (feed.error) parts.push(feed.error);
+      if (feed.item_count != null) parts.push(String(feed.item_count) + " 条");
+      detail.append(el("div", "muted", parts.join(" · ")));
+    });
+    main.append(detail);
+  }
   row.append(main);
   return row;
 }
@@ -1041,6 +1319,7 @@ function watchPoll() {
   }
 }
 function renderModels() {
+  renderModelChain();
   const root = document.getElementById("models");
   root.replaceChildren();
   document.getElementById("model-count").textContent = models.length + " 条";
@@ -1053,6 +1332,39 @@ function renderModels() {
     else root.append(modelRow(item, index));
   });
 }
+function limitsChanged(item) {
+  return ["timeout_seconds", "max_tokens", "temperature", "retry_limit"].some(key => {
+    if (item[key] == null || defaults[key] == null) return false;
+    return Number(item[key]) !== Number(defaults[key]);
+  });
+}
+function goalUsesEndpoint(goal, item) {
+  const chosen = modelNames(goal.score_model);
+  if (!chosen.length) return true;
+  const owned = new Set(item.models || []);
+  return chosen.some(name => owned.has(name));
+}
+function renderModelChain() {
+  const box = document.getElementById("model-chain");
+  if (!box) return;
+  const enabled = models.filter(item => item.enabled);
+  const order = enabled.map(item => item.name).join("，失败再 ");
+  const follow = goals.filter(goal => !modelNames(goal.score_model).length).map(goal => goal.name || goal.id);
+  const custom = goals.filter(goal => modelNames(goal.score_model).length).map(goal => (goal.name || goal.id) + "（先 " + modelNames(goal.score_model).join("，失败再 ") + "）");
+  box.replaceChildren();
+  box.append(el("p", "", enabled.length ? "先 " + order + "。" : "没有启用的订阅。"));
+  box.append(el("p", "muted", "标题和要点按这个订阅顺序，不在目标上另选。"));
+  box.append(el("p", "muted", "沿用订阅顺序：" + (follow.join("、") || "没有")));
+  box.append(el("p", "muted", "自己排了序：" + (custom.join("；") || "没有")));
+}
+async function testModel(item) {
+  try {
+    const data = await api("/api/models/list", {id: item.id, base_url: item.base_url, api_key: ""});
+    note(notes.settings, "连通，读到 " + data.models.length + " 个模型");
+  } catch (error) {
+    note(notes.settings, error.message, true);
+  }
+}
 function modelRow(item, index) {
   const row = el("div", "model");
   const main = el("div", "feed-main");
@@ -1062,12 +1374,16 @@ function modelRow(item, index) {
     el("span", item.enabled ? "pill on" : "pill off", item.enabled ? "启用中" : "已停用"),
     el("span", item.key_configured ? "pill on" : "pill off", item.key_configured ? "已配置" : "未配置")
   );
-  const address = el("div", "feed-url muted", item.base_url);
-  address.title = item.base_url;
-  main.append(title, el("div", "muted", item.models.join("、")), address);
+  if (limitsChanged(item)) title.append(el("span", "pill off", "已改参数"));
+  const names = item.models || [];
+  const brief = names.length ? names[0] + (names.length > 1 ? " 等 " + names.length + " 个" : "") : "还没有模型";
+  const callers = goals.filter(goal => goal.enabled && goal.read_with_model && item.enabled && goalUsesEndpoint(goal, item)).map(goal => goal.name || goal.id);
+  const callText = item.enabled ? "本轮会调用：" + (callers.join("、") || "没有") : "已停用，这一轮不会调用";
+  main.append(title, el("div", "muted", brief), el("div", "muted", callText));
   const actions = el("div", "actions");
   if (index > 0) actions.append(button("上移", "", () => moveModel(item.id, "up")));
   if (index < models.length - 1) actions.append(button("下移", "", () => moveModel(item.id, "down")));
+  actions.append(button("测试连通", "", () => testModel(item)));
   actions.append(button("编辑", "", () => openSubscription(item)));
   if (item.enabled) actions.append(button("停用", "", () => setModelEnabled(item.id, false)));
   else actions.append(button("重新启用", "", () => setModelEnabled(item.id, true)));
@@ -1406,12 +1722,12 @@ function feedChoices() {
 function placeChoices() {
   return indicators
     .filter(item => item.vocabulary === "place" && item.status === "active")
-    .map(item => ({id: item.id, name: item.name, group: item.continent || "未归类"}));
+    .map(item => ({id: item.id, name: item.name, group: item.continent || "未归类", parent_id: item.parent_id || ""}));
 }
 function topicChoices() {
   return indicators
     .filter(item => item.vocabulary === "topic" && item.status === "active")
-    .map(item => ({id: item.id, name: item.name, group: ""}));
+    .map(item => ({id: item.id, name: item.name, group: "", parent_id: item.parent_id || ""}));
 }
 function withMissing(rows, ids) {
   const known = new Set(rows.map(row => row.id));
@@ -1451,37 +1767,101 @@ function renderScope(id, allLabel, rows) {
   root.append(toggle, box);
   paintOptions(id, allLabel, choices);
 }
+function indexChoices(choices) {
+  const ids = new Set(choices.map(row => row.id));
+  const children = new Map();
+  choices.forEach(row => {
+    const parent = row.parent_id && ids.has(row.parent_id) ? row.parent_id : "";
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(row);
+  });
+  children.forEach(list => list.sort((a, b) => a.name.localeCompare(b.name, "zh")));
+  return children;
+}
+function togglePicked(id, choices, rowId, allLabel) {
+  const chosen = new Set(pickerState[id]);
+  if (chosen.has(rowId)) chosen.delete(rowId);
+  else chosen.add(rowId);
+  pickerState[id] = choices.map(item => item.id).filter(item => chosen.has(item));
+  paintOptions(id, allLabel, choices);
+}
+function paintBranch(id, allLabel, choices, options, needle, children, parent, depth) {
+  (children.get(parent) || []).forEach(row => {
+    const kids = children.get(row.id) || [];
+    const forced = Boolean(needle);
+    const open = forced || (pickerOpen[id] && pickerOpen[id].has(row.id));
+    const line = el("div", "tree-row");
+    line.style.paddingLeft = (depth * 14) + "px";
+    if (kids.length && !forced) {
+      line.append(button(open ? "▾" : "▸", "twist", () => {
+        if (pickerOpen[id].has(row.id)) pickerOpen[id].delete(row.id);
+        else pickerOpen[id].add(row.id);
+        paintOptions(id, allLabel, choices);
+      }));
+    } else line.append(el("span", "twist spacer", "▸"));
+    line.append(scopeOption(row.id, pickerState[id].includes(row.id), row.name, () => togglePicked(id, choices, row.id, allLabel)));
+    options.append(line);
+    if (kids.length && open) paintBranch(id, allLabel, choices, options, needle, children, row.id, depth + 1);
+  });
+}
 function paintOptions(id, allLabel, choices) {
   const root = document.getElementById(id);
   const options = root.querySelector(".picker-options");
   const needle = root.querySelector(".picker-query").value.trim().toLowerCase();
-  const visible = choices.filter(row => !needle || (row.name + " " + row.id).toLowerCase().includes(needle));
   options.replaceChildren();
   options.append(scopeOption("*", pickerState[id].length === 0, allLabel, () => {
     pickerState[id] = [];
     paintOptions(id, allLabel, choices);
   }));
-  let group = null;
-  const grouped = visible.slice().sort((left, right) => {
-    const leftOrder = left.group ? CONTINENTS.indexOf(left.group) : 99;
-    const rightOrder = right.group ? CONTINENTS.indexOf(right.group) : 99;
-    const order = (leftOrder < 0 ? 99 : leftOrder) - (rightOrder < 0 ? 99 : rightOrder);
-    if (order) return order;
-    return left.name.localeCompare(right.name, "zh");
-  });
-  grouped.forEach(row => {
-    if (row.group && row.group !== group) {
-      group = row.group;
-      options.append(el("div", "picker-group", group));
+  if (id === "goal-topics" || id === "goal-places") {
+    const pool = !needle ? choices : choices.filter(row => {
+      if ((row.name + " " + row.id).toLowerCase().includes(needle)) return true;
+      let parent = choices.find(item => item.id === row.parent_id);
+      const seen = new Set();
+      while (parent && !seen.has(parent.id)) {
+        seen.add(parent.id);
+        if ((parent.name + " " + parent.id).toLowerCase().includes(needle)) return true;
+        parent = choices.find(item => item.id === parent.parent_id);
+      }
+      return false;
+    });
+    if (id === "goal-places") {
+      const groups = [];
+      pool.forEach(row => {
+        const name = row.group || "未归类";
+        if (!groups.includes(name)) groups.push(name);
+      });
+      groups.sort((a, b) => {
+        const left = CONTINENTS.indexOf(a);
+        const right = CONTINENTS.indexOf(b);
+        return (left < 0 ? 99 : left) - (right < 0 ? 99 : right);
+      });
+      groups.forEach(name => {
+        options.append(el("div", "picker-group", name));
+        const subset = pool.filter(row => (row.group || "未归类") === name);
+        const children = indexChoices(subset);
+        if (!pickerReady[id + name]) {
+          (children.get("") || []).forEach(row => {
+            if ((children.get(row.id) || []).length) pickerOpen[id].add(row.id);
+          });
+          pickerReady[id + name] = true;
+        }
+        paintBranch(id, allLabel, choices, options, needle, children, "", 0);
+      });
+    } else {
+      const children = indexChoices(pool);
+      if (!pickerReady[id]) {
+        (children.get("") || []).forEach(row => {
+          if ((children.get(row.id) || []).length) pickerOpen[id].add(row.id);
+        });
+        pickerReady[id] = true;
+      }
+      paintBranch(id, allLabel, choices, options, needle, children, "", 0);
     }
-    options.append(scopeOption(row.id, pickerState[id].includes(row.id), row.name, () => {
-      const chosen = new Set(pickerState[id]);
-      if (chosen.has(row.id)) chosen.delete(row.id);
-      else chosen.add(row.id);
-      pickerState[id] = choices.map(item => item.id).filter(item => chosen.has(item));
-      paintOptions(id, allLabel, choices);
-    }));
-  });
+  } else {
+    const visible = choices.filter(row => !needle || (row.name + " " + row.id).toLowerCase().includes(needle));
+    visible.forEach(row => options.append(scopeOption(row.id, pickerState[id].includes(row.id), row.name, () => togglePicked(id, choices, row.id, allLabel))));
+  }
   root.querySelector(".picker-toggle").textContent = pickerSummary(pickerState[id], allLabel, choices);
 }
 function scopeOption(value, checked, text, onClick) {
@@ -1555,6 +1935,37 @@ function moveChain(id, index, step) {
   chainState[id] = names;
   renderChain(id);
 }
+function topicTops(ids) {
+  if (!ids.length) return "全部主题";
+  const chosen = new Set(ids);
+  return ids.filter(id => {
+    const row = indicators.find(item => item.id === id);
+    return !row || !row.parent_id || !chosen.has(row.parent_id);
+  }).map(indicatorName).join("、");
+}
+function indicatorName(id) {
+  const found = indicators.find(item => item.id === id);
+  return found ? found.name : id;
+}
+function chainText(goal) {
+  const names = modelNames(goal.score_model);
+  if (!names.length) return "评分按订阅顺序";
+  if (names.length === 1) return "评分先 " + names[0];
+  return "评分先 " + names[0] + "，失败再 " + names.slice(1).join("，再 ");
+}
+function goalSummary(goal) {
+  const source = (goal.feed_ids || []).length ? (goal.feed_ids || []).map(feedName).join("、") : "全部启用源";
+  const places = (goal.place_ids || []).length ? (goal.place_ids || []).map(indicatorName).join("、") : "全球";
+  return ["源 " + source, "地点 " + places, "主题 " + topicTops(goal.topic_ids || []), chainText(goal), goal.read_with_model ? "只读新稿" : "模型关"].join(" · ");
+}
+async function commitGoalEnabled(goal, enabled, confirmAll) {
+  const path = enabled ? "/api/goals/enable" : "/api/goals/disable";
+  const payload = {id: goal.id};
+  if (confirmAll) payload.confirm_all_feeds = true;
+  await api(path, payload);
+  goalConfirm = "";
+  applyBoard(await readState());
+}
 function renderGoals() {
   const root = document.getElementById("goals");
   root.replaceChildren();
@@ -1564,45 +1975,69 @@ function renderGoals() {
     return;
   }
   goals.forEach(goal => {
+    if (goalConfirm === "delete:" + goal.id || goalConfirm === "enable:" + goal.id) {
+      root.append(goalConfirmRow(goal));
+      return;
+    }
     const row = el("div", "row");
     const body = el("div", "row-body");
-    body.append(el("strong", "", goal.name), el("span", "muted", goal.enabled ? "启用" : "停用"));
-    body.append(el("span", "muted", goal.read_with_model ? "模型开" : "模型关"));
+    const names = [goal.name, goal.name_en].filter(Boolean).join(" / ");
+    body.append(el("strong", "", names || goal.id), el("span", "muted", goal.enabled ? "启用" : "停用"));
+    body.append(el("div", "summary muted", goalSummary(goal)));
     const actions = el("div", "actions");
     actions.append(
       button("编辑", "", () => openGoal(goal)),
-      button(goal.enabled ? "停用" : "启用", "", async () => {
-        const path = goal.enabled ? "/api/goals/disable" : "/api/goals/enable";
-        const payload = {id: goal.id};
+      button(goal.enabled ? "停用" : "启用", "", () => {
         if (!goal.enabled && !(goal.feed_ids || []).length) {
-          if (!confirm(allFeedsWarning())) return;
-          payload.confirm_all_feeds = true;
+          goalConfirm = "enable:" + goal.id;
+          renderGoals();
+          return;
         }
-        try {
-          await api(path, payload);
-          applyBoard(await readState());
-        } catch (error) {
-          note(document.getElementById("goal-note"), error.message, true);
-        }
+        commitGoalEnabled(goal, !goal.enabled, false).catch(error => note(document.getElementById("goal-note"), error.message, true));
       })
     );
     if (goal.id !== "default") {
-      actions.append(button("删除", "danger", async () => {
-        try {
-          await api("/api/goals/delete", {id: goal.id});
-          applyBoard(await readState());
-        } catch (error) {
-          note(document.getElementById("goal-note"), error.message, true);
-        }
+      actions.append(button("删除", "danger", () => {
+        goalConfirm = "delete:" + goal.id;
+        renderGoals();
       }));
     }
     row.append(body, actions);
     root.append(row);
   });
 }
+function goalConfirmRow(goal) {
+  const removing = goalConfirm === "delete:" + goal.id;
+  const row = el("div", "feed confirm");
+  const count = feeds.filter(feed => feed.enabled).length;
+  row.append(el("p", "", removing
+    ? "删除「" + (goal.name || goal.id) + "」？已经入库的新闻仍保留。"
+    : "源名单为空，启用后每一轮会抓全部 " + count + " 个启用源，打开模型的任务还会消耗额度。确定继续吗？"));
+  const actions = el("div", "actions");
+  actions.append(
+    button(removing ? "确认删除" : "确认启用", "warn", () => {
+      const job = removing
+        ? api("/api/goals/delete", {id: goal.id}).then(() => { goalConfirm = ""; return readState(); }).then(applyBoard)
+        : commitGoalEnabled(goal, true, true);
+      job.catch(error => note(document.getElementById("goal-note"), error.message, true));
+    }),
+    button("取消", "", () => { goalConfirm = ""; renderGoals(); })
+  );
+  row.append(actions);
+  return row;
+}
 function allFeedsWarning() {
   const count = feeds.filter(feed => feed.enabled).length;
   return "源名单为空，启用后每一轮会抓全部 " + count + " 个启用源，打开模型的任务还会消耗额度。确定继续吗？";
+}
+function showGoalStep(step) {
+  goalStep = step || "scope";
+  document.querySelectorAll("#goal-dialog [data-step]").forEach(node => {
+    node.hidden = node.dataset.step !== goalStep;
+  });
+  document.querySelectorAll("#goal-steps [data-goal-step]").forEach(node => {
+    node.classList.toggle("on", node.dataset.goalStep === goalStep);
+  });
 }
 async function openGoal(goal) {
   const goalId = goal ? goal.id : "";
@@ -1616,6 +2051,7 @@ async function openGoal(goal) {
   goalDialogId = current ? current.id : "";
   document.getElementById("goal-dialog-title").textContent = current ? "编辑目标任务" : "新建目标任务";
   document.getElementById("goal-name").value = current ? current.name : "";
+  document.getElementById("goal-name-en").value = current && current.name_en ? current.name_en : "";
   pickerState["goal-feeds"] = current ? current.feed_ids.slice() : [];
   pickerState["goal-places"] = current ? current.place_ids.slice() : [];
   pickerState["goal-topics"] = current ? current.topic_ids.slice() : [];
@@ -1636,6 +2072,8 @@ async function openGoal(goal) {
   document.getElementById("goal-enabled").checked = current ? !!current.enabled : true;
   document.getElementById("goal-save").textContent = current ? "保存" : "添加";
   note(document.getElementById("goal-dialog-note"), "");
+  showGoalStep("scope");
+  goalSaveConfirmed = false;
   document.getElementById("goal-dialog").showModal();
 }
 document.getElementById("goal-form").addEventListener("submit", event => event.preventDefault());
@@ -1644,6 +2082,7 @@ document.getElementById("goal-cancel").onclick = () => document.getElementById("
 document.getElementById("goal-save").onclick = async () => {
   const payload = {
     name: document.getElementById("goal-name").value.trim(),
+    name_en: document.getElementById("goal-name-en").value.trim(),
     enabled: document.getElementById("goal-enabled").checked,
     feed_ids: pickerState["goal-feeds"].slice(),
     place_ids: pickerState["goal-places"].slice(),
@@ -1657,10 +2096,15 @@ document.getElementById("goal-save").onclick = async () => {
     read_with_model: document.getElementById("goal-read-model").checked
   };
   if (goalDialogId) payload.id = goalDialogId;
-  if (payload.enabled && !payload.feed_ids.length) {
-    if (!confirm(allFeedsWarning())) return;
-    payload.confirm_all_feeds = true;
+  if (payload.enabled && !payload.feed_ids.length && !goalSaveConfirmed) {
+    note(document.getElementById("goal-dialog-note"), allFeedsWarning(), true);
+    document.getElementById("goal-save").textContent = "确认保存";
+    goalSaveConfirmed = true;
+    showGoalStep("switch");
+    return;
   }
+  goalSaveConfirmed = false;
+  payload.confirm_all_feeds = payload.enabled && !payload.feed_ids.length;
   try {
     await api(goalDialogId ? "/api/goals/update" : "/api/goals", payload);
     document.getElementById("goal-dialog").close();
@@ -1671,8 +2115,147 @@ document.getElementById("goal-save").onclick = async () => {
 };
 const CONTINENTS = ["亚洲", "欧洲", "非洲", "北美洲", "南美洲", "大洋洲", "未归类"];
 function indicatorMatches(item, query) {
-  if (!query) return true;
-  return (item.name + " " + item.id + " " + (item.continent || "")).toLowerCase().includes(query);
+  if (!query) return item.status !== "retired" || showRetired;
+  const terms = (item.terms || []).join(" ");
+  return (item.name + " " + item.id + " " + (item.continent || "") + " " + terms).toLowerCase().includes(query);
+}
+function oneLine(text) {
+  const line = String(text || "").split("\n")[0].trim();
+  if (!line) return "";
+  return line.length > 42 ? line.slice(0, 42) + "…" : line;
+}
+function ancestorIds(item) {
+  const found = new Set();
+  let current = item;
+  const seen = new Set();
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    found.add(current.id);
+    current = indicators.find(row => row.id === current.parent_id);
+  }
+  return found;
+}
+function usedByText(item) {
+  const key = item.vocabulary === "topic" ? "topic_ids" : "place_ids";
+  const ancestors = ancestorIds(item);
+  const explicit = [];
+  const open = [];
+  goals.forEach(goal => {
+    const ids = goal[key] || [];
+    if (!ids.length) open.push(goal.name || goal.id);
+    else if (ids.some(id => ancestors.has(id))) explicit.push(goal.name || goal.id);
+  });
+  const parts = [];
+  if (explicit.length) parts.push("用于 " + explicit.join("、"));
+  if (open.length) parts.push("未限定的目标 " + open.join("、"));
+  return parts.join("；");
+}
+function indicatorPath(item) {
+  const names = [];
+  const seen = new Set();
+  let current = item;
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    names.unshift(current.name);
+    current = indicators.find(row => row.id === current.parent_id);
+  }
+  return names.join(" / ");
+}
+function indicatorNode(item, depth) {
+  const wrap = el("div", "tree-row" + (selectedIndicator === item.id ? " on" : ""));
+  wrap.style.paddingLeft = (depth * 16) + "px";
+  const kids = (item._kids || []);
+  const openSet = indicatorVocabulary === "topic" ? topicOpen : placeOpen;
+  if (kids.length) {
+    wrap.append(button(openSet.has(item.id) ? "▾" : "▸", "twist", (event) => {
+      event.stopPropagation();
+      if (openSet.has(item.id)) openSet.delete(item.id);
+      else openSet.add(item.id);
+      renderIndicators();
+    }));
+  } else wrap.append(el("span", "twist spacer", "▸"));
+  const open = button("", item.status === "retired" ? "indicator retired" : "indicator", () => openIndicator(item));
+  open.setAttribute("aria-label", "编辑 " + item.name);
+  const title = el("span", "indicator-title");
+  title.append(el("strong", "", item.name), el("span", "code", item.id));
+  if (item.status === "retired") title.append(el("span", "pill off", "停用"));
+  open.append(title);
+  const line = oneLine(item.definition);
+  if (indicatorVocabulary === "topic" && line) open.append(el("span", "muted definition", line));
+  wrap.append(open);
+  return wrap;
+}
+function forest(rows) {
+  const ids = new Set(rows.map(row => row.id));
+  const children = new Map();
+  rows.forEach(row => {
+    const parent = row.parent_id && ids.has(row.parent_id) ? row.parent_id : "";
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(row);
+  });
+  children.forEach(list => list.sort((a, b) => a.name.localeCompare(b.name, "zh")));
+  return children;
+}
+function appendForest(grid, children, parent, depth, openSet) {
+  (children.get(parent) || []).forEach(item => {
+    const kids = children.get(item.id) || [];
+    item._kids = kids;
+    grid.append(indicatorNode(item, depth));
+    if (kids.length && openSet.has(item.id)) appendForest(grid, children, item.id, depth + 1, openSet);
+  });
+}
+function renderIndicators() {
+  const root = document.getElementById("indicators");
+  const pane = document.getElementById("indicator-pane");
+  if (!root || !pane) return;
+  const query = (document.getElementById("indicator-query").value || "").trim().toLowerCase();
+  const topicMode = indicatorVocabulary === "topic";
+  pane.classList.toggle("with-inspector", topicMode);
+  document.getElementById("indicator-inspector").hidden = !topicMode;
+  let rows = indicators.filter(item => item.vocabulary === indicatorVocabulary);
+  if (query) {
+    const matched = new Set();
+    rows.forEach(item => {
+      if (!indicatorMatches(item, query)) return;
+      ancestorIds(item).forEach(id => matched.add(id));
+    });
+    rows = rows.filter(item => matched.has(item.id) && (showRetired || item.status !== "retired" || indicatorMatches(item, query)));
+    rows.forEach(item => ancestorIds(item).forEach(id => (topicMode ? topicOpen : placeOpen).add(id)));
+  } else if (!showRetired) {
+    rows = rows.filter(item => item.status !== "retired");
+  }
+  document.getElementById("indicator-count").textContent = rows.length + " 条";
+  root.replaceChildren();
+  if (!rows.length) {
+    root.append(el("p", "muted empty", "没有匹配的指标。"));
+    return;
+  }
+  if (!topicMode) {
+    const board = el("div", "place-board");
+    groupPlaces(rows).forEach(([label, items]) => {
+      const block = el("div", "group");
+      if (label) block.append(el("h3", "group-label", label));
+      const grid = el("div", "group-items");
+      const children = forest(items);
+      if (!placeOpenReady) {
+        (children.get("") || []).forEach(item => { if ((children.get(item.id) || []).length) placeOpen.add(item.id); });
+      }
+      appendForest(grid, children, "", 0, placeOpen);
+      block.append(grid);
+      board.append(block);
+    });
+    placeOpenReady = true;
+    root.append(board);
+    return;
+  }
+  const children = forest(rows);
+  if (!topicOpenReady) {
+    (children.get("") || []).forEach(item => { if ((children.get(item.id) || []).length) topicOpen.add(item.id); });
+    topicOpenReady = true;
+  }
+  const grid = el("div", "topic-tree");
+  appendForest(grid, children, "", 0, topicOpen);
+  root.append(grid);
 }
 function groupPlaces(rows) {
   const buckets = new Map();
@@ -1687,37 +2270,6 @@ function groupPlaces(rows) {
   });
   ordered.forEach(([, items]) => items.sort((a, b) => a.name.localeCompare(b.name, "zh")));
   return ordered;
-}
-function indicatorRow(item) {
-  const open = button("", item.status === "retired" ? "indicator retired" : "indicator", () => openIndicator(item));
-  open.setAttribute("aria-label", "编辑 " + item.name);
-  const title = el("span", "indicator-title");
-  title.append(el("strong", "", item.name), el("span", "code", item.id));
-  if (item.status === "retired") title.append(el("span", "pill off", "停用"));
-  open.append(title);
-  if (indicatorVocabulary === "topic" && item.definition) open.append(el("span", "muted definition", item.definition));
-  return open;
-}
-function renderIndicators() {
-  const root = document.getElementById("indicators");
-  if (!root) return;
-  const query = (document.getElementById("indicator-query").value || "").trim().toLowerCase();
-  const rows = indicators.filter(item => item.vocabulary === indicatorVocabulary && indicatorMatches(item, query));
-  document.getElementById("indicator-count").textContent = rows.length + " 条";
-  root.replaceChildren();
-  if (!rows.length) {
-    root.append(el("p", "muted empty", "没有匹配的指标。"));
-    return;
-  }
-  const groups = indicatorVocabulary === "place" ? groupPlaces(rows) : [["", rows]];
-  groups.forEach(([label, items]) => {
-    const block = el("div", "group");
-    if (label) block.append(el("h3", "group-label", label));
-    const grid = el("div", indicatorVocabulary === "place" ? "group-items" : "group-items single");
-    items.forEach(item => grid.append(indicatorRow(item)));
-    block.append(grid);
-    root.append(block);
-  });
 }
 function openIndicator(item) {
   document.getElementById("indicator-dialog-title").textContent = item ? "编辑指标" : "新建指标";
@@ -1741,7 +2293,7 @@ function openIndicator(item) {
   indicators.filter(row => row.vocabulary === vocabulary && (!item || row.id !== item.id)).forEach(row => {
     const option = document.createElement("option");
     option.value = row.id;
-    option.textContent = row.name;
+    option.textContent = indicatorPath(row);
     parent.append(option);
   });
   parent.value = item && item.parent_id ? item.parent_id : "";
@@ -1751,14 +2303,38 @@ function openIndicator(item) {
     if (!item) return;
     try {
       await api("/api/indicators/delete", {id: item.id});
-      document.getElementById("indicator-dialog").close();
+      const dialog = document.getElementById("indicator-dialog");
+      if (dialog.open) dialog.close();
+      else {
+        document.getElementById("indicator-form").hidden = true;
+        document.getElementById("inspector-empty").hidden = false;
+        selectedIndicator = "";
+      }
       applyBoard(await readState());
     } catch (error) {
       note(document.getElementById("indicator-dialog-note"), error.message, true);
     }
   };
   note(document.getElementById("indicator-dialog-note"), "");
-  document.getElementById("indicator-dialog").showModal();
+  document.getElementById("indicator-used").textContent = item ? usedByText(item) : "";
+  selectedIndicator = item ? item.id : "";
+  mountIndicatorForm(document.getElementById("indicator-vocabulary").value !== "topic");
+  if (document.getElementById("indicator-vocabulary").value === "topic") renderIndicators();
+}
+function mountIndicatorForm(useDialog) {
+  const form = document.getElementById("indicator-form");
+  const dialog = document.getElementById("indicator-dialog");
+  const empty = document.getElementById("inspector-empty");
+  if (useDialog) {
+    dialog.append(form);
+    form.hidden = false;
+    dialog.showModal();
+    return;
+  }
+  if (dialog.open) dialog.close();
+  empty.hidden = true;
+  document.getElementById("indicator-inspector").append(form);
+  form.hidden = false;
 }
 document.getElementById("indicator-vocabulary").onchange = () => syncTermField();
 function syncTermField() {
@@ -1766,7 +2342,17 @@ function syncTermField() {
   document.getElementById("indicator-terms-wrap").hidden = !topic;
 }
 document.getElementById("new-indicator").onclick = () => openIndicator(null);
-document.getElementById("indicator-cancel").onclick = () => document.getElementById("indicator-dialog").close();
+document.getElementById("indicator-cancel").onclick = () => {
+  const dialog = document.getElementById("indicator-dialog");
+  if (dialog.open) {
+    dialog.close();
+    return;
+  }
+  document.getElementById("indicator-form").hidden = true;
+  document.getElementById("inspector-empty").hidden = false;
+  selectedIndicator = "";
+  renderIndicators();
+};
 document.getElementById("indicator-query").oninput = () => renderIndicators();
 document.querySelectorAll("#indicator-tabs [data-vocabulary]").forEach(tab => {
   tab.onclick = () => {
@@ -1790,12 +2376,27 @@ document.getElementById("indicator-save").onclick = async () => {
   };
   try {
     await api("/api/indicators", payload);
-    document.getElementById("indicator-dialog").close();
+    const dialog = document.getElementById("indicator-dialog");
+    if (dialog.open) dialog.close();
     applyBoard(await readState());
   } catch (error) {
     note(document.getElementById("indicator-dialog-note"), error.message, true);
   }
 };
+["feed-query"].forEach(id => {
+  document.getElementById(id).addEventListener("input", () => renderFeeds());
+});
+["feed-health", "feed-enabled", "feed-goal"].forEach(id => {
+  document.getElementById(id).addEventListener("change", () => renderFeeds());
+});
+document.querySelectorAll("#goal-steps [data-goal-step]").forEach(node => {
+  node.addEventListener("click", () => showGoalStep(node.dataset.goalStep));
+});
+document.getElementById("indicator-retired").addEventListener("change", event => {
+  showRetired = event.target.checked;
+  renderIndicators();
+});
+showGoalStep("scope");
 </script>
 </body>
 </html>

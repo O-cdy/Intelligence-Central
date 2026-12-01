@@ -9,7 +9,7 @@
 - 时间存 UTC，格式 `YYYY-MM-DDTHH:MM:SSZ`。页面上的北京时间由界面换算，不入库。配置里的 `Asia/Shanghai` 就是北京时间。
 - 布尔值用整数，0 为否，1 为是。
 - 主键为整数时由数据库自增。源的主键用稳定的文本 id。
-- 当前结构版本写入 `schema_meta.version`，现在是第 8 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的译文、分数和标签。第 5 版打开时，用 RSS 标题对名录重写每条 `country_code`：唯一命中写成该代码，否则写成 `UN`。不调用模型，不改译文、分数和标签。第 6 版给任务加上 `read_with_model`，已有任务写成关闭；给主题加上命中词，空着的才写入 `data/topic-terms.json`；给解读加上 `tag_source`。已经成功的解读标成 `model`，不改译文、分数和标签。还没有成功解析的稿子按标题写一条 `rule` 阅读。然后写成第 6 版。第 7 版给共用解析和任务解读加上可空的 `title_en`、`summary_en`。已经成功的解读不重算，缺英文的稿子留空，等以后的新稿在任务打开模型时再写。不改已有译文、分数、标签和模型开关。然后写成第 7 版。第 8 版给 `items` 加上可空的 `source_updated_at`。已有的 `published_at` 保持原值，不从标题、链接或首次入库时间回填。来源没给更新时间的行留空，等下一次轮询再写。然后写成第 8 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
+- 当前结构版本写入 `schema_meta.version`，现在是第 14 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的译文、分数和标签。第 5 版打开时，用 RSS 标题对名录重写每条 `country_code`：唯一命中写成该代码，否则写成 `UN`。不调用模型，不改译文、分数和标签。第 6 版给任务加上 `read_with_model`，已有任务写成关闭；给主题加上命中词，空着的才写入 `data/topic-terms.json`；给解读加上 `tag_source`。已经成功的解读标成 `model`，不改译文、分数和标签。还没有成功解析的稿子按标题写一条 `rule` 阅读。然后写成第 6 版。第 7 版给共用解析和任务解读加上可空的 `title_en`、`summary_en`。已经成功的解读不重算，缺英文的稿子留空，等以后的新稿在任务打开模型时再写。不改已有译文、分数、标签和模型开关。然后写成第 7 版。第 8 版给 `items` 加上可空的 `source_updated_at`。已有的 `published_at` 保持原值，不从标题、链接或首次入库时间回填。来源没给更新时间的行留空，等下一次轮询再写。然后写成第 8 版。第 9 版给 `analyses` 加上 `body_zh`，并建立 `outlet_sends`。已有译文、分数和标签不改，全文中文留空。当时打算等达到 3 分再写；现行轮询不写这一列。然后写成第 9 版。第 10 版按 `data/ai-topics.json` 写入 AI 三级主题，并停用原来的「模型」。AI 任务的主题范围改成这棵树的根。已有 AI 阅读按标题重打标签，命中下级时带上上级；不调用模型，不改译文和分数。然后写成第 10 版。第 11 版给任务加上英文名称 `name_en`。中文名仍是 `name`。英文名为空、且中文名是「默认任务」「AI 行业新闻」或「储能」时，写入一份人工英文名；其它任务留空。已经填写的英文名不覆盖。不调用模型，不改译文、分数和标签。然后写成第 11 版。第 12 版给 `analyses` 加上 `brief_grade`。空串表示没有导语或要点，`lede` 是译过的来源导语，`body` 是用正文写成的要点。已有译文不改写，不调用模型，不改分数和标签。然后写成第 12 版。第 13 版把 `goal_readings.score` 和 `analyses.score` 里 1 到 5 的分数乘以 20，已经大于 5 的不乘，空分不动。同时用 `data/ai-goal.json` 和 `data/pilot-goal.json` 覆盖 AI 与储能的评分提示词。不调用模型，不改译文和主题。第 14 版把 `goal_reading_tags` 改名为 `goal_reading_topics`，`tag_id` 改名为 `topic_id`，`tag_source` 改名为 `topic_source`。`item_tags` 里若有指标表找不到的编号，升级中止，旧表保留。对得上的关联补进阅读。然后删除 `tags` 和 `item_tags`。AI 主题的显示名按 `data/ai-topics.json` 写一次。任务加上 `qualify_terms`。停用的光储任务和它的 11 个主题在这一次写入。然后写成第 14 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
 
 ## schema_meta
 
@@ -42,7 +42,7 @@
 | summary | TEXT | 可空 | RSS 摘要 |
 | published_at | TEXT | 可空 | 首次记到的发布时间，UTC。RSS 的 `pubDate` 或 Atom 的 `published`。后来的轮询不再改它。来源没给就空着，不用更新时间去填 |
 | source_updated_at | TEXT | 可空 | 来源给出的最后更新时间，UTC。Atom 的 `updated`，或 RSS 条目上的 `updated` / `modified`。有新值才改。没有就空 |
-| body_status | TEXT | 非空 | `ok` 正文已提取；`partial` 正文失败，已改用摘要；`missing` 尚未抓取 |
+| body_status | TEXT | 非空 | `ok` 正文已提取；`partial` 正文没取到，要点不写，打分可改用摘要；`missing` 尚未抓取 |
 | body_text | TEXT | 可空 | 提取出的正文。失败时为空 |
 | first_seen_at | TEXT | 非空 | 首次入库时间。不是来源的发布时间 |
 | updated_at | TEXT | 非空 | 我们写入这一行的时间。不是来源的更新时间 |
@@ -58,7 +58,7 @@
 
 ## analyses
 
-一篇新闻共用的地点和译文。每个 `item_id` 至多一行。标题和要点成功之后不再覆盖，也不按目标任务各存一份。分数和标签不写在这里。`score` 和 `reason` 是旧的整包解读留下的，阅读页不再读它们。
+一篇新闻共用的地点和译文。每个 `item_id` 至多一行。要点写成之后不再覆盖。译过的导语可以在正文取到后替换一次。不按目标任务各存一份。分数和标签不写在这里。`score` 和 `reason` 是旧的整包解读留下的，阅读页不再读它们。
 
 | 列 | 类型 | 约束 | 含义 |
 |---|---|---|---|
@@ -67,8 +67,10 @@
 | country_code | TEXT | 可空 | 两位国家代码、`EU` 或 `UN`。只来自标题名录的唯一命中，确定不了是 `UN`。模型不写这一列。一篇新闻只存一份 |
 | title_zh | TEXT | 可空 | 中文标题。仅 `ok` 时必填 |
 | title_en | TEXT | 可空 | 英文标题。新的成功结果必填。旧的成功结果可以留空 |
-| summary_zh | TEXT | 可空 | 中文要点速览。仅 `ok` 时必填 |
-| summary_en | TEXT | 可空 | 英文要点。新的成功结果必填。旧的成功结果可以留空 |
+| summary_zh | TEXT | 可空 | 中文导语或要点。只翻译标题时留空 |
+| summary_en | TEXT | 可空 | 英文导语或要点。只翻译标题时留空。旧的成功结果可以留空 |
+| brief_grade | TEXT | 非空，默认空串 | `lede` 是来源导语的译文，`body` 是正文写成的要点。空串表示没有这段文字 |
+| body_zh | TEXT | 非空，默认空串 | 共用的全文中文。已有内容保留。当前轮询不再写入。不放分数 |
 | score | INTEGER | 可空 | 旧解读留下的分数。新的译文不再写入。任务分数见 `goal_readings` |
 | reason | TEXT | 可空 | 旧解读留下的理由。新的译文不再写入 |
 | storage_positive | INTEGER | 可空 | 旧解析留下的布尔标记。新的成功结果不再写入。看板上的名称仍来自 `board.flag` |
@@ -124,33 +126,11 @@
 
 密钥、网页原始 HTML 和 RSS 原文不入库。日志文件也不写入这个库。目标任务的评分提示词存在 `goals`。翻译和要点字段仍在表里，轮询不读。地方的中文名、大洲和坐标存在 `indicators`，出厂文件只在第一次写入时种入。
 
-## tags
-
-一条事件标签。种子是极端天气、战争、地缘政治、停电。编号稳定。打开已有库时用 `INSERT OR IGNORE`，不覆盖已经存在的行。
-
-| 列 | 类型 | 约束 | 含义 |
-|---|---|---|---|
-| id | TEXT | 主键 | 稳定编号，如 `outage` |
-| name | TEXT | 非空 | 看板上的名称 |
-| definition | TEXT | 非空 | 给模型和人看的边界说明 |
-| status | TEXT | 非空 | `active` 或 `retired`。停用的编号不再接受新的解析 |
-| vocab_version | INTEGER | 非空 | 这条标签所属的词表版本。当前种子是 1 |
-
-## item_tags
-
-一条新闻打中的标签。只在新的成功解析里写入。升级不给旧新闻补行。已经成功的解析被跳过，因此日常轮询也不会改这些行。
-
-| 列 | 类型 | 约束 | 含义 |
-|---|---|---|---|
-| item_id | INTEGER | 主键之一，参照 items.id | 新闻 |
-| tag_id | TEXT | 主键之一，参照 tags.id | 标签编号 |
-| vocab_version | INTEGER | 非空 | 打标时的词表版本 |
-
-`attributes` 仍是一层扩展字段，不是这套标签库。`tags` 和 `item_tags` 是旧的共用打标留下的，阅读页不再读它们。标题和要点见 `analyses`。标签和分数见当前目标任务的 `goal_readings`。
+`tags` 和 `item_tags` 在第 14 版删除。四个事件主题在 `indicators` 里，阅读上的主题在 `goal_reading_topics`。`attributes` 仍是一层扩展字段。标题和要点见 `analyses`。主题和分数见当前目标任务的 `goal_readings`。
 
 ## indicators
 
-一条标签指标。两套词表分开存：`place` 是地方，`topic` 是主题。编号稳定。第一次打开时，把 `data/countries.json` 写成地方，并补上 `EU` / 欧盟。四个事件标签写成主题，上级先空着。已有行用 `INSERT OR IGNORE`，出厂文件不再覆盖。`UN` 不是指标，仍表示未知地点。
+一条指标。两套词表分开存：`place` 是地方，`topic` 是主题。编号稳定。第一次打开时，把 `data/countries.json` 写成地方，并补上 `EU` / 欧盟。四个事件标签写成主题，上级先空着。已有行用 `INSERT OR IGNORE`，出厂文件不再覆盖。第 10 版另写 AI 三级主题，这一次会覆盖这些 AI 编号的名称、上级和命中词；之后打开不再覆盖。`UN` 不是指标，仍表示未知地点。
 
 | 列 | 类型 | 约束 | 含义 |
 |---|---|---|---|
@@ -175,7 +155,8 @@
 | 列 | 类型 | 约束 | 含义 |
 |---|---|---|---|
 | id | TEXT | 主键 | 稳定编号。升级写入的是 `default` |
-| name | TEXT | 非空 | 名称。升级写入的是「默认任务」 |
+| name | TEXT | 非空，可为空串 | 中文名称。留空时阅读页的中文界面用 `name_en`。升级写入的是「默认任务」 |
+| name_en | TEXT | 非空，可为空串 | 英文名称。阅读页的英文界面用它。留空时用 `name`。不由模型翻译 |
 | enabled | INTEGER | 非空，默认 1 | 0 时不参与这一轮的源并集，也不做解读 |
 | feed_ids | TEXT | 非空 | JSON 数组。空数组是「全部」，含以后新增的启用源 |
 | place_ids | TEXT | 非空 | JSON 数组。空数组是「全球」。否则地点必须落在所选指标或其下级 |
@@ -185,14 +166,19 @@
 | brief_model | TEXT | 非空，可为空串 | 同上 |
 | brief_prompt | TEXT | 非空，可为空串 | 同上 |
 | score_model | TEXT | 非空，可为空串 | 评分模型。一个编号，或按顺序排列的 JSON 数组。空着则沿用订阅顺序 |
-| score_prompt | TEXT | 非空，可为空串 | 评分提示词。分值仍是 1 到 5，尺度写在这段提示词里 |
+| score_prompt | TEXT | 非空，可为空串 | 评分提示词。分值是 1 到 100，尺度写在这段提示词里 |
 | read_with_model | INTEGER | 非空，默认 0 | 1 时才用模型阅读之后的新稿。已有任务升级时写成 0 |
+| qualify_terms | TEXT | 非空，默认 `[]` | 入库词的 JSON 数组。空数组表示不设门。光储用它挡住未命中的新稿 |
 
-`default` 不能删除。译文和要点按出厂提示词一条新闻只请求一次，写进 `analyses`。评分按这个任务自己的提示词再请求一次，写进 `goal_readings`。任务指定了评分模型时，当前这个失败就换下一个。
+`default` 不能删除。先按这个任务自己的提示词评分，写进 `goal_readings`。打出分数之后，中英标题按出厂提示词请求一次，写进 `analyses`。订阅里的长文够长且不像菜单，就当作正文并写成要点。只有导语时，把导语译成中文和英文，`brief_grade` 写成 `lede`，页面标明这是导语。导语和正文都没有时只留下标题，要点留空。后来取到正文时，把导语换成要点，只换一次，`brief_grade` 写成 `body`。已经有分数、还要写标题、导语或这次替换的，挤在该源本轮剩下的额度里补，不重新打分。不再请求全文。已有 `body_zh` 保留。任务指定了评分模型时，当前这个失败就换下一个。
+
+## outlet_sends
+
+已经从这个出口送出的条目。每个 `(goal_id, item_id)` 至多一行。只记录发送成功的时刻，不另存一份稿。
 
 ## goal_readings
 
-一篇新闻在一个目标任务下的分数、理由和标签。每个 `(goal_id, item_id)` 至多一行。这一行已经是 `ok` 时不再覆盖。标题和要点在 `analyses`，不从这一行再抄给别的任务。
+一篇新闻在一个目标任务下的分数、理由和主题。每个 `(goal_id, item_id)` 至多一行。这一行已经是 `ok` 时不再覆盖。标题和要点在 `analyses`，不从这一行再抄给别的任务。
 
 | 列 | 类型 | 约束 | 含义 |
 |---|---|---|---|
@@ -203,21 +189,21 @@
 | title_en | TEXT | 可空 | 旧解读留下的英文标题。新的分数行可以留空 |
 | summary_zh | TEXT | 可空 | 旧解读留下的要点。新的分数行可以留空 |
 | summary_en | TEXT | 可空 | 旧解读留下的英文要点。新的分数行可以留空 |
-| score | INTEGER | 可空 | 1 到 5 |
+| score | INTEGER | 可空 | 1 到 100。空着表示还没打分。第 13 版把原来的 1 到 5 乘了 20 |
 | reason | TEXT | 可空 | 简短理由 |
 | model | TEXT | 非空，可为空串 | 实际用过的模型。分段时用逗号接起来 |
 | error | TEXT | 非空，可为空串 | 失败原因 |
 | analyzed_at | TEXT | 非空 | 写入时间 |
-| tag_source | TEXT | 非空，可为空串 | `rule` 或 `model`。成功的模型阅读是 `model` |
+| topic_source | TEXT | 非空，可为空串 | `rule` 或 `model`。成功的模型阅读是 `model` |
 
-## goal_reading_tags
+## goal_reading_topics
 
-这个目标任务给这篇新闻打上的主题。地点不写在这里。
+这个目标任务给这篇新闻打上的主题。地点不写在这里。第 14 版由 `goal_reading_tags` 改名而来。
 
 | 列 | 类型 | 约束 | 含义 |
 |---|---|---|---|
 | goal_id | TEXT | 主键之一，参照 goal_readings | 目标任务 |
 | item_id | INTEGER | 主键之一，参照 goal_readings | 新闻 |
-| tag_id | TEXT | 主键之一，参照 indicators.id | 主题编号 |
+| topic_id | TEXT | 主键之一，参照 indicators.id | 主题编号 |
 
 战争和地缘政治可以同时出现。钉钉发送记录仍不在这一版。

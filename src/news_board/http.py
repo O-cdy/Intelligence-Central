@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import gzip
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -20,14 +19,17 @@ class _SafeRedirect(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def _decompress(body: bytes, encoding: str) -> bytes:
-    if encoding == "gzip":
-        return gzip.decompress(body)
-    if encoding == "deflate":
-        import zlib
+def _decompress(body: bytes, encoding: str, limit: int) -> bytes:
+    if encoding not in {"gzip", "deflate"}:
+        return body
+    import zlib
 
-        return zlib.decompress(body)
-    return body
+    wbits = 31 if encoding == "gzip" else 15
+    decompressor = zlib.decompressobj(wbits)
+    out = decompressor.decompress(body, limit + 1)
+    if len(out) > limit or not decompressor.eof:
+        raise HttpFailure(f"response exceeds {limit} bytes after decompression")
+    return out
 
 
 def exchange(
@@ -39,6 +41,7 @@ def exchange(
     proxy: str = "",
     data: bytes | None = None,
     opener=None,
+    max_bytes: int = 10_000_000,
 ) -> tuple[int, bytes]:
     if urlsplit(url).scheme.lower() not in {"http", "https"}:
         raise HttpFailure(f"unsupported URL scheme: {url}")
@@ -48,10 +51,13 @@ def exchange(
         opener = urllib.request.build_opener(_SafeRedirect(), *handlers)
     try:
         with opener.open(request, timeout=timeout) as response:
+            raw = response.read(max_bytes + 1)
+            if len(raw) > max_bytes:
+                raise HttpFailure(f"response exceeds {max_bytes} bytes")
             encoding = response.headers.get("Content-Encoding", "").lower()
-            return response.status, _decompress(response.read(), encoding)
+            return response.status, _decompress(raw, encoding, max_bytes)
     except urllib.error.HTTPError as exc:
-        body = exc.read() if exc.fp is not None else b""
+        body = exc.read(max_bytes + 1)[:max_bytes] if exc.fp is not None else b""
         return exc.code, body
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc

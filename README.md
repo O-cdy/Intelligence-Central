@@ -1,13 +1,13 @@
-# News Central
+# Global News Central
 
-内部使用的全球新闻中心。当前通路是 RSS、NewAPI、SQLite 和一份静态阅读页。目标和模块见 [docs/prd.md](docs/prd.md)。
+内部使用。当前通路是 RSS、NewAPI、SQLite 和一份静态阅读页。目标和模块见 [docs/prd.md](docs/prd.md)。
 
-日常启动在仓库根目录，两个终端各跑一条。端口已经有进程就不要再开，直接打开地址。没有单独的前端工程，也不用构建。
+日常启动在仓库根目录，两个终端各跑一条。端口已经有进程就不要再开，直接打开地址。没有单独的前端工程，也不用构建。Windows 用 PowerShell；macOS / Linux 把命令里的 `.\.venv\Scripts\python` 换成 `.venv/bin/python`，其余相同。
 
 阅读页：
 
 ```powershell
-.\.venv\Scripts\python -m http.server 8765
+.\.venv\Scripts\python -m news_board serve
 ```
 
 打开 http://127.0.0.1:8765/var/board.html

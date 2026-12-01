@@ -1,0 +1,145 @@
+{
+  "retire": ["ai_model"],
+  "topics": [
+    {
+      "id": "ai",
+      "name": "AI",
+      "definition": "人工智能行业的报道。不靠单独的 AI 一词命中，由下级带上。",
+      "terms": [],
+      "children": [
+        {
+          "id": "ai_llm",
+          "name": "LLM",
+          "definition": "大语言模型本身，以及以某个模型或模型公司为主语的报道。",
+          "terms": ["llm", "llms", "大语言模型", "large language model"],
+          "children": [
+            {"id": "ai_chatgpt", "name": "ChatGPT", "definition": "OpenAI、ChatGPT、GPT 和 Sora。", "terms": ["chatgpt", "openai", "gpt-4", "gpt-4o", "gpt-5", "sora"]},
+            {"id": "ai_claude", "name": "Claude", "definition": "Anthropic 和 Claude。", "terms": ["claude", "anthropic", "sonnet", "opus"]},
+            {"id": "ai_gemini", "name": "Gemini", "definition": "Gemini、Gemma、Veo、DeepMind 和 NotebookLM。", "terms": ["gemini", "gemma", "deepmind", "veo", "notebooklm"]},
+            {"id": "ai_llama", "name": "Llama", "definition": "Meta 的 Llama。", "terms": ["llama", "meta ai"]},
+            {"id": "ai_deepseek", "name": "DeepSeek", "definition": "DeepSeek 和深度求索。", "terms": ["deepseek", "深度求索"]},
+            {"id": "ai_qwen", "name": "千问", "definition": "千问、通义和 Qwen。", "terms": ["qwen", "通义", "千问"]},
+            {"id": "ai_grok", "name": "Grok", "definition": "xAI 和 Grok。", "terms": ["grok", "xai"]},
+            {"id": "ai_glm", "name": "GLM", "definition": "智谱和 GLM。", "terms": ["智谱", "zhipu", "glm"]},
+            {"id": "ai_kimi", "name": "Kimi", "definition": "月之暗面和 Kimi。", "terms": ["kimi", "月之暗面", "moonshot"]},
+            {"id": "ai_mistral", "name": "Mistral", "definition": "Mistral。", "terms": ["mistral"]},
+            {"id": "ai_minimax", "name": "MiniMax", "definition": "MiniMax。", "terms": ["minimax"]},
+            {"id": "ai_doubao", "name": "豆包", "definition": "字节豆包。", "terms": ["豆包", "doubao"]},
+            {"id": "ai_ernie", "name": "文心", "definition": "百度文心。", "terms": ["文心", "ernie"]},
+            {"id": "ai_hunyuan", "name": "混元", "definition": "腾讯混元。", "terms": ["混元", "hunyuan"]}
+          ]
+        },
+        {
+          "id": "ai_agent",
+          "name": "Agent 智能体",
+          "definition": "能拆任务、调工具并把事情做完的智能体。",
+          "terms": ["agent", "agents", "智能体"],
+          "children": [
+            {"id": "ai_cursor", "name": "Cursor", "definition": "Cursor 编辑器和它的编程智能体。", "terms": ["cursor"]},
+            {"id": "ai_copilot", "name": "Copilot", "definition": "微软 Copilot。", "terms": ["copilot"]},
+            {"id": "ai_coding", "name": "代码工具", "definition": "用模型写代码、改代码的产品和做法。", "terms": ["claude code", "devin", "windsurf", "vibe coding", "编程"]},
+            {"id": "ai_mcp", "name": "MCP", "definition": "MCP 和工具调用。", "terms": ["mcp", "function calling", "工具调用"]},
+            {"id": "ai_manus", "name": "Manus", "definition": "Manus 这类通用智能体产品。", "terms": ["manus"]}
+          ]
+        },
+        {
+          "id": "ai_multi",
+          "name": "多模态",
+          "definition": "文字之外的图像、视频和语音。",
+          "terms": ["multimodal", "多模态"],
+          "children": [
+            {"id": "ai_image", "name": "图像模型", "definition": "文生图、修图和图像模型。", "terms": ["文生图", "图像生成", "image generation", "midjourney", "stable diffusion", "dall-e"]},
+            {"id": "ai_video", "name": "AI 视频", "definition": "文生视频和视频模型。Sora 同时算 OpenAI。", "terms": ["文生视频", "视频生成", "text-to-video", "runway", "sora"]},
+            {"id": "ai_voice", "name": "语音与音频", "definition": "语音合成、语音对话和音频生成。", "terms": ["语音", "text-to-speech", "elevenlabs", "whisper"]}
+          ]
+        },
+        {
+          "id": "ai_reason",
+          "name": "推理能力",
+          "definition": "先想再答的推理模型和方法。",
+          "terms": ["reasoning model", "推理模型", "chain of thought", "思维链"],
+          "children": [
+            {"id": "ai_reason_math", "name": "数学", "definition": "数学、竞赛和逻辑上的推理进展。", "terms": ["数学推理", "math reasoning"]}
+          ]
+        },
+        {
+          "id": "ai_rag",
+          "name": "RAG",
+          "definition": "检索增强，让模型先查再答。",
+          "terms": ["rag", "检索增强"],
+          "children": []
+        },
+        {
+          "id": "ai_compute",
+          "name": "算力",
+          "definition": "训练和运行模型所需的芯片、集群和推理设施。",
+          "terms": ["算力", "gpu"],
+          "children": [
+            {"id": "ai_nvidia", "name": "NVIDIA", "definition": "英伟达、CUDA 和它的 GPU。", "terms": ["nvidia", "英伟达", "cuda", "blackwell"]},
+            {"id": "ai_training", "name": "语料", "definition": "预训练、微调和训练数据。", "terms": ["预训练", "微调", "pretraining", "fine-tune", "fine-tuning", "合成数据", "synthetic data"]},
+            {"id": "ai_serving", "name": "推理设施", "definition": "把模型跑起来的推理引擎和部署。", "terms": ["vllm", "ollama", "推理加速", "tensorrt"]},
+            {"id": "ai_edge", "name": "端侧 AI", "definition": "在手机或电脑本地运行的模型。", "terms": ["端侧", "on-device", "apple intelligence", "苹果智能"]}
+          ]
+        },
+        {
+          "id": "ai_robot",
+          "name": "具身智能",
+          "definition": "装进机器人身体里的模型。",
+          "terms": ["具身", "embodied"],
+          "children": [
+            {"id": "ai_robotics", "name": "机器人", "definition": "机器人和人形机器人。", "terms": ["机器人", "robot", "robots", "humanoid", "人形"]}
+          ]
+        },
+        {
+          "id": "ai_research",
+          "name": "论文",
+          "definition": "以论文、技术报告或新发现为主的报道。",
+          "terms": ["论文", "paper", "papers", "arxiv"],
+          "children": [
+            {"id": "ai_benchmark", "name": "基准", "definition": "榜单、基准和评测方法。", "terms": ["评测", "榜单", "benchmark", "leaderboard"]},
+            {"id": "ai_safety", "name": "安全", "definition": "对齐、越狱、红队和安全评测。", "terms": ["对齐", "越狱", "alignment", "jailbreak", "red team"]}
+          ]
+        },
+        {
+          "id": "ai_oss",
+          "name": "开放项目",
+          "definition": "开放权重、开源模型和开源工具。",
+          "terms": ["开源", "开放权重", "open source", "open-source", "open-weight"],
+          "children": [
+            {"id": "ai_hf", "name": "Hugging Face", "definition": "Hugging Face 上的模型、数据和工具。", "terms": ["hugging face", "huggingface"]}
+          ]
+        },
+        {
+          "id": "ai_product",
+          "name": "产品",
+          "definition": "可以上手用的 AI 产品、功能和应用。",
+          "terms": ["产品更新", "product update"],
+          "children": [
+            {"id": "ai_perplexity", "name": "Perplexity", "definition": "Perplexity。", "terms": ["perplexity"]},
+            {"id": "ai_microsoft", "name": "Microsoft", "definition": "微软的 AI 产品和云服务。Copilot 同时算编码。", "terms": ["microsoft", "微软"]},
+            {"id": "ai_aws", "name": "AWS", "definition": "亚马逊云上的 AI 服务。", "terms": ["aws", "amazon bedrock", "亚马逊"]}
+          ]
+        },
+        {
+          "id": "ai_tutorial",
+          "name": "教程",
+          "definition": "可以照着做的用法、提示词和工作流。",
+          "terms": ["教程", "tutorial", "how to"],
+          "children": [
+            {"id": "ai_prompt", "name": "提示词", "definition": "提示词写法和提示工程。", "terms": ["提示词", "prompt engineering"]}
+          ]
+        },
+        {
+          "id": "ai_industry",
+          "name": "行业动态",
+          "definition": "公司经营、融资、合作、人事和政策。",
+          "terms": [],
+          "children": [
+            {"id": "ai_funding", "name": "融资", "definition": "融资、收购、并购和上市。", "terms": ["融资", "收购", "并购", "funding", "acquisition", "series a", "ipo"]},
+            {"id": "ai_policy", "name": "政策", "definition": "法规、监管和出口管制。", "terms": ["监管", "出口管制", "法案", "regulation", "eu ai act"]}
+          ]
+        }
+      ]
+    }
+  ]
+}

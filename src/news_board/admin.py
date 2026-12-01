@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import os
 import threading
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from . import http
 from .config import ConfigError, load_config
@@ -46,6 +48,8 @@ from .overlay import (
 )
 from .poll import LockHeld, acquire_lock, execute, release_lock, utc_now
 from .runner import Runner
+from .schedule import slot_for
+from .serve import browser_probe
 from .sources import UnknownSource, get_source, source_types
 from .store import (
     connect,
@@ -90,6 +94,40 @@ def model_ids_from_body(body: bytes) -> list[str]:
     if not models:
         raise OverlayError("没有读到模型列表")
     return models
+
+
+def due_slot(schedule, timezone: str, now: datetime | None = None) -> str:
+    """Today's slot if the clock has reached it. Blank when it is still early."""
+    if not isinstance(schedule, dict) or not schedule.get("freq"):
+        return ""
+    moment = now or datetime.now(ZoneInfo(timezone))
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=ZoneInfo(timezone))
+    else:
+        moment = moment.astimezone(ZoneInfo(timezone))
+    try:
+        return slot_for(schedule, moment) or ""
+    except (KeyError, TypeError, ValueError):
+        return ""
+
+
+def _latest_fire_slots(conn, task_ids: list[str]) -> dict[str, str]:
+    if not task_ids:
+        return {}
+    marks = ",".join("?" for _ in task_ids)
+    rows = conn.execute(
+        f"""
+        SELECT task_id, slot
+        FROM task_fires
+        WHERE task_id IN ({marks})
+        ORDER BY started_at DESC, slot DESC
+        """,
+        tuple(task_ids),
+    ).fetchall()
+    found: dict[str, str] = {}
+    for row in rows:
+        found.setdefault(str(row["task_id"]), str(row["slot"]))
+    return found
 
 
 def _next_text(schedule) -> str:
@@ -163,6 +201,7 @@ class AdminApp:
                 headers=headers,
                 proxy=config.proxy,
                 data=data,
+                max_bytes=config.max_response_bytes,
             )
 
         return send
@@ -175,7 +214,7 @@ class AdminApp:
         overlay = load_overlay(self.root)
         rows = endpoint_rows(config, overlay)
         plans = task_rows(config, overlay)
-        statuses, runs, goals, indicators = self._board_snapshot(
+        statuses, slots, runs, goals, indicators = self._board_snapshot(
             config, [row["id"] for row in plans]
         )
         return {
@@ -190,11 +229,14 @@ class AdminApp:
                     **row,
                     "next_text": _next_text(row.get("schedule")),
                     "last_status": statuses.get(row["id"], ""),
+                    "fire_slot": slots.get(row["id"], ""),
+                    "due_slot": due_slot(row.get("schedule"), config.timezone),
                 }
                 for row in plans
             ],
             "job_types": job_types(),
             "launch_at_login": launch_at_login(overlay),
+            "login_launch_supported": _startup_dir() is not None,
             "poll_status": self.runner.snapshot(),
             "runs": runs,
             "goals": goals,
@@ -206,6 +248,7 @@ class AdminApp:
         try:
             return (
                 latest_fire_statuses(conn, task_ids),
+                _latest_fire_slots(conn, task_ids),
                 list_recent_runs(conn, limit=8),
                 list_goals(conn),
                 list_indicators(conn),
@@ -407,6 +450,8 @@ class AdminApp:
         return {"ok": True, "api_key": own}
 
     def _guard_all_feeds(self, payload: dict, *, enabled: bool, feed_ids: list) -> None:
+        if str(payload.get("id") or "") == "pv" and enabled and not feed_ids:
+            raise OverlayError("光储的源名单为空，不能启用。空名单会让每一轮抓全部启用源。")
         if not enabled or feed_ids or payload.get("confirm_all_feeds"):
             return
         config = apply_overlay(self._config(), load_overlay(self.root))
@@ -582,9 +627,26 @@ class AdminApp:
         )
 
 
-def make_handler(app: AdminApp):
+def request_allowed(host: str, origin: str, port: int) -> bool:
+    names = (f"127.0.0.1:{port}", f"localhost:{port}")
+    if host.strip().lower() not in names:
+        return False
+    if not origin:
+        return True
+    return origin.strip().lower() in {f"http://{name}" for name in names}
+
+
+def make_handler(app: AdminApp, port: int = PORT):
     class Handler(BaseHTTPRequestHandler):
+        def _guard(self) -> bool:
+            if request_allowed(self.headers.get("Host", ""), self.headers.get("Origin", ""), port):
+                return True
+            self._json({"ok": False, "error": "只接受本机控制台页面的请求"}, 403)
+            return False
+
         def do_GET(self) -> None:
+            if not self._guard():
+                return
             path = self.path.split("?", 1)[0]
             if path == "/":
                 body = app.page.encode("utf-8")
@@ -596,6 +658,8 @@ def make_handler(app: AdminApp):
             self._json({"ok": False, "error": "找不到页面"}, 404)
 
         def do_POST(self) -> None:
+            if not self._guard():
+                return
             path = self.path.split("?", 1)[0]
             length = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(length) if length else b"{}"
@@ -647,6 +711,8 @@ def make_handler(app: AdminApp):
                 self._json({"ok": False, "error": str(exc)}, 400)
 
         def log_message(self, fmt: str, *args) -> None:
+            if browser_probe(self.path):
+                return
             print(f"{self.address_string()} {fmt % args}")
 
         def _json(self, payload: dict, status: int = 200) -> None:
@@ -710,6 +776,7 @@ def _http_client(config):
             headers=headers,
             proxy=config.proxy,
             data=data,
+            max_bytes=config.max_response_bytes,
         )
 
     return send

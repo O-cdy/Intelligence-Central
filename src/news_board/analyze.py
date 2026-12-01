@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 
-from .tags import SEED_TAGS
+from .topics import EVENT_TOPICS
 
-_SEED_TAG_IDS = {tag["id"] for tag in SEED_TAGS}
+_EVENT_TOPIC_IDS = {topic["id"] for topic in EVENT_TOPICS}
 
 
 class AnalyzeError(Exception):
@@ -73,14 +73,14 @@ def _object_from_text(text: str) -> dict:
     raise AnalyzeError("model JSON is incomplete")
 
 
-def _tags(value, allowed: set[str]) -> list[str]:
+def _topics(value, allowed: set[str]) -> list[str]:
     if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
-        raise AnalyzeError("tags must be a list of ids")
+        raise AnalyzeError("topics must be a list of ids")
     if len(set(value)) != len(value):
-        raise AnalyzeError("tags must be unique")
+        raise AnalyzeError("topics must be unique")
     unknown = [item for item in value if item not in allowed]
     if unknown:
-        raise AnalyzeError(f"unknown tag: {unknown[0]}")
+        raise AnalyzeError(f"unknown topic: {unknown[0]}")
     return list(value)
 
 
@@ -91,34 +91,53 @@ def parse_stage_text(text: str, stage: str, *, allowed_tags: set[str] | None = N
     data = _object_from_text(text or "")
     data.pop("country_code", None)
     score = data.get("score")
-    if isinstance(score, bool) or not isinstance(score, int) or not 1 <= score <= 5:
+    if isinstance(score, bool) or not isinstance(score, int) or not 1 <= score <= 100:
         raise AnalyzeError("score is invalid")
     reason = data.get("reason", "")
     if not isinstance(reason, str):
         raise AnalyzeError("reason must be a string")
-    allowed = set(_SEED_TAG_IDS if allowed_tags is None else allowed_tags)
+    allowed = set(_EVENT_TOPIC_IDS if allowed_tags is None else allowed_tags)
+    if "topics" not in data:
+        if "tags" in data:
+            raise AnalyzeError("topics is missing")
+        topic_ids: list[str] = []
+    else:
+        topic_ids = _topics(data.get("topics"), allowed)
     return {
         "score": score,
         "reason": reason,
-        "tags": _tags(data.get("tags", []), allowed),
+        "topics": topic_ids,
     }
 
 
-def translation_instruction(translate: str, brief: str) -> str:
-    """One shared request for the title and the brief. Score stays on the task."""
+def translation_instruction(translate: str, brief: str, grade: str = "body") -> str:
+    """One shared request for the title and the text on hand. Score stays on the task."""
+    if grade == "lede":
+        writing = [
+            "导语：",
+            "summary_zh 和 summary_en 是来源导语的译文，长度和原文接近。",
+            "不要扩写成要点，不要补充原文没有的影响和程度。",
+        ]
+    elif grade == "title":
+        writing = [
+            "只翻译标题。",
+            "summary_zh 和 summary_en 必须是空字符串。",
+        ]
+    else:
+        writing = ["要点速览：", brief.strip()]
     lines = [
         "翻译标题：",
         translate.strip(),
         "",
-        "要点速览：",
-        brief.strip(),
+        *writing,
         "",
         "只输出一个 JSON 对象，字段只有 title_zh、title_en、summary_zh、summary_en。",
         "title_zh 和 summary_zh 是中文。title_en 和 summary_en 是英文。",
         "原文已经是中文时，中文字段沿用原意，英文字段译成英文。",
         "原文已经是英文时，英文字段沿用原意，中文字段译成中文。",
         "原文是其他语言时，中文和英文都要翻译，不要把原文照抄进这两个字段。",
-        "不要判断国家，不要打分，也不要输出 score、reason、tags、country_code。",
+        "不要判断国家，不要打分，也不要输出 score、reason、topics、country_code。",
+        "产品名、数字和版本必须能在原文里找到。原文说正在探索，不要写成已经采用。",
         "",
         "标题：",
         "{title}",
@@ -129,30 +148,37 @@ def translation_instruction(translate: str, brief: str) -> str:
     return "\n".join(lines)
 
 
-def parse_translation_text(text: str) -> dict:
+def parse_translation_text(text: str, *, require_summary: bool = True) -> dict:
     data = _object_from_text(text or "")
-    for key in ("title_zh", "title_en", "summary_zh", "summary_en"):
+    parsed = {}
+    for key in ("title_zh", "title_en"):
         value = data.get(key)
         if not isinstance(value, str) or not value.strip():
             raise AnalyzeError(f"{key} must be a non-empty string")
-    return {
-        "title_zh": data["title_zh"].strip(),
-        "title_en": data["title_en"].strip(),
-        "summary_zh": data["summary_zh"].strip(),
-        "summary_en": data["summary_en"].strip(),
-    }
+        parsed[key] = value.strip()
+    for key in ("summary_zh", "summary_en"):
+        value = data.get(key, "")
+        if value is None:
+            value = ""
+        if not isinstance(value, str):
+            raise AnalyzeError(f"{key} must be a string")
+        if require_summary and not value.strip():
+            raise AnalyzeError(f"{key} must be a non-empty string")
+        parsed[key] = value.strip()
+    return parsed
 
 
-def stage_instruction(slot: str, stage: str, tags: list[dict] | None = None) -> str:
+def stage_instruction(slot: str, stage: str, topics: list[dict] | None = None) -> str:
     if stage != "score":
         raise AnalyzeError("unknown stage")
-    catalog = list(SEED_TAGS if tags is None else tags)
+    catalog = list(EVENT_TOPICS if topics is None else topics)
     lines = [
         slot.strip(),
         "",
-        "只输出一个 JSON 对象，字段只有 score、reason、tags。",
+        "只输出一个 JSON 对象，字段只有 score、reason、topics。",
+        "score 是 1 到 100 的整数。无关的打 20。不要打 0。",
         "不要判断国家，也不要输出 country_code。",
-        "tags 只能从下面选择编号，可以一个都不选，也可以多选：",
+        "topics 只能从下面选择编号，可以一个都不选，也可以多选：",
     ]
     for tag in catalog:
         lines.append(f"- {tag['id']}：{tag['name']}。{tag['definition']}")

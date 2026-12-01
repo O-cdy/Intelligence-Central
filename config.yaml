@@ -13,11 +13,14 @@ paths:
 poll:
   max_items_per_feed: 30
   model_items_per_feed: 3
+  feed_concurrency: 8
+  model_concurrency: 2
 
 http:
   timeout_seconds: 30
   user_agent: news-board/0.1
   proxy: ""
+  max_response_bytes: 10000000
 
 extract:
   min_chars: 200
@@ -37,7 +40,7 @@ newapi:
   retry_limit: 1
 
 board:
-  title: News Central
+  title: Global News Central
   recent_days: 7
   export_days: 30
   page_size: 10
@@ -48,6 +51,12 @@ board:
 
 log:
   retention_days: 14
+
+# 一种出口。地址留空时不发送。只推已经打完分、且达到 min_score 的条目。
+outlet:
+  enabled: false
+  url: ""
+  min_score: 80
 
 feeds:
   - id: ercc_echo_flash

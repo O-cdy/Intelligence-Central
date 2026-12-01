@@ -58,9 +58,28 @@ def test_board_export_days_defaults_to_30_and_reads_override(tmp_path: Path):
         load_config(broken)
 
 
+def test_http_max_response_bytes_defaults_and_reads_override(tmp_path: Path):
+    text = (ROOT / "config.yaml").read_text(encoding="utf-8")
+    without = tmp_path / "without.yaml"
+    without.write_text(text.replace("  max_response_bytes: 10000000\n", ""), encoding="utf-8")
+    assert load_config(without).max_response_bytes == 10_000_000
+    override = tmp_path / "override.yaml"
+    override.write_text(
+        text.replace("max_response_bytes: 10000000", "max_response_bytes: 2000000"),
+        encoding="utf-8",
+    )
+    assert load_config(override).max_response_bytes == 2_000_000
+    broken = tmp_path / "broken.yaml"
+    broken.write_text(
+        text.replace("max_response_bytes: 10000000", "max_response_bytes: x"), encoding="utf-8"
+    )
+    with pytest.raises(ConfigError):
+        load_config(broken)
+
+
 def test_real_config_loads_attribute_filters():
     config = load_config(ROOT / "config.yaml")
-    assert config.title == "News Central"
+    assert config.title == "Global News Central"
     assert config.flag_enabled is False
     assert config.flag_label == ""
     assert config.attribute_filters == ()
@@ -80,7 +99,7 @@ def test_same_canonical_url_does_not_duplicate_or_overwrite_success(tmp_path: Pa
     conn = connect(tmp_path / "board.sqlite")
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 8
+    assert version == 14
     sync_feeds(
         conn,
         [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
@@ -223,22 +242,17 @@ def test_new_topic_stays_on_the_goal_reading(tmp_path: Path):
         "summary_zh": "供电受影响。",
         "score": 3,
         "reason": "供电",
-        "tags": ["outage", "energy"],
+        "topics": ["outage", "energy"],
     }
     assert save_analysis(conn, item_id, result, "2026-11-12T00:00:00Z") is True
-    shared = [
-        row["tag_id"]
-        for row in conn.execute("SELECT tag_id FROM item_tags WHERE item_id = ?", (item_id,))
-    ]
-    assert shared == ["outage"]
     save_goal_reading(conn, "default", item_id, result, "2026-11-12T00:00:00Z")
     stored = [
-        row["tag_id"]
+        row["topic_id"]
         for row in conn.execute(
             """
-            SELECT tag_id FROM goal_reading_tags
+            SELECT topic_id FROM goal_reading_topics
             WHERE goal_id = 'default' AND item_id = ?
-            ORDER BY tag_id
+            ORDER BY topic_id
             """,
             (item_id,),
         )
@@ -310,7 +324,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     )
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 8
+    assert version == 14
     run = conn.execute("SELECT * FROM poll_runs WHERE id = 4").fetchone()
     assert run["started_at"] == "2026-11-09T01:00:00Z"
     assert run["finished_at"] is None
@@ -323,7 +337,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     names = {row["name"] for row in conn.execute("PRAGMA table_info(items)")}
     assert "source_updated_at" in names
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 8
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 14
     again = conn.execute("SELECT task_id, trigger FROM poll_runs WHERE id = 4").fetchone()
     assert again["task_id"] == ""
     assert again["trigger"] == ""
@@ -333,8 +347,6 @@ def test_version_2_upgrade_seeds_tags_without_retagging(tmp_path: Path):
     conn = connect(tmp_path / "v2.sqlite")
     init_db(conn)
     conn.execute("UPDATE schema_meta SET version = 2")
-    conn.execute("DELETE FROM tags")
-    conn.execute("DELETE FROM item_tags")
     sync_feeds(
         conn,
         [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
@@ -366,15 +378,23 @@ def test_version_2_upgrade_seeds_tags_without_retagging(tmp_path: Path):
         },
         "2026-11-09T01:00:00Z",
     )
-    conn.execute("DELETE FROM tags")
-    conn.execute("DELETE FROM item_tags")
     conn.commit()
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 8
-    names = {row["name"] for row in conn.execute("SELECT name FROM tags")}
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 14
+    names = {
+        row["name"]
+        for row in conn.execute(
+            """
+            SELECT name FROM indicators
+            WHERE vocabulary = 'topic' AND id IN ('extreme_weather', 'war', 'geopolitics', 'outage')
+            """
+        )
+    }
     assert names == {"极端天气", "战争", "地缘政治", "停电"}
     assert "利好储能" not in names
-    assert conn.execute("SELECT COUNT(*) AS n FROM item_tags").fetchone()["n"] == 0
+    assert conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'item_tags'"
+    ).fetchone() is None
     kept = conn.execute(
         "SELECT title_zh, storage_positive FROM analyses WHERE item_id = ?",
         (item_id,),
@@ -391,14 +411,13 @@ def test_version_2_upgrade_seeds_tags_without_retagging(tmp_path: Path):
             "summary_zh": "不应该发生。",
             "score": 1,
             "reason": "",
-            "tags": ["outage"],
+            "topics": ["outage"],
             "attributes": {},
         },
         "2026-11-09T02:00:00Z",
     )
     assert again is False
     assert conn.execute("SELECT title_zh FROM analyses").fetchone()["title_zh"] == "旧稿"
-    assert conn.execute("SELECT COUNT(*) AS n FROM item_tags").fetchone()["n"] == 0
 
 
 def test_version_3_upgrade_copies_the_ok_reading_without_a_model(tmp_path: Path):
@@ -440,18 +459,33 @@ def test_version_3_upgrade_copies_the_ok_reading_without_a_model(tmp_path: Path)
         },
         "2026-11-09T01:00:00Z",
     )
+    conn.execute(
+        """
+        CREATE TABLE item_tags (
+            item_id INTEGER NOT NULL,
+            tag_id TEXT NOT NULL,
+            vocab_version INTEGER NOT NULL,
+            PRIMARY KEY (item_id, tag_id)
+        )
+        """
+    )
+    conn.execute(
+        "INSERT INTO item_tags(item_id, tag_id, vocab_version) VALUES (?, 'war', 1)",
+        (item_id,),
+    )
+    conn.commit()
     init_db(conn)
     copied = conn.execute(
         "SELECT title_zh, summary_zh, score FROM goal_readings WHERE goal_id = 'default'"
     ).fetchone()
     assert copied["title_zh"] == "旧稿"
     assert copied["summary_zh"] == "已经成功。"
-    assert copied["score"] == 3
+    assert copied["score"] == 60
     assert conn.execute("SELECT COUNT(*) AS n FROM goal_readings").fetchone()["n"] == 1
     tag = conn.execute(
-        "SELECT tag_id FROM goal_reading_tags WHERE goal_id = 'default'"
+        "SELECT topic_id FROM goal_reading_topics WHERE goal_id = 'default'"
     ).fetchone()
-    assert tag["tag_id"] == "war"
+    assert tag["topic_id"] == "war"
     init_db(conn)
     assert conn.execute("SELECT COUNT(*) AS n FROM goal_readings").fetchone()["n"] == 1
     place = conn.execute("SELECT name FROM indicators WHERE id = 'EU'").fetchone()
@@ -540,20 +574,20 @@ def test_version_5_backfill_rewrites_country_and_keeps_the_score(tmp_path: Path)
         "2026-11-09T01:00:00Z",
     )
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 8
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 14
     kept = conn.execute(
         "SELECT country_code, score, title_zh FROM analyses WHERE item_id = ?",
         (texas,),
     ).fetchone()
     assert kept["country_code"] == "US"
-    assert kept["score"] == 4
+    assert kept["score"] == 80
     assert kept["title_zh"] == "德克萨斯风暴"
     ambiguous = conn.execute(
         "SELECT country_code, score FROM analyses WHERE item_id = ?",
         (both,),
     ).fetchone()
     assert ambiguous["country_code"] == "UN"
-    assert ambiguous["score"] == 2
+    assert ambiguous["score"] == 40
 
 
 def test_start_run_stores_plan_and_fire_slot_is_once(tmp_path: Path):
@@ -646,28 +680,28 @@ def test_version_6_keeps_a_finished_reading_and_rules_the_rest(tmp_path: Path):
         "2026-11-09T02:00:00Z",
     )
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 8
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 14
     assert conn.execute("SELECT read_with_model FROM goals").fetchone()["read_with_model"] == 0
     kept = conn.execute(
-        "SELECT status, score, title_zh, tag_source FROM goal_readings WHERE item_id = ?",
+        "SELECT status, score, title_zh, topic_source FROM goal_readings WHERE item_id = ?",
         (done,),
     ).fetchone()
     assert kept["status"] == "ok"
-    assert kept["score"] == 4
+    assert kept["score"] == 80
     assert kept["title_zh"] == "德克萨斯风暴"
-    assert kept["tag_source"] == "model"
+    assert kept["topic_source"] == "model"
     ruled = conn.execute(
-        "SELECT status, score, tag_source FROM goal_readings WHERE item_id = ?",
+        "SELECT status, score, topic_source FROM goal_readings WHERE item_id = ?",
         (fresh,),
     ).fetchone()
     assert ruled["status"] == "rule"
     assert ruled["score"] is None
-    assert ruled["tag_source"] == "rule"
+    assert ruled["topic_source"] == "rule"
     tags = conn.execute(
-        "SELECT tag_id FROM goal_reading_tags WHERE item_id = ?",
+        "SELECT topic_id FROM goal_reading_topics WHERE item_id = ?",
         (fresh,),
     ).fetchall()
-    assert [row["tag_id"] for row in tags] == ["outage"]
+    assert [row["topic_id"] for row in tags] == ["outage"]
 
 
 def test_shared_title_is_copied_and_the_task_keeps_its_score(tmp_path: Path):

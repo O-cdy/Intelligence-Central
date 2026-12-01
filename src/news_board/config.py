@@ -7,10 +7,27 @@ from pathlib import Path
 
 import yaml
 
-TOP_KEYS = {"timezone", "paths", "poll", "http", "extract", "newapi", "board", "log", "feeds"}
+TOP_KEYS = {
+    "timezone",
+    "paths",
+    "poll",
+    "http",
+    "extract",
+    "newapi",
+    "board",
+    "log",
+    "outlet",
+    "feeds",
+}
+OUTLET_KEYS = {"enabled", "url", "min_score"}
 PATH_KEYS = {"database", "board", "logs", "lock"}
-POLL_KEYS = {"max_items_per_feed", "model_items_per_feed"}
-HTTP_KEYS = {"timeout_seconds", "user_agent", "proxy"}
+POLL_KEYS = {
+    "max_items_per_feed",
+    "model_items_per_feed",
+    "feed_concurrency",
+    "model_concurrency",
+}
+HTTP_KEYS = {"timeout_seconds", "user_agent", "proxy", "max_response_bytes"}
 EXTRACT_KEYS = {"min_chars", "max_chars"}
 NEWAPI_KEYS = {
     "base_url_env",
@@ -50,9 +67,12 @@ class Config:
     lock: Path
     max_items_per_feed: int
     model_items_per_feed: int
+    feed_concurrency: int
+    model_concurrency: int
     timeout_seconds: int
     user_agent: str
     proxy: str
+    max_response_bytes: int
     min_chars: int
     max_chars: int
     base_url_env: str
@@ -71,6 +91,9 @@ class Config:
     flag_enabled: bool
     flag_label: str
     retention_days: int
+    outlet_enabled: bool
+    outlet_url: str
+    outlet_min_score: int
     feeds: tuple[FeedConfig, ...]
     prompt_path: Path
 
@@ -103,6 +126,13 @@ def _int(value, label: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise ConfigError(f"{label} must be an integer")
     return value
+
+
+def _positive(value, label: str) -> int:
+    number = _int(value, label)
+    if number < 1:
+        raise ConfigError(f"{label} must be at least 1")
+    return number
 
 
 def _catalog_rows(config_path: Path, existing: list) -> list:
@@ -167,6 +197,22 @@ def load_config(path: Path) -> Config:
     _unknown(board, BOARD_KEYS, "board")
     log = _mapping(_require(data, "log", "config"), "log")
     _unknown(log, LOG_KEYS, "log")
+    outlet_raw = data.get("outlet")
+    if outlet_raw is None:
+        outlet_enabled, outlet_url, outlet_min_score = False, "", 80
+    else:
+        outlet = _mapping(outlet_raw, "outlet")
+        _unknown(outlet, OUTLET_KEYS, "outlet")
+        outlet_enabled = outlet.get("enabled", False)
+        if not isinstance(outlet_enabled, bool):
+            raise ConfigError("outlet.enabled must be a boolean")
+        outlet_url = outlet.get("url", "")
+        if not isinstance(outlet_url, str):
+            raise ConfigError("outlet.url must be a string")
+        outlet_url = outlet_url.strip()
+        outlet_min_score = _int(outlet.get("min_score", 80), "outlet.min_score")
+        if outlet_min_score < 1 or outlet_min_score > 100:
+            raise ConfigError("outlet.min_score must be from 1 to 100")
     feeds_raw = _require(data, "feeds", "config")
     if not isinstance(feeds_raw, list) or not feeds_raw:
         raise ConfigError("feeds must be a non-empty list")
@@ -240,9 +286,18 @@ def load_config(path: Path) -> Config:
         model_items_per_feed=_int(
             _require(poll, "model_items_per_feed", "poll"), "poll.model_items_per_feed"
         ),
+        feed_concurrency=_positive(
+            _require(poll, "feed_concurrency", "poll"), "poll.feed_concurrency"
+        ),
+        model_concurrency=_positive(
+            _require(poll, "model_concurrency", "poll"), "poll.model_concurrency"
+        ),
         timeout_seconds=_int(_require(http, "timeout_seconds", "http"), "http.timeout_seconds"),
         user_agent=_text(_require(http, "user_agent", "http"), "http.user_agent"),
         proxy=proxy,
+        max_response_bytes=_int(
+            http.get("max_response_bytes", 10_000_000), "http.max_response_bytes"
+        ),
         min_chars=_int(_require(extract, "min_chars", "extract"), "extract.min_chars"),
         max_chars=_int(_require(extract, "max_chars", "extract"), "extract.max_chars"),
         base_url_env=_text(_require(newapi, "base_url_env", "newapi"), "newapi.base_url_env"),
@@ -265,6 +320,9 @@ def load_config(path: Path) -> Config:
         flag_enabled=flag_enabled,
         flag_label=flag_label.strip(),
         retention_days=_int(_require(log, "retention_days", "log"), "log.retention_days"),
+        outlet_enabled=outlet_enabled,
+        outlet_url=outlet_url,
+        outlet_min_score=outlet_min_score,
         feeds=tuple(feeds),
         prompt_path=root / "prompts" / "translate.md",
     )

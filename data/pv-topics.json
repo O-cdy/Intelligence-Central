@@ -1,0 +1,78 @@
+{
+  "topics": [
+    {
+      "id": "pv",
+      "name": "光储",
+      "definition": "光伏和储能行业的报道。不靠单独的行业词命中，由下级带上。",
+      "terms": [],
+      "children": [
+        {
+          "id": "pv_subsidy",
+          "name": "补贴激励",
+          "definition": "补贴、税收抵免和激励政策。",
+          "terms": ["补贴", "subsidy", "tax credit", "förderung", "subvention", "incentivo"]
+        },
+        {
+          "id": "pv_tariff",
+          "name": "电价机制",
+          "definition": "上网电价、电价和费率机制。",
+          "terms": ["电价", "feed-in tariff", "einspeisevergütung", "tarifa"]
+        },
+        {
+          "id": "pv_settlement",
+          "name": "上网结算",
+          "definition": "余电上网和结算。",
+          "terms": ["上网结算", "net metering", "überschusseinspeisung"]
+        },
+        {
+          "id": "pv_grid",
+          "name": "并网接入",
+          "definition": "并网、接入和排队。",
+          "terms": ["并网", "grid connection", "netzanschluss", "raccordement"]
+        },
+        {
+          "id": "pv_vpp",
+          "name": "虚拟电厂",
+          "definition": "虚拟电厂和聚合调度。",
+          "terms": ["虚拟电厂", "virtual power plant", "virtuelles kraftwerk"]
+        },
+        {
+          "id": "pv_capacity",
+          "name": "装机规模",
+          "definition": "装机、容量和出货。",
+          "terms": ["装机", "installed capacity", "zubau"]
+        },
+        {
+          "id": "pv_standard",
+          "name": "标准法规",
+          "definition": "标准、法规和并网规范。",
+          "terms": ["标准", "法规", "grid code"]
+        },
+        {
+          "id": "pv_product",
+          "name": "产品竞争",
+          "definition": "组件、逆变器和储能产品的竞争。",
+          "terms": ["组件", "逆变器", "module", "inverter", "wechselrichter"]
+        },
+        {
+          "id": "pv_business",
+          "name": "商业模式",
+          "definition": "合同、购电协议和商业模式。",
+          "terms": ["商业模式", "ppa", "power purchase"]
+        },
+        {
+          "id": "pv_load",
+          "name": "新增负荷",
+          "definition": "数据中心、充电等新增用电负荷。",
+          "terms": ["数据中心", "data center", "充电", "ev charging"]
+        },
+        {
+          "id": "pv_backup",
+          "name": "储能备电",
+          "definition": "储能、备电和电池系统。",
+          "terms": ["储能", "备电", "battery storage", "bess", "batteriespeicher"]
+        }
+      ]
+    }
+  ]
+}

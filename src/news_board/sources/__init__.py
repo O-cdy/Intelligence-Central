@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .html_list import HtmlListSource
 from .rss import RssSource
 
 
@@ -28,3 +29,4 @@ def source_types() -> list[dict]:
 
 
 register(RssSource())
+register(HtmlListSource())

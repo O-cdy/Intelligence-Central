@@ -1,11 +1,14 @@
 import json
 import shutil
 import threading
+from datetime import datetime
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 
-from news_board.admin import AdminApp, _stop_for_exit
+from news_board.admin import AdminApp, _stop_for_exit, due_slot, make_handler, request_allowed
 from news_board.analyze import translation_instruction
 from news_board.config import load_config
 from news_board.discover import inspect_bytes
@@ -21,6 +24,8 @@ from news_board.overlay import (
     write_model_key,
 )
 from news_board.runner import Runner, idle_snapshot
+from news_board.serve import browser_probe
+from news_board.serve import make_handler as make_board_handler
 from news_board.sources import UnknownSource, get_source
 from news_board.store import begin_fire, connect, finish_fire, init_db, start_run
 
@@ -223,7 +228,10 @@ def test_feed_probe_reports_the_connection_and_delete_keeps_the_list_honest(tmp_
         return 200, ATOM
 
     app = AdminApp(root, client=client)
-    assert app.state()["source_types"] == [{"kind": "rss", "label": "RSS / Atom"}]
+    assert app.state()["source_types"] == [
+        {"kind": "rss", "label": "RSS / Atom"},
+        {"kind": "html_list", "label": "网页文章列表"},
+    ]
     assert app.state()["feeds"][0]["kind"] == "rss"
     found = app.probe_feed({"url": "https://alerts.example.com/atom"})
     assert found["accepted"] is True
@@ -445,10 +453,133 @@ def test_state_does_not_reinitialize_the_database(tmp_path: Path, monkeypatch):
     assert app.state()["ok"] is True
 
 
+def test_admin_page_edits_both_goal_names():
+    page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
+    assert 'id="goal-name-en"' in page
+    assert "name_en:" in page
+
+
 def test_admin_page_confirms_before_saving_an_empty_feed_list():
     page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
     assert "confirm_all_feeds" in page
     assert "allFeedsWarning" in page
+
+
+def test_due_slot_stays_blank_until_the_clock_reaches_it():
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo("Asia/Shanghai")
+    schedule = {"freq": "daily", "time": "08:00"}
+    early = datetime(2026, 12, 1, 7, 0, tzinfo=zone)
+    due = datetime(2026, 12, 1, 9, 0, tzinfo=zone)
+    assert due_slot(schedule, "Asia/Shanghai", early) == ""
+    assert due_slot(schedule, "Asia/Shanghai", due) == "2026-12-01"
+    assert due_slot({}, "Asia/Shanghai", due) == ""
+
+
+def test_state_reports_login_launch_support(tmp_path: Path, monkeypatch):
+    root = _console_root(tmp_path)
+    app = AdminApp(root, client=_offline_client, startup_dir=tmp_path / "startup")
+    monkeypatch.setattr("news_board.admin._startup_dir", lambda: tmp_path / "startup")
+    assert app.state()["login_launch_supported"] is True
+    monkeypatch.setattr("news_board.admin._startup_dir", lambda: None)
+    assert app.state()["login_launch_supported"] is False
+
+
+def test_admin_page_hides_login_launch_when_unsupported():
+    page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
+    assert "login_launch_supported" in page
+    assert "launch-unsupported" in page
+
+
+def test_request_allowed_checks_host_and_origin():
+    assert request_allowed("127.0.0.1:8766", "", 8766)
+    assert request_allowed("localhost:8766", "http://127.0.0.1:8766", 8766)
+    assert request_allowed("127.0.0.1:8766", "http://localhost:8766", 8766)
+    assert not request_allowed("evil.com:8766", "", 8766)
+    assert not request_allowed("127.0.0.1:9999", "", 8766)
+    assert not request_allowed("", "", 8766)
+    assert not request_allowed("127.0.0.1:8766", "http://evil.com", 8766)
+    assert not request_allowed("127.0.0.1:8766", "null", 8766)
+
+
+def test_console_rejects_foreign_host_and_origin(tmp_path: Path):
+    root = _console_root(tmp_path)
+    app = AdminApp(root, client=_offline_client, startup_dir=tmp_path / "startup")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, port=8766))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    def fetch(host: str, origin: str | None = None, method: str = "GET", path: str = "/api/state"):
+        conn = HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn.putrequest(method, path, skip_host=True)
+        conn.putheader("Host", host)
+        if origin is not None:
+            conn.putheader("Origin", origin)
+        conn.endheaders()
+        response = conn.getresponse()
+        status, body = response.status, response.read()
+        conn.close()
+        return status, body
+
+    try:
+        assert fetch("evil.com:8766")[0] == 403
+        assert fetch("127.0.0.1:8766", origin="http://evil.com")[0] == 403
+        assert fetch("127.0.0.1:8766", origin="null")[0] == 403
+        status, body = fetch("127.0.0.1:8766")
+        assert status == 200
+        assert json.loads(body)["ok"] is True
+        status, body = fetch("localhost:8766", origin="http://127.0.0.1:8766")
+        assert status == 200
+        foreign = fetch("127.0.0.1:8766", origin="http://evil.com", method="POST", path="/api/x")
+        assert foreign[0] == 403
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_browser_probe_is_quiet(capsys, tmp_path: Path):
+    assert browser_probe("/json/version")
+    assert browser_probe("/json/list?x=1")
+    assert not browser_probe("/api/state")
+    root = _console_root(tmp_path)
+    app = AdminApp(root, client=_offline_client, startup_dir=tmp_path / "startup")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, port=8766))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    board = ThreadingHTTPServer(("127.0.0.1", 0), make_board_handler(tmp_path))
+    board_thread = threading.Thread(target=board.serve_forever, daemon=True)
+    board_thread.start()
+
+    def fetch(port: int, path: str, host: str | None = None):
+        conn = HTTPConnection("127.0.0.1", port, timeout=5)
+        if host is None:
+            conn.request("GET", path)
+        else:
+            conn.putrequest("GET", path, skip_host=True)
+            conn.putheader("Host", host)
+            conn.endheaders()
+        response = conn.getresponse()
+        status = response.status
+        response.read()
+        conn.close()
+        return status
+
+    try:
+        assert fetch(server.server_address[1], "/json/version", "127.0.0.1:8766") == 404
+        assert fetch(board.server_address[1], "/json/version") == 404
+        captured = capsys.readouterr()
+        assert "json/version" not in captured.out
+        assert "json/version" not in captured.err
+        assert "File not found" not in captured.err
+    finally:
+        server.shutdown()
+        server.server_close()
+        board.shutdown()
+        board.server_close()
+        thread.join(timeout=5)
+        board_thread.join(timeout=5)
 
 
 def test_exit_helper_asks_a_busy_runner_to_pause(tmp_path: Path):
@@ -510,7 +641,7 @@ def test_admin_page_has_poll_button_and_no_external_script():
     assert 'id="task-dialog"' in page
     assert "定时任务" in page
     assert "目标任务" in page
-    assert "标签指标" in page
+    assert "指标" in page
     assert 'id="goal-dialog"' in page
     assert 'id="indicator-dialog"' in page
     assert 'id="nav"' in page
@@ -522,7 +653,7 @@ def test_admin_page_has_poll_button_and_no_external_script():
     assert "factoryPrompts.score" in page
     assert "命中词自己填写" in page
     assert "每个目标任务用自己的模型和提示词" not in page
-    assert "订阅源和标签指标" in page
+    assert "订阅源和指标" in page
     assert "全球" in page
     assert "失败就换下一个" in page
     assert 'multiple size="6"' not in page
