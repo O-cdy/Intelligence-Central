@@ -1,6 +1,6 @@
 # 接口说明
 
-日期：2026-11-12
+日期：2026-12-02
 
 第一阶段没有供看板调用的 HTTP 服务。打开 HTML 不需要联网。本文说明这些实际存在的约定：命令、本机控制台接口、NewAPI、模型返回的 JSON。报文以本文为准。调用时机见 `design.md`。
 
@@ -25,7 +25,7 @@ python -m news_board admin
 
 这些接口只在 `127.0.0.1:8766`。每个请求先查 Host：必须是 `127.0.0.1:8766` 或 `localhost:8766`；带 Origin 头时必须是 `http://` 加这两个地址之一。不满足的回 403，报文 `{"ok": false, "error": "只接受本机控制台页面的请求"}`，GET 和 POST 都一样。
 
-`GET /api/state` 增加 `tasks`（含 `next_text` 和 `last_status`）、`goals`、`indicators`、`job_types`、`launch_at_login`、`login_launch_supported`、`poll_status`、`runs`。`login_launch_supported` 为假时页面隐藏「登录后自动运行」。`runs` 是最近 8 次，含每个源的 `status`、`error`、`item_count`。`poll_status` 含 `running`、`stopping`、`message` 和 `progress`。`progress` 有当前源、第几个源、第几条和 `step`。数据库在控制台启动时初始化一次，读状态不再触发写库。
+`GET /api/state` 增加 `tasks`（含 `next_text` 和 `last_status`）、`goals`、`indicators`、`job_types`、`launch_at_login`、`login_launch_supported`、`poll_status`、`runs`。`login_launch_supported` 为假时页面隐藏「登录后自动运行」。`runs` 是最近 8 次，含每个源的 `status`、`error`、`error_class`、`item_count`，以及这一轮的 `accounts`、`undated_count`、`budget_stopped`。`accounts` 的桶名与 `db.md` 的 `poll_run_accounts` 一致。`poll_status` 含 `running`、`stopping`、`message` 和 `progress`。`progress` 有当前源、第几个源、第几条、`step`，以及已用掉的模型请求次数和总帽（总帽为 0 时表示不加总帽）。接口不返回提示词正文或密钥。数据库在控制台启动时初始化一次，读状态不再触发写库。
 
 `POST /api/tasks` 新建定时计划。`POST /api/tasks/update` 修改。`POST /api/tasks/disable` 停用。`POST /api/tasks/delete` 只删计划。定时计划只决定何时跑，不再用它上面的源勾选过滤这一轮。
 
@@ -61,7 +61,7 @@ Content-Type: application/json
 
 超时和 HTTP 429 对当前模型重试，次数是该订阅自己的重试次数，然后换下一个。HTTP 400、401、403、404、503，以及响应表明模型不存在时，不重试，直接换下一个。评分在目标任务排了模型时按那个顺序换，没排则按订阅顺序。翻译按订阅里的模型顺序换。不请求全文。评分名单用尽时，只把这个目标任务记成 `failed`，不因此取消别的任务已经写下的分数。翻译名单用尽时，这篇不写入共用译文，已经写下的分数保留。
 
-先给每个开着模型、且自己还没有成功解读的目标任务打分。该任务的评分提示词为空时改读 `prompts/score.md`。打出分数后，用出厂 `prompts/translate.md` 再请求一次。订阅长文够长且不像菜单时当作正文，并读 `prompts/brief.md`，写入中英标题和要点。只有导语时，同一次请求翻译标题和这段导语，不扩写成要点。导语和正文都没有时只翻译标题，两段摘要留空。后来订阅带上长文，或本轮余量打开导语页并取到正文时，再请求一次，用要点替换导语，只替换一次。打分用库里的正文，否则用导语或原题，这一段不打开链接。已经有分数、还要写标题，或这次替换的旧稿，挤在该源本轮剩下的 `poll.model_items_per_feed` 额度里补，不重新打分。正文状态已经是 `partial` 的不再打开。没打出分数的稿不请求译文。不请求全文。已有的 `analyses.body_zh` 保留，新稿留空。`var/overlay.json` 里的 `prompts` 不参与解读。字段名单和 `{title}`、`{content}` 由程序补上。送入长度不超过 `extract.max_chars`。提示词不写入日志。
+先给每个开着模型、且自己还没有成功解读的目标任务打分。该任务的评分提示词为空时改读 `prompts/score.md`。打出分数后，用出厂 `prompts/translate.md` 再请求一次。订阅长文够长且不像菜单时当作正文，并读 `prompts/brief.md`，写入中英标题和要点。只有导语时，同一次请求翻译标题和这段导语，不扩写成要点。导语和正文都没有时只翻译标题，两段摘要留空。后来订阅带上长文，或本轮余量打开导语页并取到正文时，再请求一次，用要点替换导语，只替换一次。打分用库里的正文，否则用导语或原题，这一段不打开链接。已经有分数、还要写标题，或这次替换的旧稿，挤在该源本轮剩下的 `poll.model_items_per_feed` 额度里补，不重新打分。正文状态已经是 `partial` 的不再打开。没打出分数的稿不请求译文。不请求全文。已有的 `analyses.body_zh` 保留，新稿留空。`var/overlay.json` 里的 `prompts` 不参与解读。字段名单和 `{title}`、`{content}` 由程序补上。送入长度不超过 `extract.max_chars`。提示词不写入日志。每次实际送出的提示词计算 SHA-256，与模型规格哈希一并写入对应的 `goal_readings` 或 `analyses` 行。达到 `poll.max_model_calls_per_run` 而跳过的调用不写失败解读，只增加预算中止计数。
 
 响应只读取 `choices[0].message.content`。从中解析一个 JSON 对象。前后若有多余文字，先取出第一个完整对象；取不出或校验失败，按坏 JSON 处理。
 
@@ -90,4 +90,4 @@ Content-Type: application/json
 
 ## 看板没有接口
 
-`var/board-data.json` 是当次从 SQLite 导出的快照，`var/board.html` 内嵌同一份。筛选在浏览器内完成，不请求本机或远程接口。因此这份 HTML 被拷走后仍然可以筛选和打开原文链接。JSON 不回写数据库。
+`var/board-data.json` 是当次从 SQLite 导出的快照，`var/board.html` 内嵌同一份。筛选在浏览器内完成，不请求本机或远程接口。因此这份 HTML 被拷走后仍然可以筛选和打开原文链接。JSON 不回写数据库。快照覆盖整个导出窗口，必须带上各目标任务的解读状态，不按地址里的 `goal` 预先裁剪。地址不写 `goal`，或写成 `goal=all` 时，阅读页落在「全部」，即使只启用一个目标任务也不自动落下。选中任务时，阅读页用这份快照在本地算出未纳入条数，口径见 `design.md` 的「阅读结果集与深链接」；不新增接口字段，也不把该数字写进地址。

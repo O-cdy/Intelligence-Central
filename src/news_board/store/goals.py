@@ -242,8 +242,8 @@ def save_goal_reading(
         """
         INSERT INTO goal_readings(
             goal_id, item_id, status, title_zh, title_en, summary_zh, summary_en, score, reason,
-            model, error, analyzed_at, topic_source
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            model, error, analyzed_at, topic_source, prompt_hash, model_spec_hash
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(goal_id, item_id) DO UPDATE SET
             status = excluded.status,
             title_zh = excluded.title_zh,
@@ -258,7 +258,9 @@ def save_goal_reading(
             topic_source = CASE
                 WHEN excluded.status = 'ok' THEN 'model'
                 ELSE goal_readings.topic_source
-            END
+            END,
+            prompt_hash = excluded.prompt_hash,
+            model_spec_hash = excluded.model_spec_hash
         """,
         (
             goal_id,
@@ -274,6 +276,8 @@ def save_goal_reading(
             result.get("error"),
             now,
             source,
+            result.get("prompt_hash") or "",
+            result.get("model_spec_hash") or "",
         ),
     )
     if result.get("status") == "ok" and isinstance(result.get("topics"), list):

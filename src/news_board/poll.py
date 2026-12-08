@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import analyze, extract, geo, http, render, store
+from . import analyze, extract, geo, http, pipeline, render, store
 from .config import Config, ConfigError, load_config
 from .feeds import lede_text
 from .outlet import deliver
@@ -30,6 +30,66 @@ EXIT_ERROR = 2
 
 class LockHeld(Exception):
     """Another poll still owns the lock file."""
+
+
+@dataclass
+class _Budget:
+    cap: int
+    used: int = 0
+    stopped: int = 0
+
+    def remaining(self) -> int | None:
+        if self.cap <= 0:
+            return None
+        return max(0, self.cap - self.used)
+
+    def can_send(self) -> bool:
+        remain = self.remaining()
+        return remain is None or remain > 0
+
+    def consume(self, n: int = 1) -> int:
+        if n <= 0:
+            return 0
+        remain = self.remaining()
+        if remain is None:
+            self.used += n
+            return n
+        take = min(n, remain)
+        self.used += take
+        self.stopped += n - take
+        return take
+
+    def skip(self, n: int = 1) -> None:
+        if n > 0:
+            self.stopped += n
+
+
+@dataclass
+class _Ledger:
+    budget: _Budget
+    accounts: dict
+    logs: Path
+    retention: int
+    undated: int = 0
+    progress: object = None
+
+
+def _classify_feed_error(error, status: int) -> str:
+    if error is not None:
+        text = str(error).lower()
+        if "timed out" in text or "timeout" in text or isinstance(error, TimeoutError):
+            return "timeout"
+        message = str(error)
+        if "exceeds" in message and "bytes" in message:
+            return "http"
+        if "unsupported" in message.lower() and (
+            "scheme" in message.lower() or "redirect" in message.lower() or "url" in message.lower()
+        ):
+            return "http"
+        return "other"
+    if status != 200:
+        return "http"
+    return "ok"
 
 
 def utc_now() -> str:
@@ -104,6 +164,15 @@ def _log(logs: Path, message: str, retention_days: int) -> None:
         modified = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
         if modified < cutoff:
             path.unlink(missing_ok=True)
+
+
+def _slog(logs: Path, event: str, retention_days: int, **fields) -> None:
+    parts = [event]
+    for key, value in fields.items():
+        if value is None or value == "":
+            continue
+        parts.append(f"{key}={value}")
+    _log(logs, " ".join(parts), retention_days)
 
 
 def _client(config: Config):
@@ -345,10 +414,12 @@ def _selected_feeds(config: Config, goals: list[dict], only_feed_ids: set[str] |
     return selected
 
 
-def _ask_model(config, prompt, title, content, client, targets, parse):
+def _ask_model(config, prompt, title, content, client, targets, parse, ledger=None):
     """One request loop. parse reads either the whole reply or one stage."""
     messages = analyze.build_messages(prompt, title, content, config.max_chars)
     last_error = "no model"
+    call = _Call(prompt, title, content, list(targets), parse)
+    budget = None if ledger is None else ledger.budget
     for target in targets:
         model = target["model"]
         endpoint = str(target["base_url"]).rstrip("/") + "/chat/completions"
@@ -360,9 +431,31 @@ def _ask_model(config, prompt, title, content, client, targets, parse):
         temperature = float(target.get("temperature", config.temperature))
         max_tokens = int(target.get("max_tokens", config.max_tokens))
         model_timeout = int(target.get("timeout_seconds", config.model_timeout_seconds))
+        prompt_digest = analyze.prompt_hash(messages)
+        spec_digest = analyze.model_spec_hash(
+            model=model,
+            subscription_id=str(target.get("id") or ""),
+            timeout_seconds=model_timeout,
+            max_tokens=max_tokens,
+            temperature=temperature,
+        )
         for attempt in range(attempts):
+            if budget is not None and not budget.can_send():
+                budget.skip(1)
+                _bump(ledger, "model_budget")
+                return _attach_hashes(
+                    call, {"status": "failed", "error": last_error, "attributes": {}}
+                )
             payload = analyze.build_payload(model, messages, temperature, max_tokens)
             data = json.dumps(payload).encode()
+            _remember_hash(call, {"prompt_hash": prompt_digest, "model_spec_hash": spec_digest})
+            if budget is not None:
+                budget.consume(1)
+                _report(
+                    getattr(ledger, "progress", None),
+                    model_calls_used=budget.used,
+                    model_calls_cap=budget.cap,
+                )
             try:
                 status, body = client(
                     "POST",
@@ -389,8 +482,8 @@ def _ask_model(config, prompt, title, content, client, targets, parse):
                 break
             parsed["model"] = model
             parsed["status"] = "ok"
-            return parsed
-    return {"status": "failed", "error": last_error, "attributes": {}}
+            return _attach_hashes(call, parsed)
+    return _attach_hashes(call, {"status": "failed", "error": last_error, "attributes": {}})
 
 
 def _factory_text(config, name: str) -> str:
@@ -416,7 +509,9 @@ def _brief_grade(conn, item_id: int) -> str:
     return "" if row is None else (row["brief_grade"] or "")
 
 
-def _translate_once(config, conn, item_id, title, content, client, ready, now, grade: str) -> bool:
+def _translate_once(
+    config, conn, item_id, title, content, client, ready, now, grade: str, ledger=None
+) -> bool:
     current = _brief_grade(conn, item_id)
     if current == "body":
         return True
@@ -435,8 +530,10 @@ def _translate_once(config, conn, item_id, title, content, client, ready, now, g
         client,
         ready,
         lambda text: analyze.parse_translation_text(text, require_summary=grade != "title"),
+        ledger,
     )
     if parsed.get("status") != "ok":
+        _bump(ledger, "translate_failed")
         return False
     if grade == "title":
         parsed["summary_zh"] = ""
@@ -445,6 +542,17 @@ def _translate_once(config, conn, item_id, title, content, client, ready, now, g
     else:
         parsed["brief_grade"] = grade
     store.save_translation(conn, item_id, parsed, now)
+    _bump(ledger, "translate_ok")
+    if ledger is not None:
+        _slog(
+            ledger.logs,
+            "poll_translate",
+            ledger.retention,
+            item_id=item_id,
+            status="ok",
+            prompt_hash=parsed.get("prompt_hash"),
+            model_spec_hash=parsed.get("model_spec_hash"),
+        )
     return True
 
 
@@ -466,6 +574,23 @@ class _Call:
     target_index: int = 0
     attempt: int = 0
     last_error: str = "no model"
+    prompt_hashes: list = None
+    spec_hashes: list = None
+    seen_hashes: set = None
+
+    def __post_init__(self):
+        if self.prompt_hashes is None:
+            self.prompt_hashes = []
+        if self.spec_hashes is None:
+            self.spec_hashes = []
+        if self.seen_hashes is None:
+            self.seen_hashes = set()
+
+    def hash_fields(self) -> dict:
+        return {
+            "prompt_hash": ",".join(self.prompt_hashes),
+            "model_spec_hash": ",".join(self.spec_hashes),
+        }
 
 
 @dataclass
@@ -493,6 +618,9 @@ def _call_spec(config, call: _Call) -> dict:
     target = call.targets[call.target_index]
     messages = analyze.build_messages(call.prompt, call.title, call.content, config.max_chars)
     model = target["model"]
+    timeout = int(target.get("timeout_seconds", config.model_timeout_seconds))
+    max_tokens = int(target.get("max_tokens", config.max_tokens))
+    temperature = float(target.get("temperature", config.temperature))
     return {
         "endpoint": str(target["base_url"]).rstrip("/") + "/chat/completions",
         "headers": {
@@ -500,17 +628,39 @@ def _call_spec(config, call: _Call) -> dict:
             "Content-Type": "application/json",
         },
         "data": json.dumps(
-            analyze.build_payload(
-                model,
-                messages,
-                float(target.get("temperature", config.temperature)),
-                int(target.get("max_tokens", config.max_tokens)),
-            )
+            analyze.build_payload(model, messages, temperature, max_tokens)
         ).encode(),
-        "timeout": int(target.get("timeout_seconds", config.model_timeout_seconds)),
+        "timeout": timeout,
         "attempts": int(target.get("retry_limit", config.retry_limit)) + 1,
         "model": model,
+        "prompt_hash": analyze.prompt_hash(messages),
+        "model_spec_hash": analyze.model_spec_hash(
+            model=model,
+            subscription_id=str(target.get("id") or ""),
+            timeout_seconds=timeout,
+            max_tokens=max_tokens,
+            temperature=temperature,
+        ),
     }
+
+
+def _remember_hash(call: _Call, spec: dict) -> None:
+    key = (spec.get("prompt_hash") or "", spec.get("model_spec_hash") or "")
+    if not key[0] and not key[1]:
+        return
+    if key in call.seen_hashes:
+        return
+    call.seen_hashes.add(key)
+    if key[0]:
+        call.prompt_hashes.append(key[0])
+    if key[1]:
+        call.spec_hashes.append(key[1])
+
+
+def _attach_hashes(call: _Call | None, parsed: dict) -> dict:
+    if call is not None:
+        parsed.update(call.hash_fields())
+    return parsed
 
 
 def _consume_attempt(call: _Call, spec: dict, outcome):
@@ -521,7 +671,8 @@ def _consume_attempt(call: _Call, spec: dict, outcome):
         if call.attempt + 1 < attempts:
             call.attempt += 1
             return None
-        return _next_model(call)
+        nxt = _next_model(call)
+        return None if nxt is None else _attach_hashes(call, nxt)
     status, body = outcome
     if status == 429 and call.attempt + 1 < attempts:
         call.last_error = "HTTP 429"
@@ -529,15 +680,17 @@ def _consume_attempt(call: _Call, spec: dict, outcome):
         return None
     if status != 200:
         call.last_error = f"HTTP {status}"
-        return _next_model(call)
+        nxt = _next_model(call)
+        return None if nxt is None else _attach_hashes(call, nxt)
     try:
         parsed = call.parse(analyze.content_from_response(body))
     except analyze.AnalyzeError as exc:
         call.last_error = str(exc)
-        return _next_model(call)
+        nxt = _next_model(call)
+        return None if nxt is None else _attach_hashes(call, nxt)
     parsed["model"] = spec["model"]
     parsed["status"] = "ok"
-    return parsed
+    return _attach_hashes(call, parsed)
 
 
 def _next_model(call: _Call):
@@ -595,7 +748,13 @@ def _write_call(config, title, content, ready, grade: str) -> _Call:
     return _Call(instruction, title, content[: config.max_chars], list(ready), parse)
 
 
-def _arm_job(config, conn, job: _Job, ready, topic_rows, now: str) -> None:
+def _bump(ledger, bucket: str, n: int = 1) -> None:
+    if ledger is None or n <= 0:
+        return
+    ledger.accounts[bucket] = ledger.accounts.get(bucket, 0) + n
+
+
+def _arm_job(config, conn, job: _Job, ready, topic_rows, now: str, ledger=None) -> None:
     if job.pending:
         if not ready:
             store.save_analysis(
@@ -605,6 +764,7 @@ def _arm_job(config, conn, job: _Job, ready, topic_rows, now: str) -> None:
                 store.save_goal_reading(
                     conn, goal["id"], job.item_id, {"status": "unconfigured"}, now
                 )
+                _bump(ledger, "model_unconfigured")
             job.pending = []
             job.done = True
             return
@@ -622,7 +782,7 @@ def _arm_job(config, conn, job: _Job, ready, topic_rows, now: str) -> None:
                 now,
             )
             job.pending = job.pending[1:]
-            _arm_job(config, conn, job, ready, topic_rows, now)
+            _arm_job(config, conn, job, ready, topic_rows, now, ledger)
             return
         job.call = call
         job.call_kind = "score"
@@ -649,14 +809,33 @@ def _arm_job(config, conn, job: _Job, ready, topic_rows, now: str) -> None:
     job.call_kind = "translate"
 
 
-def _apply_job(config, conn, job: _Job, parsed: dict, ready, topic_rows, now: str) -> None:
+def _apply_job(
+    config, conn, job: _Job, parsed: dict, ready, topic_rows, now: str, ledger=None
+) -> None:
     job.call = None
     if job.call_kind == "score":
         goal = job.pending[0]
         store.save_goal_reading(conn, goal["id"], job.item_id, parsed, now)
+        if parsed.get("status") == "ok":
+            _bump(ledger, "model_ok")
+        elif parsed.get("status") == "unconfigured":
+            _bump(ledger, "model_unconfigured")
+        else:
+            _bump(ledger, "model_failed")
+        if ledger is not None:
+            _slog(
+                ledger.logs,
+                "poll_score",
+                ledger.retention,
+                goal_id=goal["id"],
+                item_id=job.item_id,
+                status=parsed.get("status"),
+                prompt_hash=parsed.get("prompt_hash"),
+                model_spec_hash=parsed.get("model_spec_hash"),
+            )
         job.pending = job.pending[1:]
         job.call_kind = ""
-        _arm_job(config, conn, job, ready, topic_rows, now)
+        _arm_job(config, conn, job, ready, topic_rows, now, ledger)
         return
     if parsed.get("status") == "ok":
         if job.write_grade == "title":
@@ -666,6 +845,19 @@ def _apply_job(config, conn, job: _Job, parsed: dict, ready, topic_rows, now: st
         else:
             parsed["brief_grade"] = job.write_grade
         store.save_translation(conn, job.item_id, parsed, now)
+        _bump(ledger, "translate_ok")
+    else:
+        _bump(ledger, "translate_failed")
+    if ledger is not None:
+        _slog(
+            ledger.logs,
+            "poll_translate",
+            ledger.retention,
+            item_id=job.item_id,
+            status=parsed.get("status"),
+            prompt_hash=parsed.get("prompt_hash"),
+            model_spec_hash=parsed.get("model_spec_hash"),
+        )
     job.done = True
 
 
@@ -687,21 +879,37 @@ def _load_job(config, conn, goals, feed_id: str, identity: str) -> _Job | None:
 
 
 def _run_model_jobs(
-    config, conn, jobs: list[_Job], client, ready, topic_rows, now, progress, should_stop
+    config, conn, jobs: list[_Job], client, ready, topic_rows, now, progress,
+    should_stop, ledger=None
 ) -> bool:
     """Send model requests model_concurrency at a time. Saves stay on this thread."""
     queued = list(jobs)
     active: list[_Job] = []
     finished = 0
     workers = config.model_concurrency
+    budget = None if ledger is None else ledger.budget
     while queued or active:
         if _stopped(should_stop) and not active:
             return True
+        if budget is not None and not budget.can_send():
+            leftover = len(queued) + sum(1 for job in active if job.call is not None)
+            budget.skip(leftover)
+            _bump(ledger, "model_budget", leftover)
+            if ledger is not None:
+                _slog(
+                    ledger.logs,
+                    "poll_budget_stop",
+                    ledger.retention,
+                    used=budget.used,
+                    cap=budget.cap,
+                    skipped=budget.stopped,
+                )
+            return False
         while queued and len(active) < workers:
             if _stopped(should_stop):
                 return True
             job = queued.pop(0)
-            _arm_job(config, conn, job, ready, topic_rows, now)
+            _arm_job(config, conn, job, ready, topic_rows, now, ledger)
             if job.done:
                 finished += 1
                 _report(
@@ -710,21 +918,45 @@ def _run_model_jobs(
                     item_index=finished,
                     item_total=len(jobs),
                     step="解析",
+                    model_calls_used=0 if budget is None else budget.used,
+                    model_calls_cap=0 if budget is None else budget.cap,
                 )
                 continue
             active.append(job)
         if not active:
             break
-        specs = [_call_spec(config, job.call) for job in active if job.call is not None]
         flying = [job for job in active if job.call is not None]
+        if budget is not None:
+            allowed = budget.remaining()
+            if allowed == 0:
+                budget.skip(len(flying) + len(queued))
+                _bump(ledger, "model_budget", len(flying) + len(queued))
+                return False
+            if allowed is not None and allowed < len(flying):
+                skipped = flying[allowed:]
+                flying = flying[:allowed]
+                budget.skip(len(skipped) + len(queued))
+                _bump(ledger, "model_budget", len(skipped) + len(queued))
+                queued = []
+        specs = [_call_spec(config, job.call) for job in flying]
+        for job, spec in zip(flying, specs):
+            _remember_hash(job.call, spec)
+        if budget is not None:
+            budget.consume(len(specs))
+            _report(
+                progress,
+                model_calls_used=budget.used,
+                model_calls_cap=budget.cap,
+            )
         outcomes = _post_specs(client, specs, workers)
         nxt: list[_Job] = []
+        sent_ids = {id(job) for job in flying}
         for job, outcome, spec in zip(flying, outcomes, specs):
             parsed = _consume_attempt(job.call, spec, outcome)
             if parsed is None:
                 nxt.append(job)
                 continue
-            _apply_job(config, conn, job, parsed, ready, topic_rows, now)
+            _apply_job(config, conn, job, parsed, ready, topic_rows, now, ledger)
             if job.done:
                 finished += 1
                 _report(
@@ -733,31 +965,54 @@ def _run_model_jobs(
                     item_index=finished,
                     item_total=len(jobs),
                     step="解析",
+                    model_calls_used=0 if budget is None else budget.used,
+                    model_calls_cap=0 if budget is None else budget.cap,
                 )
             else:
                 nxt.append(job)
+        for job in active:
+            if id(job) not in sent_ids and job.call is not None:
+                job.call = None
+                job.done = True
         active = nxt
+        if budget is not None and not budget.can_send() and not active:
+            return False
         if _stopped(should_stop):
             return True
     return False
 
 
 def _open_ready_pages(
-    config, conn, pages, client, cache, headers, ready, now, progress, should_stop
+    config, conn, pages, client, cache, headers, ready, now, progress, should_stop, ledger=None
 ):
     """Open a lede page once. A partial body is not opened again."""
+    budget = None if ledger is None else ledger.budget
     for index, (feed_id, identity) in enumerate(pages, start=1):
         if _stopped(should_stop):
             return True
+        if budget is not None and not budget.can_send():
+            remain = len(pages) - index + 1
+            budget.skip(remain)
+            _bump(ledger, "model_budget", remain)
+            _slog(
+                ledger.logs,
+                "poll_budget_stop",
+                ledger.retention,
+                used=budget.used,
+                cap=budget.cap,
+                skipped=budget.stopped,
+                step="open_lede",
+            )
+            return False
         row = conn.execute("SELECT * FROM items WHERE canonical_url = ?", (identity,)).fetchone()
         item_id = 0 if row is None else int(row["id"])
         if row is None or row["body_status"] != "missing" or _brief_grade(conn, item_id) != "lede":
             continue
         _report(progress, phase="item", feed_id=feed_id, item_index=index, step="读取正文")
-        text = _body_text(config, row, client, cache, headers, conn, now)
-        if text and ready:
+        body = _body_text(config, row, client, cache, headers, conn, now)
+        if body and ready:
             _translate_once(
-                config, conn, item_id, row["title"] or "", text, client, ready, now, "body"
+                config, conn, item_id, row["title"] or "", body, client, ready, now, "body", ledger
             )
     return False
 
@@ -844,7 +1099,8 @@ def _store_feed_items(config, conn, feed, items, goals, now: str) -> None:
 
 
 def _ingest_feeds(
-    config, conn, selected, client, headers, goals, run_id, now, failed, progress, should_stop
+    config, conn, selected, client, headers, goals, run_id, now, failed, progress,
+    should_stop, ledger=None
 ) -> bool:
     size = max(1, config.feed_concurrency)
     total = len(selected)
@@ -869,18 +1125,43 @@ def _ingest_feeds(
             )
             if error is not None or status != 200:
                 message = str(error) if error is not None else f"HTTP {status}"
-                store.record_feed(conn, run_id, feed.id, "failed", message, 0)
+                error_class = _classify_feed_error(error, status)
+                store.record_feed(conn, run_id, feed.id, "failed", message, 0, error_class)
                 failed.append({"id": feed.id, "name": feed.name, "error": message})
+                if ledger is not None:
+                    _bump(ledger, f"feed_{error_class}")
+                _slog(
+                    config.logs,
+                    "poll_feed",
+                    config.retention_days,
+                    feed_id=feed.id,
+                    status="failed",
+                    error_class=error_class,
+                )
                 _log(config.logs, f"{now} {feed.id} failed {message}", config.retention_days)
                 continue
             try:
                 source = get_source(feed.kind)
                 items = _newest(source.parse(payload, feed.url), config.max_items_per_feed)
             except (UnknownSource, ValueError) as exc:
-                store.record_feed(conn, run_id, feed.id, "failed", str(exc), 0)
+                store.record_feed(conn, run_id, feed.id, "failed", str(exc), 0, "parse")
                 failed.append({"id": feed.id, "name": feed.name, "error": str(exc)})
+                if ledger is not None:
+                    _bump(ledger, "feed_parse")
+                _slog(
+                    config.logs,
+                    "poll_feed",
+                    config.retention_days,
+                    feed_id=feed.id,
+                    status="failed",
+                    error_class="parse",
+                )
                 _log(config.logs, f"{now} {feed.id} failed {exc}", config.retention_days)
                 continue
+            undated = sum(1 for item in items if not (item.get("published_at") or "").strip())
+            if ledger is not None and undated:
+                ledger.undated += undated
+                _bump(ledger, "items_undated", undated)
             _store_feed_items(config, conn, feed, items, goals, now)
             for item_index, item in enumerate(items, start=1):
                 _report(
@@ -894,7 +1175,24 @@ def _ingest_feeds(
                     item_total=len(items),
                     step="规则主题",
                 )
-            store.record_feed(conn, run_id, feed.id, "ok", "", len(items))
+            if items:
+                store.record_feed(conn, run_id, feed.id, "ok", "", len(items), "ok")
+                if ledger is not None:
+                    _bump(ledger, "feed_ok")
+            else:
+                store.record_feed(conn, run_id, feed.id, "ok", "", 0, "empty")
+                if ledger is not None:
+                    _bump(ledger, "feed_empty")
+            _slog(
+                config.logs,
+                "poll_feed",
+                config.retention_days,
+                feed_id=feed.id,
+                status="ok",
+                error_class="ok" if items else "empty",
+                item_count=len(items),
+                undated=undated,
+            )
             _log(config.logs, f"{now} {feed.id} ok {len(items)}", config.retention_days)
             _report(
                 progress,
@@ -923,6 +1221,7 @@ def _read_selected(
     now,
     progress,
     should_stop,
+    ledger=None,
 ) -> bool:
     jobs: list[_Job] = []
     pages: list[tuple[str, str]] = []
@@ -951,10 +1250,12 @@ def _read_selected(
             if job is not None:
                 jobs.append(job)
         pages.extend((feed.id, identity) for identity in page_ids)
-    if _run_model_jobs(config, conn, jobs, client, ready, topic_rows, now, progress, should_stop):
+    if _run_model_jobs(
+        config, conn, jobs, client, ready, topic_rows, now, progress, should_stop, ledger
+    ):
         return True
     return _open_ready_pages(
-        config, conn, pages, client, cache, headers, ready, now, progress, should_stop
+        config, conn, pages, client, cache, headers, ready, now, progress, should_stop, ledger
     )
 
 
@@ -1006,45 +1307,81 @@ def execute(
         cache: dict[str, tuple[int, bytes]] = {}
         selected = _selected_feeds(config, goals, only_feed_ids)
         total = len(selected)
+        cap = int(getattr(config, "max_model_calls_per_run", 0) or 0)
+        ledger = _Ledger(
+            budget=_Budget(cap=cap),
+            accounts={},
+            logs=config.logs,
+            retention=config.retention_days,
+            progress=progress,
+        )
+        _report(progress, model_calls_used=0, model_calls_cap=cap)
         if not only_feed_ids and any(goal["enabled"] and not goal["feed_ids"] for goal in goals):
             _log(
                 config.logs,
                 f"警告：有启用任务的源名单为空，这一轮抓全部 {total} 个启用源。",
                 config.retention_days,
             )
-        if not skip_ingest:
-            paused = _ingest_feeds(
-                config,
-                conn,
-                selected,
-                client,
-                headers,
-                goals,
-                run_id,
-                now,
-                failed,
-                progress,
-                should_stop,
-            )
-        if not paused:
-            paused = _read_selected(
-                config,
-                conn,
-                selected,
-                goals,
-                client,
-                cache,
-                headers,
-                ready,
-                topic_rows,
-                now,
-                progress,
-                should_stop,
-            )
-        if paused:
-            _report(progress, phase="paused", step="已暂停")
-        else:
-            _report(progress, phase="board", step="写看板")
+        for step_name in pipeline.enabled_step_names():
+            if paused and step_name in {"ingest", "rule_tags", "score", "translate", "open_lede"}:
+                continue
+            if step_name == "ingest":
+                if skip_ingest:
+                    continue
+                paused = _ingest_feeds(
+                    config,
+                    conn,
+                    selected,
+                    client,
+                    headers,
+                    goals,
+                    run_id,
+                    now,
+                    failed,
+                    progress,
+                    should_stop,
+                    ledger,
+                )
+            elif step_name == "rule_tags":
+                # Rule tags are written with ingest for the items just stored.
+                continue
+            elif step_name in {"score", "translate", "open_lede"}:
+                if step_name != "score":
+                    continue
+                paused = _read_selected(
+                    config,
+                    conn,
+                    selected,
+                    goals,
+                    client,
+                    cache,
+                    headers,
+                    ready,
+                    topic_rows,
+                    now,
+                    progress,
+                    should_stop,
+                    ledger,
+                )
+            elif step_name == "render":
+                if paused:
+                    _report(
+                        progress,
+                        phase="paused",
+                        step="已暂停",
+                        model_calls_used=ledger.budget.used,
+                        model_calls_cap=cap,
+                    )
+                else:
+                    _report(
+                        progress,
+                        phase="board",
+                        step="写看板",
+                        model_calls_used=ledger.budget.used,
+                        model_calls_cap=cap,
+                    )
+            elif step_name == "outlet":
+                continue
         records = store.list_board_records(conn)
         snapshot = render.build_snapshot(
             records,
@@ -1068,17 +1405,35 @@ def execute(
                 for goal in goals
                 if goal["enabled"]
             ],
-            goal_id=store.DEFAULT_GOAL_ID,
+            goal_id="",
         )
         data_path = config.board.with_name("board-data.json")
         if not template_path.is_file():
             raise FileNotFoundError("board template is missing")
         template = template_path.read_text(encoding="utf-8")
         render.write_board(snapshot, template, config.board, data_path)
-        try:
-            deliver(config, conn, client=client, now=now)
-        except (http.HttpFailure, OSError) as exc:
-            _log(config.logs, f"{now} outlet failed {exc}", config.retention_days)
+        if "outlet" in pipeline.enabled_step_names():
+            try:
+                deliver(config, conn, client=client, now=now)
+            except (http.HttpFailure, OSError) as exc:
+                _log(config.logs, f"{now} outlet failed {exc}", config.retention_days)
+        store.set_run_counts(
+            conn,
+            run_id,
+            undated_count=ledger.undated,
+            budget_stopped=ledger.budget.stopped,
+        )
+        store.replace_run_accounts(conn, run_id, ledger.accounts)
+        _slog(
+            config.logs,
+            "poll_run",
+            config.retention_days,
+            run_id=run_id,
+            undated=ledger.undated,
+            budget_stopped=ledger.budget.stopped,
+            model_calls_used=ledger.budget.used,
+            model_calls_cap=cap,
+        )
         if paused:
             run_status = "paused"
         elif failed:

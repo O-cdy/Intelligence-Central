@@ -108,14 +108,134 @@ try {
   #nav-collapse .icon-expand { display:none; }
   .multi-panel[hidden] { display:none; }
   .filter-bar { display:flex; align-items:flex-end; gap:16px; margin:18px 0 16px; padding:14px 16px 12px; background:var(--card); border:1px solid var(--line); border-radius:16px; }
-  .layout-bar { display:flex; flex:none; align-self:flex-end; }
-  .layout-bar button { height:36px; padding:0 4px; border:0; background:transparent; cursor:pointer; color:var(--muted); font-size:13px; white-space:nowrap; }
-  .board-grid { display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); gap:16px; margin-top:8px; align-items:start; }
+  .layout-bar { display:flex; flex:none; align-self:flex-end; margin-left:auto; padding-bottom:2px; }
+  .layout-bar button {
+    height:auto; padding:0; border:0; background:transparent; cursor:pointer;
+    color:var(--muted); font-size:13px; white-space:nowrap; text-decoration:underline; text-underline-offset:3px;
+  }
+  .layout-bar button:hover { color:var(--ink); }
+  .filters-more-toggle {
+    height:36px; padding:0 12px; border:1px dashed var(--line); border-radius:10px;
+    background:transparent; cursor:pointer; color:var(--muted); font:inherit; font-size:13px;
+    align-self:flex-end; flex:none; white-space:nowrap;
+  }
+  .filters-more {
+    display:flex; flex-wrap:wrap; gap:12px 14px; align-items:flex-end;
+    flex:1 1 100%; width:100%; order:20; margin-top:8px; padding-top:8px; border-top:1px solid var(--line);
+  }
+  .filters-more[hidden] { display:none !important; margin:0; padding:0; border:0; }
+  .filters-more .custom-dates { flex:1 1 280px; max-width:none; }
+  .filters-more .custom-dates-row { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
+  .filters-more .custom-dates-row label { flex:1 1 120px; min-width:0; }
+  .filter-bar { flex-wrap:nowrap; align-items:flex-end; }
+  .filters { flex-wrap:wrap; align-items:flex-end; }
+  .time-field { flex:1 1 140px; max-width:180px; }
+  .time-row { display:flex; gap:8px; align-items:center; }
+  .time-row .time-pick { flex:1; min-width:0; }
+  .rank-expand {
+    margin:8px 4px 4px; height:32px; width:calc(100% - 8px); border:1px solid var(--line); border-radius:8px;
+    background:transparent; cursor:pointer; color:var(--muted); font:inherit; font-size:13px;
+  }
+  .rank-expand:hover { color:var(--ink); border-color:var(--ink); }
+  .pane-tabs { display:flex; gap:8px; margin:4px 0 0; }
+  .pane-tabs button { height:36px; padding:0 14px; border:1px solid var(--line); background:var(--card); border-radius:999px; color:var(--muted); cursor:pointer; font:inherit; font-size:14px; }
+  .pane-tabs button.on { background:var(--nav-on); color:var(--ink); border-color:transparent; }
+  .excluded-hint { margin:0 0 12px; padding:10px 14px; background:var(--card); border:1px solid var(--line); border-radius:12px; color:var(--muted); font-size:14px; line-height:1.55; }
+  .excluded-hint[hidden] { display:none; }
+  .board-grid { display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); gap:12px; margin-top:8px; align-items:start; }
   .board-card { position:relative; display:flex; flex-direction:column; min-width:0; background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
   .board-card[data-card="glance"] { grid-column:span 12; height:112px; }
   .board-card[data-card="map"] { grid-column:span 8; height:460px; }
   .board-card[data-card="rank"] { grid-column:span 4; height:460px; }
   .board-card[data-card="feed"] { grid-column:span 12; height:640px; }
+  .board-grid.is-default {
+    --h-map: 280px;
+    --h-rank: 240px;
+    --h-feed: 532px;
+    --h-left: 532px;
+    grid-template-rows: var(--h-map) var(--h-rank);
+  }
+  .board-grid.is-default .board-card[data-card="glance"] { display:none; }
+  .board-grid.is-default .board-card[data-card="map"] {
+    grid-column:1 / span 4; grid-row:1; height:var(--h-map); overflow:hidden;
+    border-radius:16px 16px 0 0; border-bottom-color:transparent;
+  }
+  .board-grid.is-default .board-card[data-card="rank"] {
+    grid-column:1 / span 4; grid-row:2; height:var(--h-rank);
+    border-radius:0 0 16px 16px; margin-top:-1px;
+  }
+  .board-grid.is-default .board-card[data-card="feed"] {
+    grid-column:5 / span 8; grid-row:1 / span 2; height:var(--h-feed);
+  }
+  .board-grid.is-default.is-combo {
+    row-gap: 0;
+    column-gap: 12px;
+  }
+  .board-grid.is-default.is-combo .board-card[data-card="map"] {
+    border-bottom: 0;
+    border-radius: 16px 16px 0 0;
+  }
+  .board-grid.is-default.is-combo .board-card[data-card="rank"] {
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 16px 16px;
+    margin-top: 0;
+  }
+  .board-grid.is-default.is-combo .board-card[data-card="map"] .card-grip { opacity:.45; }
+  .board-grid.is-default.is-combo .board-card[data-card="rank"] .card-head,
+  .board-grid.is-default.is-combo .board-card[data-card="rank"] .card-grip,
+  .board-grid.is-default.is-combo .board-card[data-card="rank"] .open-timeline-row,
+  .board-grid.is-default.is-combo .board-card[data-card="map"] .resize-y {
+    display: none;
+  }
+  .board-grid.is-default.is-combo .board-card[data-card="rank"] .card-body.rank {
+    padding-top: 10px;
+  }
+  .board-grid.is-default.is-combo .board-card[data-card="rank"] .card-body.rank::before {
+    content: attr(data-rank-label);
+    display: block;
+    margin: 0 8px 8px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .board-grid.is-default .day {
+    grid-template-columns:minmax(72px, 100px) minmax(0,1fr); gap:8px 12px;
+  }
+  .board-grid.is-default .entry {
+    grid-template-columns:52px minmax(0,1fr); gap:10px;
+  }
+  .board-grid.is-default .item h2,
+  .item h2 {
+    writing-mode:horizontal-tb; text-orientation:mixed;
+    word-break:break-word; overflow-wrap:anywhere; max-width:100%;
+  }
+  .board-grid.is-default .board-card[data-card="map"] .map-body { overflow:hidden; }
+  .board-grid.is-default .map-stage {
+    flex:1; min-height:0; display:flex; align-items:center; justify-content:center; overflow:hidden;
+  }
+  .board-grid.is-default #world-map {
+    width:100%; height:100%; max-height:100%; min-height:0; flex:1 1 auto; background:transparent;
+  }
+  .board-grid.is-timeline .board-card[data-card="glance"],
+  .board-grid.is-timeline .board-card[data-card="map"],
+  .board-grid.is-timeline .board-card[data-card="rank"] { display:none; }
+  .board-grid.is-timeline .board-card[data-card="feed"] { grid-column:1 / span 12; height:auto; min-height:640px; }
+  .news-view.is-timeline .layout-bar { display:none; }
+  @media (max-width: 900px), (max-height: 740px) {
+    .board-grid.is-timeline .board-card[data-card="feed"] { min-height:max(420px, 55vh); }
+  }
+  @media (max-width: 900px) and (max-height: 740px) {
+    .board-grid.is-default .board-card[data-card="map"] { max-height:min(16vh, 150px); min-height:120px; }
+    .news-view .filter-bar { margin:4px 0 6px; padding:6px 8px; }
+    .excluded-hint { margin:0 0 8px; padding:8px 10px; font-size:13px; }
+  }
+  .rank-stats { flex:none; display:flex; gap:12px; margin-top:auto; padding:10px 8px 4px; border-top:1px solid var(--line); }
+  .rank-stats .stat { flex:1; text-align:center; }
+  .rank-stats .stat b { display:block; font-size:22px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .rank-stats[hidden], .open-timeline-row[hidden] { display:none; }
+  .open-timeline-row { margin:8px 14px 12px; }
+  .open-timeline-row button { height:32px; padding:0 10px; border:1px solid var(--line); background:transparent; border-radius:8px; cursor:pointer; color:var(--muted); font:inherit; font-size:13px; }
+  .filter-field.goal-single .multi-toggle { box-shadow:inset 0 0 0 1px var(--accent); }
   .board-card.dragging { opacity:.55; }
   .card-head { display:flex; align-items:center; gap:8px; min-height:52px; padding:10px 16px; border-bottom:1px solid var(--line); cursor:grab; user-select:none; font-size:14px; font-weight:600; flex:none; }
   .card-head:active { cursor:grabbing; }
@@ -136,7 +256,8 @@ try {
   .stat-copy { display:flex; flex-direction:column; gap:2px; line-height:1.35; color:var(--muted); font-size:13px; }
   .stat-copy small { color:var(--muted); font-size:12px; }
   .map-stage { position:relative; flex:1; min-height:180px; display:flex; }
-  #world-map { width:100%; height:100%; min-height:180px; flex:1; display:block; background:var(--map); border-radius:10px; }
+  #world-map { width:100%; height:100%; min-height:180px; flex:1; display:block; background:transparent; border-radius:10px; }
+  #world-map .ocean { fill:var(--map); }
   #world-map .land { cursor:pointer; stroke:#e4d9c8; stroke-width:0.6; }
   #world-map .land.on { stroke:#9f3d2b; stroke-width:1.6; }
   .map-legend { position:absolute; left:10px; bottom:10px; display:flex; align-items:center; gap:8px; margin:0; padding:4px 8px; border-radius:8px; background:var(--card); border:1px solid var(--line); color:var(--muted); font-size:12px; }
@@ -251,7 +372,7 @@ try {
   .updated-note { color:var(--muted); font-size:13px; margin-left:10px; }
   .score { margin-left:auto; flex:none; border-radius:999px; padding:2px 10px; background:var(--pill); color:var(--pill-ink); font-size:12px; font-weight:600; white-space:nowrap; }
   .reason { margin:0; color:var(--muted); font-size:13px; line-height:1.55; }
-  .item h2 { margin:6px 0; font-size:18px; font-weight:600; letter-spacing:.01em; }
+  .item h2 { margin:6px 0; font-size:18px; font-weight:600; letter-spacing:.01em; writing-mode:horizontal-tb; text-orientation:mixed; word-break:break-word; overflow-wrap:anywhere; max-width:100%; }
   .brief { margin:0 0 8px; }
   .workspace.reading .tools,
   .workspace.reading #news-view { display:none; }
@@ -346,7 +467,36 @@ try {
     .board-grid { grid-template-columns:1fr; }
     .board-card { grid-column:auto !important; height:auto !important; min-height:280px; }
     .board-card[data-card="glance"] { min-height:0; }
-    .resize-x, .resize-y, .card-grip, .layout-bar { display:none; }
+    .resize-x, .resize-y, .card-grip { display:none; }
+    .filter-bar .layout-bar { display:flex; align-self:stretch; width:100%; }
+    .filter-bar .layout-bar button {
+      min-width:36px; min-height:44px; height:auto; padding:10px 12px;
+      width:100%; text-align:left; color:var(--ink);
+    }
+    .board-grid.is-default .board-card[data-card="map"],
+    .board-grid.is-default .board-card[data-card="rank"],
+    .board-grid.is-default .board-card[data-card="feed"] {
+      grid-row:auto;
+    }
+    .board-grid.is-default {
+      grid-template-rows:none;
+    }
+    .board-grid.is-default .board-card[data-card="feed"] { order:1; min-height:220px; }
+    .board-grid.is-default .board-card[data-card="map"] {
+      order:2; max-height:min(20vh, 180px); min-height:120px; border-radius:16px 16px 0 0;
+    }
+    .board-grid.is-default .board-card[data-card="rank"] {
+      order:3; min-height:0; border-radius:0 0 16px 16px;
+    }
+    .board-grid.is-default .day { grid-template-columns:1fr; }
+    .board-grid.is-default .entry { grid-template-columns:48px minmax(0,1fr); }
+    .news-view .filter-bar {
+      margin:8px 0 8px; padding:8px 10px 8px; gap:8px; flex-wrap:wrap;
+    }
+    .news-view .pane-tabs { margin:0; }
+    .news-view .pane-tabs button { height:32px; padding:0 10px; }
+    .workspace { padding-top:12px; padding-bottom:20px; }
+    .top { margin-bottom:4px; }
     .card-head { cursor:default; }
     .log-layout { grid-template-columns:1fr; }
     .log-side { position:static; }
@@ -368,6 +518,90 @@ try {
     .peek-handle::before { content:""; display:block; width:36px; height:4px; margin:8px auto 0; border-radius:999px; background:var(--muted); }
     .read-source, .read-side { position:static; }
     .read-page h2 { font-size:24px; }
+  }
+
+  /* Short + narrow (CSS ≈680×720, 850 wide @125%): compress filter chrome so one full title fits. */
+  @media (max-width: 900px) and (max-height: 740px) {
+    #news-view .filter-bar {
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: flex-end;
+      gap: 6px;
+      margin: 4px 0 4px;
+      padding: 4px 6px;
+    }
+    #news-view .filters {
+      flex: 1 1 auto;
+      min-width: 0;
+      gap: 4px 6px;
+    }
+    #news-view .filters label,
+    #news-view .filters .filter-field {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 2px;
+      flex: 1 1 108px;
+      max-width: none;
+    }
+    #news-view .filters label,
+    #news-view .filters .filter-field > span,
+    #news-view .time-current,
+    #news-view #time-more {
+      white-space: nowrap;
+    }
+    #news-view .filters select,
+    #news-view .filters .multi-toggle,
+    #news-view .time-current,
+    #news-view #time-more,
+    #news-view .filters-more-toggle {
+      height: 30px;
+      min-height: 30px;
+    }
+    #news-view .filter-bar .layout-bar {
+      width: auto;
+      flex: none;
+      align-self: flex-end;
+      margin-left: 4px;
+      padding-bottom: 0;
+    }
+    #news-view .filter-bar .layout-bar button {
+      min-height: 0;
+      width: auto;
+      padding: 4px 2px;
+      font-size: 12px;
+    }
+    #news-view .pane-tabs button { height: 28px; }
+    .board-grid .board-card[data-card="feed"] .card-head {
+      min-height: 32px;
+      padding: 4px 12px;
+    }
+    .board-grid .board-card[data-card="feed"] .card-body {
+      padding-top: 6px;
+    }
+    .board-grid .board-card[data-card="feed"] .day {
+      margin-top: 4px;
+    }
+    .board-grid .board-card[data-card="feed"] .day-mark {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .board-grid .board-card[data-card="feed"] .day-mark strong {
+      font-size: 16px;
+      line-height: 1.2;
+    }
+    .board-grid .board-card[data-card="feed"] .entry {
+      padding-top: 4px;
+    }
+    .board-grid .board-card[data-card="feed"] .item {
+      padding-top: 8px;
+    }
+    .excluded-hint {
+      margin: 0 0 4px;
+      padding: 4px 8px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
   }
 </style>
 </head>
@@ -405,10 +639,15 @@ try {
       </div>
     </header>
     <div id="news-view">
+    <div class="pane-tabs" id="pane-tabs" role="tablist">
+      <button type="button" id="tab-geo" role="tab" aria-selected="true" data-i18n="paneGeo">全球分布</button>
+      <button type="button" id="tab-timeline" role="tab" aria-selected="false" data-i18n="paneTimeline">事件追踪</button>
+    </div>
     <div class="filter-bar">
       <div class="filters" id="filters"></div>
       <div class="layout-bar"><button type="button" id="layout-reset" data-i18n="resetLayout">恢复布局</button></div>
     </div>
+    <p class="excluded-hint" id="excluded-hint" hidden></p>
     <div class="board-grid" id="board-grid">
       <section class="board-card" data-card="glance">
         <header class="card-head glance-head">
@@ -423,19 +662,25 @@ try {
         <div class="resize-x" role="separator" aria-orientation="vertical" data-i18n-label="resizeGlanceWidth" aria-label="调整概览宽度"></div>
       </section>
       <section class="board-card" data-card="map">
-        <header class="card-head"><span class="card-grip" aria-hidden="true">⋮⋮</span><span data-i18n="map">地图</span></header>
+        <header class="card-head"><span class="card-grip" aria-hidden="true">⋮⋮</span><span data-i18n="geoContext">地理情境</span></header>
         <div class="card-body map-body">
           <div class="map-stage">
-            <svg id="world-map" viewBox="0 0 960 460" role="img" data-i18n-label="worldMap" aria-label="世界地图"></svg>
+            <svg id="world-map" viewBox="0 0 960 460" preserveAspectRatio="xMidYMid meet" role="img" data-i18n-label="worldMap" aria-label="世界地图"></svg>
             <p class="map-legend" id="map-legend"></p>
           </div>
+          <div class="open-timeline-row"><button type="button" id="open-timeline-map" data-i18n="openInTimeline">在事件追踪中查看</button></div>
         </div>
         <div class="resize-y" role="separator" aria-orientation="horizontal" data-i18n-label="resizeMapHeight" aria-label="调整地图高度"></div>
         <div class="resize-x" role="separator" aria-orientation="vertical" data-i18n-label="resizeMapWidth" aria-label="调整地图宽度"></div>
       </section>
       <section class="board-card" data-card="rank">
         <header class="card-head"><span class="card-grip" aria-hidden="true">⋮⋮</span><span data-i18n="ranking">国家排行</span></header>
-        <div class="card-body rank" id="ranking"></div>
+        <div class="card-body rank" id="ranking" data-rank-label="国家排行" data-i18n-rank="ranking"></div>
+        <div class="rank-stats" id="rank-stats">
+          <div class="stat"><b class="js-count" id="rank-count">0</b><span class="stat-copy"><span data-i18n="currentCount">当前条数</span></span></div>
+          <div class="stat"><b class="js-country-count" id="rank-country-count">0</b><span class="stat-copy"><span data-i18n="countryCoverage">覆盖国家</span><small class="js-source-line" id="rank-source-line"></small></span></div>
+        </div>
+        <div class="open-timeline-row"><button type="button" id="open-timeline-rank" data-i18n="openInTimeline">在事件追踪中查看</button></div>
         <div class="resize-y" role="separator" aria-orientation="horizontal" data-i18n-label="resizeRankHeight" aria-label="调整排行高度"></div>
         <div class="resize-x" role="separator" aria-orientation="vertical" data-i18n-label="resizeRankWidth" aria-label="调整排行宽度"></div>
       </section>
@@ -508,7 +753,7 @@ const COPY = {
     uiLanguage: "语言", uiLanguageNote: "这是界面语言。列表上的标题和要点跟着它。打开一篇之后，可以单独换这篇的语言。",
     articleLanguage: "这篇的语言",
     close: "关闭", search: "搜索标题、摘要", today: "今日", recent: "近{days}日", all: "全部", allWindow: "全部（近{days}日）",
-    resetLayout: "恢复布局", glance: "概览", map: "地图", ranking: "国家排行", newsCard: "新闻",
+    resetLayout: "恢复布局", glance: "概览", map: "地图", geoContext: "地理情境", ranking: "国家排行", newsCard: "新闻", rankShowMore: "展开更多排行", rankShowLess: "收起排行", moreFilters: "更多",
     currentCount: "当前条数", countryCoverage: "覆盖国家", fromSources: "来自 {n} 个源", countLegend: "条数", worldMap: "世界地图",
     contentZh: "中文", contentEn: "英文",
     noEnglishTitle: "这条还没有英文", noBrief: "这条还没有要点", ledeLead: "导语：",
@@ -534,7 +779,14 @@ const COPY = {
     resizeMapHeight: "调整地图高度", resizeMapWidth: "调整地图宽度",
     resizeRankHeight: "调整排行高度", resizeRankWidth: "调整排行宽度",
     resizeNewsHeight: "调整新闻高度", resizeNewsWidth: "调整新闻宽度",
-    weekSun: "星期日", weekMon: "星期一", weekTue: "星期二", weekWed: "星期三", weekThu: "星期四", weekFri: "星期五", weekSat: "星期六"
+    weekSun: "星期日", weekMon: "星期一", weekTue: "星期二", weekWed: "星期三", weekThu: "星期四", weekFri: "星期五", weekSat: "星期六",
+    paneGeo: "全球分布", paneTimeline: "事件追踪",
+    openInTimeline: "在事件追踪中查看",
+    pickGoalFirst: "请先指定一个主题任务。不会预选默认任务，指定之前时间轴不会混入多个任务的稿。",
+    clearTaskFilters: "可以先清除国家或其他筛选，再看该任务的稿。",
+    excludedSome: "另有 {n} 条未纳入当前任务。改回「全部」后仍受时间、国家等其它筛选影响，看见的条数可能少于 {n}。",
+    excludedEmpty: "当前选中的任务下没有可显示的新闻。另有 {n} 条因未纳入这些任务的已有解读而未显示。改回「全部」后仍受时间、国家等其它筛选影响，看见的条数可能少于 {n}。",
+    noScoreYet: "还没打分"
   },
   en: {
     productName: "Global News Central",
@@ -547,7 +799,7 @@ const COPY = {
     uiLanguage: "Language", uiLanguageNote: "This is the interface language. Titles and briefs on the list follow it. An open article can use its own language.",
     articleLanguage: "This article",
     close: "Close", search: "Search titles and briefs", today: "Today", recent: "Last {days} days", all: "All", allWindow: "All (last {days} days)",
-    resetLayout: "Reset layout", glance: "Overview", map: "Map", ranking: "Countries", newsCard: "News",
+    resetLayout: "Reset layout", glance: "Overview", map: "Map", geoContext: "Geo context", ranking: "Countries", newsCard: "News", rankShowMore: "Show more countries", rankShowLess: "Show fewer", moreFilters: "More",
     currentCount: "Showing", countryCoverage: "Countries", fromSources: "from {n} sources", countLegend: "Items", worldMap: "World map",
     contentZh: "Chinese", contentEn: "English",
     noEnglishTitle: "No English title yet", noBrief: "No brief yet", ledeLead: "Lede: ",
@@ -573,7 +825,14 @@ const COPY = {
     resizeMapHeight: "Resize map height", resizeMapWidth: "Resize map width",
     resizeRankHeight: "Resize ranking height", resizeRankWidth: "Resize ranking width",
     resizeNewsHeight: "Resize news height", resizeNewsWidth: "Resize news width",
-    weekSun: "Sunday", weekMon: "Monday", weekTue: "Tuesday", weekWed: "Wednesday", weekThu: "Thursday", weekFri: "Friday", weekSat: "Saturday"
+    weekSun: "Sunday", weekMon: "Monday", weekTue: "Tuesday", weekWed: "Wednesday", weekThu: "Thursday", weekFri: "Friday", weekSat: "Saturday",
+    paneGeo: "World map", paneTimeline: "Event tracker",
+    openInTimeline: "View in Event tracker",
+    pickGoalFirst: "Choose one topic task first. The default task is not preselected, and the timeline stays empty until you pick one.",
+    clearTaskFilters: "Clear the country or other filters to see more of this task.",
+    excludedSome: "{n} more items are outside the selected task(s). Switching to All keeps other filters, so fewer than {n} may appear.",
+    excludedEmpty: "No items in the selected task(s). {n} more are hidden because they have no reading for this task. Switching to All keeps other filters, so fewer than {n} may appear.",
+    noScoreYet: "No score yet"
   }
 };
 let uiLang = "zh";
@@ -647,14 +906,97 @@ const state = {
   tagTreeReady: false,
   tagReveal: null,
   goal: "",
+  goals: [],
+  pane: "geo",
   page: 1,
   timeOpen: false,
   timeMenu: false,
+  filtersMore: false,
+  rankExpanded: false,
   view: "news",
   logKind: "",
   item: "",
   peek: ""
 };
+
+const COMPONENT_REGISTRY = {};
+function registerComponent(name, spec) {
+  COMPONENT_REGISTRY[name] = Object.assign({ enabled: true, slots: [] }, spec || {});
+}
+function componentEnabled(name) {
+  const spec = COMPONENT_REGISTRY[name];
+  return !!(spec && spec.enabled !== false);
+}
+function selectedGoalIds() {
+  if (Array.isArray(state.goals) && state.goals.length) return state.goals.slice();
+  return [];
+}
+function goalFilterSummary(selected, goals) {
+  if (!selected.length) return t("allOption");
+  return selected.map(id => {
+    const goal = (goals || []).find(entry => entry.id === id);
+    return goal ? goalLabel(goal) : id;
+  }).join(", ");
+}
+function timelineAllChecked(selected) {
+  return !selected.length;
+}
+function timelineTaskChecked(selected, id) {
+  return selected.length === 1 && selected[0] === id;
+}
+function syncGoalState() {
+  state.goal = state.goals.length === 1 ? state.goals[0] : "";
+}
+function parseGoalParam(raw) {
+  if (!raw || raw === "all") return [];
+  const known = new Set((snapshot.goals || []).map(goal => goal.id));
+  const seen = new Set();
+  const ids = [];
+  String(raw).split(",").forEach(part => {
+    const id = part.trim();
+    if (!id || !known.has(id) || seen.has(id)) return;
+    seen.add(id);
+    ids.push(id);
+  });
+  return ids;
+}
+function hasExistingReading(item, goalId) {
+  const goal = (snapshot.goals || []).find(entry => entry.id === goalId);
+  const reading = (item.readings || {})[goalId];
+  if (!reading) return false;
+  const status = reading.status;
+  if (status === "ok" || status === "rule") return true;
+  return !!(goal && goal.read_with_model && (status === "failed" || status === "unconfigured"));
+}
+function inTaskUnion(item) {
+  const ids = selectedGoalIds();
+  if (!ids.length) return true;
+  return ids.some(id => hasExistingReading(item, id));
+}
+function itemTopics(item) {
+  const ids = selectedGoalIds();
+  if (!ids.length) return [];
+  const rows = [];
+  ids.forEach(id => {
+    const reading = (item.readings || {})[id];
+    (reading && reading.topics || []).forEach(topic => rows.push(topic));
+  });
+  return rows;
+}
+function excludedCount() {
+  const ids = selectedGoalIds();
+  if (!ids.length) return 0;
+  let count = 0;
+  (snapshot.items || []).forEach(item => {
+    if (!inTaskUnion(item)) count += 1;
+  });
+  return count;
+}
+function showExcludedHint() {
+  if (state.view === "log") return false;
+  if (state.pane === "timeline" && selectedGoalIds().length !== 1) return false;
+  return selectedGoalIds().length > 0 && excludedCount() > 0;
+}
 
 function readHash() {
   const params = new URLSearchParams((location.hash || "").replace(/^#/, ""));
@@ -668,11 +1010,9 @@ function readHash() {
   state.undated = params.get("undated") === "1";
   state.query = params.get("q") || "";
   state.tags = readTags(topicParam(params));
-  const rawGoal = params.get("goal");
-  const only = (snapshot.goals || []).length === 1 ? snapshot.goals[0].id : "";
-  if (rawGoal === "all") state.goal = "";
-  else if (rawGoal) state.goal = rawGoal;
-  else state.goal = only;
+  state.goals = parseGoalParam(params.get("goal"));
+  syncGoalState();
+  state.pane = params.get("pane") === "timeline" ? "timeline" : "geo";
   state.page = Number(params.get("page") || "1") || 1;
   state.view = params.get("view") === "log" ? "log" : "news";
   state.logKind = LOG_KIND_HASH[params.get("ckind")] || "";
@@ -697,9 +1037,9 @@ function writeHash() {
   if (state.undated) params.set("undated", "1");
   if (state.query.trim()) params.set("q", state.query.trim());
   if (state.tags.length) params.set("topic", state.tags.join(","));
-  const onlyGoal = (snapshot.goals || []).length === 1 ? snapshot.goals[0].id : "";
-  if (state.goal) params.set("goal", state.goal);
-  else if (onlyGoal) params.set("goal", "all");
+  if (state.goals.length === 1) params.set("goal", state.goals[0]);
+  else if (state.goals.length > 1) params.set("goal", state.goals.join(","));
+  if (state.pane === "timeline") params.set("pane", "timeline");
   if (state.page > 1) params.set("page", String(state.page));
   if (state.view === "log") params.set("view", "log");
   if (state.logKind && LOG_KIND_CODE[state.logKind]) params.set("ckind", LOG_KIND_CODE[state.logKind]);
@@ -806,7 +1146,7 @@ function visible(item) {
   if (state.country === "UNRESOLVED" && !unresolved(item)) return false;
   if (state.country && state.country !== "UNRESOLVED" && item.country_code !== state.country) return false;
   if (snapshot.flag_label && state.storage && !item.storage_positive) return false;
-  if (state.tags.length && !(item.topics || []).some(tag => state.tags.includes(tag.id))) return false;
+  if (state.tags.length && !itemTopics(item).some(tag => state.tags.includes(tag.id))) return false;
   if (!meetsScore(item)) return false;
   for (const key of Object.keys(state.attributes)) {
     if (state.attributes[key] && String((item.attributes || {})[key] || "") !== state.attributes[key]) return false;
@@ -896,9 +1236,11 @@ function numericScore(value) {
 }
 
 function meetsScore(item) {
-  const scores = !state.goal
-    ? Object.values(item.readings || {}).map(reading => numericScore(reading.score)).filter(score => score != null)
-    : [numericScore(item.score)].filter(score => score != null);
+  const ids = selectedGoalIds();
+  const scores = (!ids.length
+    ? Object.values(item.readings || {})
+    : ids.map(id => (item.readings || {})[id]).filter(Boolean)
+  ).map(reading => numericScore(reading.score)).filter(score => score != null);
   if (state.min === "below") return scores.some(score => score < 60);
   if (!state.min) return true;
   const floor = Number(state.min);
@@ -998,6 +1340,61 @@ function filterLabel(key) {
   return { news_type: t("newsType"), province: t("province"), city: t("city"), district: t("district") }[key] || key;
 }
 
+function bindGoalFilter(timeline) {
+  const toggle = document.getElementById("goal-toggle");
+  const panel = document.getElementById("goal-panel");
+  if (!toggle || !panel) return;
+  toggle.onclick = (event) => {
+    event.stopPropagation();
+    const open = panel.hidden;
+    panel.hidden = !open;
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  panel.onclick = (event) => event.stopPropagation();
+  if (timeline) {
+    panel.querySelectorAll("input[name=goal-pick]").forEach(input => {
+      input.onchange = () => {
+        state.goals = input.value ? [input.value] : [];
+        syncGoalState();
+        state.page = 1;
+        render();
+      };
+    });
+    return;
+  }
+  const all = panel.querySelector("[data-goal-all]");
+  if (all) all.onchange = () => {
+    if (all.checked) state.goals = [];
+    syncGoalState();
+    state.page = 1;
+    render();
+  };
+  panel.querySelectorAll("[data-goal-id]").forEach(input => {
+    input.onchange = () => {
+      const ids = [...panel.querySelectorAll("[data-goal-id]:checked")].map(node => node.getAttribute("data-goal-id"));
+      state.goals = ids;
+      syncGoalState();
+      state.page = 1;
+      render();
+    };
+  });
+}
+function switchPane(pane) {
+  const next = pane === "timeline" ? "timeline" : "geo";
+  if (state.pane === next) return;
+  state.pane = next;
+  state.page = 1;
+  if (next === "timeline" && selectedGoalIds().length !== 1) {
+    state.item = "";
+    state.peek = "";
+    state.readLang = "";
+  }
+  render();
+}
+function requestTimeline() {
+  switchPane("timeline");
+}
+
 function drawFilters() {
   const items = snapshot.items;
   const countryPool = items.filter(item => item.country_code && item.country_code !== "UN" && (!state.continent || item.continent === state.continent));
@@ -1013,7 +1410,16 @@ function drawFilters() {
     return `<label>${escapeHtml(filterLabel(key))}<select data-attr="${escapeAttr(key)}">${options(values, current, escapeHtml(t("allOption")))}</select></label>`;
   }).join("");
   const goals = snapshot.goals || [];
-  const goalOptions = [`<option value="">${escapeHtml(t("allOption"))}</option>`].concat(goals.map(goal => `<option value="${escapeAttr(goal.id)}"${goal.id === state.goal ? " selected" : ""}>${escapeHtml(goalLabel(goal))}</option>`)).join("");
+  const selected = selectedGoalIds();
+  const timeline = state.pane === "timeline";
+  const goalSummary = goalFilterSummary(selected, goals);
+  const goalChoices = timeline
+    ? [`<label class="check"><input type="radio" name="goal-pick" value=""${timelineAllChecked(selected) ? " checked" : ""}> ${escapeHtml(t("allOption"))}</label>`].concat(
+        goals.map(goal => `<label class="check"><input type="radio" name="goal-pick" value="${escapeAttr(goal.id)}"${timelineTaskChecked(selected, goal.id) ? " checked" : ""}> ${escapeHtml(goalLabel(goal))}</label>`)
+      ).join("")
+    : [`<label class="check"><input type="checkbox" data-goal-all="1"${selected.length ? "" : " checked"}> ${escapeHtml(t("allOption"))}</label>`].concat(
+        goals.map(goal => `<label class="check"><input type="checkbox" data-goal-id="${escapeAttr(goal.id)}"${selected.includes(goal.id) ? " checked" : ""}> ${escapeHtml(goalLabel(goal))}</label>`)
+      ).join("");
   const continentOptions = [`<option value="">${escapeHtml(t("allOption"))}</option>`].concat(CONTINENTS.map(name => `<option value="${escapeAttr(name)}"${name === state.continent ? " selected" : ""}>${escapeHtml(continentLabel(name))}</option>`)).join("");
   const topicScroll = (document.querySelector("#tag-filter .multi-panel") || {}).scrollTop || 0;
   const tagBoxes = `<label class="check tree-all"><input type="checkbox" data-all="1"${state.tags.length ? "" : " checked"}>${escapeHtml(t("allOption"))}</label>${topicTreeHtml()}`;
@@ -1025,17 +1431,20 @@ function drawFilters() {
     ["below", t("scoreBelow60")]
   ].map(([value, label]) => `<option value="${value}"${value === state.min ? " selected" : ""}>${escapeHtml(label)}</option>`).join("");
   document.getElementById("filters").innerHTML = `
-    <label>${escapeHtml(t("task"))}<select id="goal">${goalOptions}</select></label>
+    <div class="filter-field multi${timeline ? " goal-single" : ""}" id="goal"><span>${escapeHtml(t("task"))}</span><button type="button" id="goal-toggle" class="multi-toggle" aria-expanded="false">${escapeHtml(goalSummary)}</button><div class="multi-panel" id="goal-panel" hidden>${goalChoices}</div></div>
     ${timeFilterHtml()}
     <label>${escapeHtml(t("region"))}<select id="continent">${continentOptions}</select></label>
     <label>${escapeHtml(t("country"))}<select id="country">${countryOptions}</select></label>
-    <div class="filter-field multi" id="tag-filter"><span>${escapeHtml(t("tags"))}</span><button type="button" id="tag-toggle" class="multi-toggle" aria-expanded="${state.tagsOpen ? "true" : "false"}">${escapeHtml(tagSummary())}</button><div class="multi-panel tree" role="tree"${state.tagsOpen ? "" : " hidden"}>${tagBoxes}</div></div>
-    ${attributeHtml}
-    ${snapshot.flag_label ? `<label class="check"><input id="storage" type="checkbox" ${state.storage ? "checked" : ""}>${escapeHtml(tf("onlyFlag", { label: snapshot.flag_label }))}</label>` : ""}
-    <label>${escapeHtml(t("score"))}<select id="min-score">${scoreOptions}</select></label>
-    <label class="check"><input id="undated" type="checkbox" ${state.undated ? "checked" : ""}>${escapeHtml(t("undated"))}</label>`;
-  const goalSelect = document.getElementById("goal");
-  goalSelect.onchange = (event) => { state.goal = event.target.value; state.page = 1; render(); };
+    <button type="button" class="filters-more-toggle" id="filters-more-toggle" aria-expanded="${state.filtersMore ? "true" : "false"}">${escapeHtml(t("moreFilters"))}</button>
+    <div class="filters-more" id="filters-more"${state.filtersMore ? "" : " hidden"}>
+      <div class="filter-field multi" id="tag-filter"><span>${escapeHtml(t("tags"))}</span><button type="button" id="tag-toggle" class="multi-toggle" aria-expanded="${state.tagsOpen ? "true" : "false"}">${escapeHtml(tagSummary())}</button><div class="multi-panel tree" role="tree"${state.tagsOpen ? "" : " hidden"}>${tagBoxes}</div></div>
+      ${attributeHtml}
+      ${snapshot.flag_label ? `<label class="check"><input id="storage" type="checkbox" ${state.storage ? "checked" : ""}>${escapeHtml(tf("onlyFlag", { label: snapshot.flag_label }))}</label>` : ""}
+      <label>${escapeHtml(t("score"))}<select id="min-score">${scoreOptions}</select></label>
+      <label class="check"><input id="undated" type="checkbox" ${state.undated ? "checked" : ""}>${escapeHtml(t("undated"))}</label>
+      ${customDatesHtml()}
+    </div>`;
+  bindGoalFilter(timeline);
   document.getElementById("continent").onchange = (event) => { state.continent = event.target.value; state.page = 1; render(); };
   document.getElementById("country").onchange = (event) => { state.country = event.target.value; state.page = 1; render(); };
   bindTagFilter(topicScroll);
@@ -1045,12 +1454,16 @@ function drawFilters() {
   });
   const storage = document.getElementById("storage");
   if (storage) storage.onchange = (event) => { state.storage = event.target.checked; state.page = 1; render(); };
-  document.getElementById("min-score").onchange = (event) => {
+  const minScore = document.getElementById("min-score");
+  if (minScore) minScore.onchange = (event) => {
     state.min = event.target.value === "" ? "" : readMin(event.target.value);
     state.page = 1;
     render();
   };
-  document.getElementById("undated").onchange = (event) => { state.undated = event.target.checked; state.page = 1; render(); };
+  const undated = document.getElementById("undated");
+  if (undated) undated.onchange = (event) => { state.undated = event.target.checked; state.page = 1; render(); };
+  const moreToggle = document.getElementById("filters-more-toggle");
+  if (moreToggle) moreToggle.onclick = () => { state.filtersMore = !state.filtersMore; drawFilters(); };
 }
 
 function allTimeLabel() {
@@ -1084,22 +1497,22 @@ function timeChoices() {
 
 function timeFilterHtml() {
   const menuHidden = state.timeMenu ? "" : " hidden";
-  const panelHidden = state.timeOpen ? "" : " hidden";
   const open = state.timeMenu ? "true" : "false";
-  return `<div class="filter-field time-field" id="time-filter"><span>${escapeHtml(t("time"))}</span><div class="time-row"><div class="time-pick"><button type="button" class="time-current" id="time-current" aria-expanded="${open}">${escapeHtml(timeLabel())}</button><div class="time-menu" id="time-menu"${menuHidden}>${timeChoices()}</div></div><button type="button" id="time-more">${escapeHtml(t("more"))}</button></div><div class="time-panel" id="time-panel"${panelHidden}><strong>${escapeHtml(t("customDates"))}</strong><label>${escapeHtml(t("start"))}<input id="start" type="date" value="${escapeAttr(state.start)}"></label><label>${escapeHtml(t("end"))}<input id="end" type="date" value="${escapeAttr(state.end)}"></label><button type="button" class="time-reset" id="time-reset">${escapeHtml(t("resetFilters"))}</button></div></div>`;
+  return `<div class="filter-field time-field" id="time-filter"><span>${escapeHtml(t("time"))}</span><div class="time-row"><div class="time-pick"><button type="button" class="time-current" id="time-current" aria-expanded="${open}">${escapeHtml(timeLabel())}</button><div class="time-menu" id="time-menu"${menuHidden}>${timeChoices()}</div></div></div></div>`;
+}
+
+function customDatesHtml() {
+  return `<div class="filter-field custom-dates" id="time-panel"><span>${escapeHtml(t("customDates"))}</span><div class="custom-dates-row"><label>${escapeHtml(t("start"))}<input id="start" type="date" value="${escapeAttr(state.start)}"></label><label>${escapeHtml(t("end"))}<input id="end" type="date" value="${escapeAttr(state.end)}"></label><button type="button" class="time-reset" id="time-reset">${escapeHtml(t("resetFilters"))}</button></div></div>`;
 }
 
 function bindTimeFilter() {
   const host = document.getElementById("time-filter");
   const current = document.getElementById("time-current");
   const menu = document.getElementById("time-menu");
-  const more = document.getElementById("time-more");
-  const panel = document.getElementById("time-panel");
-  if (!host || !current || !menu || !more || !panel) return;
+  if (!host || !current || !menu) return;
   current.onclick = (event) => {
     event.stopPropagation();
     state.timeMenu = !state.timeMenu;
-    state.timeOpen = false;
     render();
   };
   menu.onclick = (event) => event.stopPropagation();
@@ -1110,27 +1523,22 @@ function bindTimeFilter() {
       state.start = "";
       state.end = "";
       state.timeMenu = false;
-      state.timeOpen = false;
       state.page = 1;
       render();
     };
   });
-  more.onclick = (event) => {
+  const start = document.getElementById("start");
+  const end = document.getElementById("end");
+  const reset = document.getElementById("time-reset");
+  if (start) start.onchange = (event) => {
+    state.start = event.target.value; state.range = "custom"; state.filtersMore = true; state.page = 1; render();
+  };
+  if (end) end.onchange = (event) => {
+    state.end = event.target.value; state.range = "custom"; state.filtersMore = true; state.page = 1; render();
+  };
+  if (reset) reset.onclick = (event) => {
     event.stopPropagation();
-    state.timeOpen = !state.timeOpen;
-    state.timeMenu = false;
-    render();
-  };
-  panel.onclick = (event) => event.stopPropagation();
-  document.getElementById("start").onchange = (event) => {
-    state.start = event.target.value; state.range = "custom"; state.timeOpen = true; state.page = 1; render();
-  };
-  document.getElementById("end").onchange = (event) => {
-    state.end = event.target.value; state.range = "custom"; state.timeOpen = true; state.page = 1; render();
-  };
-  document.getElementById("time-reset").onclick = (event) => {
-    event.stopPropagation();
-    state.start = ""; state.end = ""; state.range = "recent"; state.timeOpen = true; state.page = 1; render();
+    state.start = ""; state.end = ""; state.range = "recent"; state.filtersMore = true; state.page = 1; render();
   };
 }
 
@@ -1195,9 +1603,22 @@ function sourceTotal(items) {
 
 function drawGlance(items) {
   const counts = countryCounts(items);
-  document.getElementById("count").textContent = String(items.length);
-  document.getElementById("country-count").textContent = String(counts.size);
-  document.getElementById("source-line").textContent = tf("fromSources", { n: sourceTotal(items) });
+  const countText = String(items.length);
+  const countryText = String(counts.size);
+  const sourceText = tf("fromSources", { n: sourceTotal(items) });
+  const countNode = document.getElementById("count");
+  if (countNode) countNode.textContent = countText;
+  const countryNode = document.getElementById("country-count");
+  if (countryNode) countryNode.textContent = countryText;
+  const sourceNode = document.getElementById("source-line");
+  if (sourceNode) sourceNode.textContent = sourceText;
+  document.querySelectorAll(".js-count").forEach(node => { node.textContent = countText; });
+  document.querySelectorAll(".js-country-count").forEach(node => { node.textContent = countryText; });
+  document.querySelectorAll(".js-source-line").forEach(node => { node.textContent = sourceText; });
+  const rankStats = document.getElementById("rank-stats");
+  const glanceCard = document.querySelector(".board-card[data-card=glance]");
+  const glanceVisible = glanceCard && glanceCard.style.display !== "none" && !glanceCard.hidden && !document.getElementById("board-grid").classList.contains("is-default") && !document.getElementById("board-grid").classList.contains("is-timeline");
+  if (rankStats) rankStats.hidden = !!glanceVisible;
   return counts;
 }
 
@@ -1210,7 +1631,7 @@ function drawMap(items, counts) {
     return `<path class="land${selected}" fill-rule="evenodd" data-country="${escapeAttr(row.code)}" d="${row.d}" fill="${mapFill(count, max)}"><title>${escapeHtml(name)} ${count}</title></path>`;
   }).join("");
   const map = document.getElementById("world-map");
-  map.innerHTML = shapes;
+  map.innerHTML = `<rect class="ocean" width="960" height="460"></rect>${shapes}`;
   map.querySelectorAll(".land").forEach(land => land.onclick = () => toggleCountry(land.dataset.country));
   const legend = document.getElementById("map-legend");
   const scale = max > 0 ? `<span class="swatch" aria-hidden="true"></span><span>1 → ${max}</span>` : "";
@@ -1224,6 +1645,9 @@ function toggleCountry(code) {
 }
 
 function drawRanking(items) {
+  const rankingHost = document.getElementById("ranking");
+  if (rankingHost) rankingHost.setAttribute("data-rank-label", t("ranking"));
+
   const counts = new Map();
   items.forEach(item => {
     if (!item.country_code) return;
@@ -1233,12 +1657,19 @@ function drawRanking(items) {
   });
   const rows = [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 10);
   const top = rows.length ? rows[0].count : 1;
-  document.getElementById("ranking").innerHTML = rows.map((row, index) => {
+  const visible = state.rankExpanded ? rows : rows.slice(0, 5);
+  let html = visible.map((row, index) => {
     const width = Math.max(8, Math.round(row.count / top * 100));
     const on = state.country === row.code ? " on" : "";
     return `<button type="button" class="${on.trim()}" data-country="${escapeAttr(row.code)}"><span class="rank-no">${index + 1}</span><span class="rank-name">${escapeHtml(placeName(row.code, row.name))}</span><span class="rank-bar" aria-hidden="true"><span style="width:${width}%"></span></span><span class="rank-count">${row.count}</span></button>`;
   }).join("");
-  document.querySelectorAll("#ranking button").forEach(button => button.onclick = () => toggleCountry(button.dataset.country));
+  if (rows.length > 5) {
+    html += `<button type="button" class="rank-expand" id="rank-expand">${escapeHtml(state.rankExpanded ? t("rankShowLess") : t("rankShowMore"))}</button>`;
+  }
+  document.getElementById("ranking").innerHTML = html;
+  document.querySelectorAll("#ranking button[data-country]").forEach(button => button.onclick = () => toggleCountry(button.dataset.country));
+  const expand = document.getElementById("rank-expand");
+  if (expand) expand.onclick = () => { state.rankExpanded = !state.rankExpanded; drawRanking(items); };
 }
 
 function knownAttributeText(item) {
@@ -1303,6 +1734,14 @@ function readingScoreSection(item) {
     const reason = reading.reason ? `<p class="reason">${escapeHtml(reading.reason)}</p>` : "";
     return `<span class="score">${escapeHtml(text)}</span>${reason}`;
   }).filter(Boolean);
+  const selected = selectedGoalIds();
+  const missingSelected = selected.some(id => {
+    const reading = readings[id];
+    return !reading || reading.score == null || reading.score === "";
+  });
+  if ((!selected.length && !rows.length) || missingSelected) {
+    rows.push(`<span class="score">${escapeHtml(t("noScoreYet"))}</span>`);
+  }
   if (!rows.length) return "";
   return `<section><h3>${escapeHtml(t("score"))}</h3>${rows.join("")}</section>`;
 }
@@ -1342,7 +1781,8 @@ function readingSubtitle(item, lang) {
 }
 
 function queueItems() {
-  return snapshot.items.map(withGoal).filter(visible);
+  if (state.pane === "timeline" && selectedGoalIds().length !== 1) return [];
+  return snapshot.items.map(withGoal).filter(item => inTaskUnion(item) && visible(item));
 }
 
 function queueAt(id) {
@@ -1510,7 +1950,13 @@ function drawList(items) {
   const keepScroll = list.dataset.page === String(state.page);
   const scroll = keepScroll ? list.scrollTop : 0;
   list.dataset.page = String(state.page);
-  list.innerHTML = html || `<p class="empty">${escapeHtml(t("empty"))}</p>`;
+  let empty = t("empty");
+  if (state.pane === "timeline" && selectedGoalIds().length !== 1) empty = t("pickGoalFirst");
+  else if (!html && showExcludedHint()) empty = tf("excludedEmpty", { n: excludedCount() });
+  else if (!html && state.pane === "timeline" && selectedGoalIds().length === 1 && (state.country || state.continent || state.tags.length || state.min || state.query.trim())) {
+    empty = t("empty") + t("clearTaskFilters");
+  }
+  list.innerHTML = html || `<p class="empty">${escapeHtml(empty)}</p>`;
   list.scrollTop = scroll;
   pager.hidden = items.length === 0;
   pager.innerHTML = `
@@ -1646,30 +2092,51 @@ function render() {
   const heading = document.getElementById("view-heading");
   if (showingLog) heading.textContent = t("changelog");
   else {
-    const current = (snapshot.goals || []).find(entry => entry.id === state.goal);
+    const current = selectedGoalIds().length === 1
+      ? (snapshot.goals || []).find(entry => entry.id === state.goals[0])
+      : null;
     heading.textContent = current ? goalLabel(current) : t("globalNews");
   }
   document.getElementById("nav-news").classList.toggle("on", !showingLog);
   document.getElementById("nav-log").classList.toggle("on", showingLog);
+  const tabs = document.getElementById("pane-tabs");
+  if (tabs) tabs.hidden = showingLog;
+  document.getElementById("tab-geo").classList.toggle("on", state.pane !== "timeline");
+  document.getElementById("tab-geo").setAttribute("aria-selected", state.pane !== "timeline" ? "true" : "false");
+  document.getElementById("tab-timeline").classList.toggle("on", state.pane === "timeline");
+  document.getElementById("tab-timeline").setAttribute("aria-selected", state.pane === "timeline" ? "true" : "false");
+  const hint = document.getElementById("excluded-hint");
+  if (hint) {
+    const show = !showingLog && showExcludedHint();
+    hint.hidden = !show;
+    if (show) {
+      const n = excludedCount();
+      hint.textContent = items.length ? tf("excludedSome", { n }) : tf("excludedEmpty", { n });
+    }
+  }
   const version = changelogVersion();
   document.getElementById("changelog-dot").hidden = !version || changelogSeenValue() === version;
   if (showingLog) drawLog();
   const storageCount = items.filter(item => item.storage_positive).length;
   document.getElementById("brand-mark").setAttribute("aria-label", t("productName"));
-  const counts = drawGlance(items);
-  document.getElementById("flag-stat").hidden = !snapshot.flag_label;
-  document.getElementById("flag-label").textContent = snapshot.flag_label || "";
-  document.getElementById("flag-count").textContent = items.length ? Math.round(storageCount * 100 / items.length) + "%" : "0%";
+  applyLayout();
+  const counts = componentEnabled("glance") ? drawGlance(items) : countryCounts(items);
+  const flagStat = document.getElementById("flag-stat");
+  if (flagStat) flagStat.hidden = !snapshot.flag_label;
+  const flagLabel = document.getElementById("flag-label");
+  if (flagLabel) flagLabel.textContent = snapshot.flag_label || "";
+  const flagCount = document.getElementById("flag-count");
+  if (flagCount) flagCount.textContent = items.length ? Math.round(storageCount * 100 / items.length) + "%" : "0%";
   document.getElementById("updated").textContent = updatedText(snapshot.generated_at);
   const query = document.getElementById("query");
   if (query.value !== state.query) query.value = state.query;
   drawFilters();
-  drawMap(items, counts);
-  drawRanking(items);
-  drawList(items);
+  if (state.pane !== "timeline" && componentEnabled("map")) drawMap(items, counts);
+  if (state.pane !== "timeline" && componentEnabled("ranking")) drawRanking(items);
+  if (componentEnabled("newsList")) drawList(items);
   revealPeek();
-  drawPeek(items);
-  drawReading();
+  if (componentEnabled("peek")) drawPeek(items);
+  if (componentEnabled("reading")) drawReading();
 }
 
 function setNavCollapsed(collapsed) {
@@ -1766,6 +2233,8 @@ document.getElementById("query").addEventListener("input", event => {
   state.query = event.target.value; state.page = 1; render();
 });
 document.addEventListener("click", () => {
+  const goalPanel = document.getElementById("goal-panel");
+  if (goalPanel && !goalPanel.hidden) goalPanel.hidden = true;
   if (!state.tagsOpen && !state.timeOpen && !state.timeMenu) return;
   state.tagsOpen = false;
   state.timeOpen = false;
@@ -1799,6 +2268,7 @@ document.addEventListener("keydown", event => {
 });
 
 const CARD_KEY = "news-board-cards-v2";
+const CARD_KEY_TIMELINE = "news-board-cards-timeline-v1";
 const CARD_ORDER = ["glance", "map", "rank", "feed"];
 const CARD_DEFAULTS = {
   glance: { span: 12, height: 112 },
@@ -1806,9 +2276,284 @@ const CARD_DEFAULTS = {
   rank: { span: 4, height: 460 },
   feed: { span: 12, height: 640 }
 };
+const GEO_DEFAULT_ORDER = ["map", "rank", "feed"];
+const LAYOUT_GAP = 12;
+const H_BOARD_MIN = 520;
+const H_BOARD_MAX = 760;
+const H_BOARD_MAX_MID = 680;
+const H_RANK_MIN = 240;
+const H_RANK_MAX = 360;
+const H_FEED_MIN = 240;
+const H_MAP_STRUCT_MIN = 180;
+let GEO_DEFAULTS = {
+  map: { start: 1, span: 4, height: 280 },
+  rank: { start: 1, span: 4, height: 240 },
+  feed: { start: 5, span: 8, height: 532 }
+};
 
 function cardFloor(id) {
   return id === "glance" ? 84 : 180;
+}
+
+function layoutHeight(id, spec, defaults) {
+  const rawHeight = Number(spec && spec.height) || defaults.height;
+  return Math.min(1200, Math.max(cardFloor(id), rawHeight));
+}
+
+function defaultCardHeight(id, spec, defaults) {
+  const rawHeight = Number(spec && spec.height) || defaults.height;
+  return Math.min(1200, Math.max(0, rawHeight));
+}
+
+function boardMaxForWidth(width) {
+  if (width >= 901 && width <= 1099) return H_BOARD_MAX_MID;
+  return H_BOARD_MAX;
+}
+
+function measureBoardChrome() {
+  let grid = null;
+  let workspace = null;
+  try {
+    if (typeof document !== "undefined") {
+      grid = document.getElementById ? document.getElementById("board-grid") : null;
+      workspace = document.querySelector ? document.querySelector(".workspace") : null;
+    }
+  } catch (error) { return 0; }
+  if (!grid || !workspace) return 0;
+  const top = grid.getBoundingClientRect().top;
+  const padBottom = parseFloat(getComputedStyle(workspace).paddingBottom) || 0;
+  return Math.max(0, Math.round(top + padBottom));
+}
+
+function estimateFeedColumnWidth(viewportWidth) {
+  try {
+    if (typeof document !== "undefined" && document.getElementById) {
+      const grid = document.getElementById("board-grid");
+      if (grid && grid.getBoundingClientRect) {
+        const width = grid.getBoundingClientRect().width;
+        if (width > 40) return Math.max(200, Math.floor(width * 8 / 12) - 8);
+      }
+    }
+  } catch (error) { /* node harness or detached DOM */ }
+  return Math.max(200, Math.floor(Math.max(320, viewportWidth - 280) * 8 / 12));
+}
+
+function estimateRankColumnWidth(viewportWidth) {
+  try {
+    if (typeof document !== "undefined" && document.getElementById) {
+      const grid = document.getElementById("board-grid");
+      if (grid && grid.getBoundingClientRect) {
+        const width = grid.getBoundingClientRect().width;
+        if (width > 40) return Math.max(140, Math.floor(width * 4 / 12) - 8);
+      }
+    }
+  } catch (error) { /* node harness or detached DOM */ }
+  return Math.max(140, Math.floor(Math.max(320, viewportWidth - 280) * 4 / 12));
+}
+
+function estimateTitleHeight(columnWidth) {
+  const width = Math.max(120, columnWidth || 280);
+  const charsPerLine = Math.max(8, Math.floor(width / 15));
+  const lines = Math.min(3, Math.max(1, Math.ceil(40 / charsPerLine)));
+  return lines * 24 + 6;
+}
+
+function estimateFeedTitleMin(columnWidth) {
+  return 52 + 30 + 52 + 22 + estimateTitleHeight(columnWidth);
+}
+
+function estimateRankStructMin() {
+  return 52 + 12 + 40;
+}
+
+function sanitizeStructMin(measured, estimated, hardCap) {
+  const est = Math.max(1, Math.round(Number(estimated) || 0));
+  const cap = Math.max(est, Math.round(Number(hardCap) || est * 2.5));
+  const value = Math.round(Number(measured));
+  if (!Number.isFinite(value) || value <= 0 || value > cap) return est;
+  return value;
+}
+
+function safeColumnWidth(columnWidth, fallback) {
+  const width = Number(columnWidth);
+  if (!Number.isFinite(width) || width < 40) return fallback || 280;
+  return width;
+}
+
+function measureFeedTitleMin(columnWidth) {
+  const safeCol = safeColumnWidth(columnWidth, 280);
+  const estimated = estimateFeedTitleMin(safeCol);
+  const hardCap = Math.max(400, Math.round(estimated * 2.5));
+  let feed = null;
+  try {
+    if (typeof document !== "undefined" && document.querySelector) {
+      feed = document.querySelector('#board-grid .board-card[data-card="feed"]');
+    }
+  } catch (error) { feed = null; }
+  if (!feed) return estimated;
+  const head = feed.querySelector(".card-head");
+  const body = feed.querySelector(".card-body");
+  const headH = head ? head.getBoundingClientRect().height : 52;
+  if (!Number.isFinite(headH) || headH <= 0 || headH > 120) return estimated;
+  let padY = 30;
+  if (body) {
+    const style = getComputedStyle(body);
+    padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+  }
+  if (!Number.isFinite(padY) || padY < 0 || padY > 80) padY = 30;
+  const day = feed.querySelector(".day-mark");
+  let dayH = day ? day.getBoundingClientRect().height : 52;
+  if (!Number.isFinite(dayH) || dayH <= 0 || dayH > 160) dayH = 52;
+  dayH = Math.max(dayH, 44);
+  const title = feed.querySelector(".item h2");
+  const titleEstimate = estimateTitleHeight(safeCol);
+  let titleH = title ? title.getBoundingClientRect().height : titleEstimate;
+  const titleCap = Math.max(120, titleEstimate * 3);
+  if (!Number.isFinite(titleH) || titleH <= 0 || titleH > titleCap) titleH = titleEstimate;
+  const cardTop = 22;
+  return sanitizeStructMin(Math.ceil(headH + padY + dayH + cardTop + titleH), estimated, hardCap);
+}
+
+function measureRankStructMin() {
+  const estimated = estimateRankStructMin();
+  const hardCap = Math.max(200, Math.round(estimated * 2.5));
+  let rank = null;
+  try {
+    if (typeof document !== "undefined" && document.querySelector) {
+      rank = document.querySelector('#board-grid .board-card[data-card="rank"]');
+    }
+  } catch (error) { rank = null; }
+  if (!rank) return estimated;
+  const head = rank.querySelector(".card-head");
+  const headH = head ? head.getBoundingClientRect().height : 52;
+  if (!Number.isFinite(headH) || headH <= 0 || headH > 120) return estimated;
+  const row = rank.querySelector("#ranking button, .rank button, .rank-row");
+  let rowH = row ? row.getBoundingClientRect().height : 40;
+  if (!Number.isFinite(rowH) || rowH <= 0 || rowH > 120) rowH = 40;
+  return sanitizeStructMin(Math.ceil(headH + 12 + rowH), estimated, hardCap);
+}
+
+function computeDefaultHeights(viewportWidth, viewportHeight, chromeHeight, opts) {
+  opts = opts || {};
+  const gap = LAYOUT_GAP;
+  const maxBoard = boardMaxForWidth(viewportWidth);
+  const available = Math.max(0, Math.round(viewportHeight - chromeHeight));
+  const feedCol = safeColumnWidth(opts.feedColumnWidth || estimateFeedColumnWidth(viewportWidth), estimateFeedColumnWidth(viewportWidth));
+  const estimatedTitle = estimateFeedTitleMin(feedCol);
+  const estimatedRank = estimateRankStructMin();
+  const feedTitleMin = sanitizeStructMin(
+    opts.feedTitleMin != null ? opts.feedTitleMin : estimatedTitle,
+    estimatedTitle,
+    Math.max(400, Math.round(estimatedTitle * 2.5))
+  );
+  const rankStructMin = sanitizeStructMin(
+    opts.rankStructMin != null ? opts.rankStructMin : estimatedRank,
+    estimatedRank,
+    Math.max(200, Math.round(estimatedRank * 2.5))
+  );
+  const mapStructMin = Math.max(0, Math.round(opts.mapStructMin != null ? opts.mapStructMin : H_MAP_STRUCT_MIN));
+  const wideDefault = viewportWidth >= 901;
+
+  // New IA: H_left = H_feed = H_board; combo: H_map + G + H_rank = H_left.
+  function allocateCombo(boardH, comfort) {
+    let feed = boardH;
+    let rank;
+    let map;
+    if (comfort && boardH >= feedTitleMin && boardH >= rankStructMin + gap + 80) {
+      rank = Math.min(H_RANK_MAX, Math.max(H_RANK_MIN, Math.round(boardH * 0.4)));
+      map = boardH - rank - gap;
+      if (map < mapStructMin && boardH >= mapStructMin + rankStructMin + gap) {
+        map = mapStructMin;
+        rank = boardH - map - gap;
+      }
+    } else {
+      rank = Math.min(H_RANK_MAX, Math.max(rankStructMin, Math.round(boardH * 0.4)));
+      map = boardH - rank - gap;
+      if (map < 0) {
+        rank = Math.max(wideDefault ? rankStructMin : 0, Math.min(rankStructMin, Math.max(0, boardH - gap)));
+        map = Math.max(0, boardH - rank - gap);
+      }
+    }
+    // Prefer keeping feed(=board) able to hold title_min by compressing combo map then rank.
+    if (boardH >= feedTitleMin + rankStructMin + gap) {
+      if (rank < rankStructMin) {
+        rank = rankStructMin;
+        map = boardH - rank - gap;
+      }
+      if (map < 0) {
+        map = 0;
+        rank = Math.max(0, boardH - gap);
+      }
+    } else if (wideDefault && boardH >= rankStructMin + gap) {
+      rank = rankStructMin;
+      map = Math.max(0, boardH - rank - gap);
+    } else {
+      rank = Math.max(0, Math.min(rankStructMin, Math.max(0, boardH - gap)));
+      map = Math.max(0, boardH - rank - gap);
+    }
+    if (wideDefault && boardH >= rankStructMin + gap && rank < rankStructMin) {
+      rank = rankStructMin;
+      map = Math.max(0, boardH - rank - gap);
+    }
+    feed = boardH;
+    return { map: map, rank: rank, feed: feed, left: boardH };
+  }
+
+  let board;
+  if (available >= H_BOARD_MIN) {
+    board = Math.min(maxBoard, Math.max(H_BOARD_MIN, available));
+  } else {
+    board = available;
+  }
+
+  // Title priority: if board cannot hold title_min but available can, grow board within avail (+40 soft).
+  if (available >= feedTitleMin && board < feedTitleMin) {
+    board = Math.min(available, Math.max(board, Math.min(maxBoard + 40, available)));
+  }
+
+  let parts = allocateCombo(board, available >= H_BOARD_MIN);
+
+  if (available < H_BOARD_MIN) {
+    board = available;
+    parts = allocateCombo(board, false);
+  }
+
+  if (wideDefault && board >= rankStructMin + gap && parts.rank < rankStructMin) {
+    parts.rank = rankStructMin;
+    parts.map = Math.max(0, board - parts.rank - gap);
+    parts.feed = board;
+    parts.left = board;
+  }
+
+  return {
+    map: { start: 1, span: 4, height: parts.map },
+    rank: { start: 1, span: 4, height: parts.rank },
+    feed: { start: 5, span: 8, height: parts.feed }
+  };
+}
+
+function refreshDefaultLayoutHeights() {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const chrome = measureBoardChrome();
+  const feedCol = estimateFeedColumnWidth(width);
+  const next = computeDefaultHeights(width, height, chrome, {
+    feedColumnWidth: feedCol,
+    rankColumnWidth: estimateRankColumnWidth(width),
+    feedTitleMin: measureFeedTitleMin(feedCol),
+    rankStructMin: measureRankStructMin(),
+    mapStructMin: H_MAP_STRUCT_MIN
+  });
+  GEO_DEFAULTS = next;
+  const grid = document.getElementById("board-grid");
+  if (grid) {
+    grid.classList.add("is-combo");
+    grid.style.setProperty("--h-map", next.map.height + "px");
+    grid.style.setProperty("--h-rank", next.rank.height + "px");
+    grid.style.setProperty("--h-feed", next.feed.height + "px");
+    grid.style.setProperty("--h-left", next.feed.height + "px");
+  }
+  return next;
 }
 
 function readLayout() {
@@ -1823,37 +2568,81 @@ function readLayout() {
 
 function applyLayout() {
   const grid = document.getElementById("board-grid");
-  const saved = readLayout();
-  const known = CARD_ORDER.filter(id => grid.querySelector(`[data-card="${id}"]`));
-  const order = saved ? saved.order.filter(id => known.includes(id)) : [];
-  known.forEach(id => { if (!order.includes(id)) order.push(id); });
-  if (saved && !(saved.order || []).includes("glance")) {
-    const at = order.indexOf("glance");
-    if (at > 0) {
-      order.splice(at, 1);
-      order.unshift("glance");
-    }
+  if (!grid) return;
+  const timeline = state.view !== "log" && state.pane === "timeline";
+  const newsView = document.getElementById("news-view");
+  if (newsView) newsView.classList.toggle("is-timeline", timeline);
+  grid.classList.toggle("is-timeline", timeline);
+  const saved = timeline ? null : readLayout();
+  const isDefault = !timeline && !saved;
+  grid.classList.toggle("is-default", isDefault);
+  grid.classList.toggle("is-combo", isDefault);
+  if (isDefault) refreshDefaultLayoutHeights();
+  else {
+    grid.style.removeProperty("--h-map");
+    grid.style.removeProperty("--h-rank");
+    grid.style.removeProperty("--h-feed");
+    grid.style.removeProperty("--h-left");
   }
-  order.forEach(id => {
+  const known = CARD_ORDER.filter(id => grid.querySelector(`[data-card="${id}"]`));
+  let order;
+  if (timeline) {
+    order = ["feed"];
+  } else if (saved) {
+    order = saved.order.filter(id => known.includes(id));
+    known.forEach(id => {
+      if (id === "glance") return;
+      if (!order.includes(id)) order.push(id);
+    });
+  } else {
+    order = GEO_DEFAULT_ORDER.filter(id => known.includes(id));
+  }
+  const narrow = window.matchMedia("(max-width: 900px)").matches;
+  if (isDefault && narrow) {
+    order = ["feed", "map", "rank"].filter(id => known.includes(id));
+  }
+  known.forEach(id => {
     const card = grid.querySelector(`[data-card="${id}"]`);
+    const show = order.includes(id);
+    card.hidden = !show;
+    if (!show) return;
     grid.appendChild(card);
-    const spec = (saved && saved.cards && saved.cards[id]) || CARD_DEFAULTS[id];
-    const span = Math.min(12, Math.max(3, Number(spec.span) || CARD_DEFAULTS[id].span));
-    let rawHeight = Number(spec.height) || CARD_DEFAULTS[id].height;
-    if (id === "glance" && (rawHeight === 148 || rawHeight === 96)) rawHeight = CARD_DEFAULTS.glance.height;
-    const height = Math.min(1200, Math.max(cardFloor(id), rawHeight));
+    const defaults = (isDefault ? GEO_DEFAULTS[id] : null) || CARD_DEFAULTS[id];
+    const spec = (saved && saved.cards && saved.cards[id]) || defaults;
+    const span = Math.min(12, Math.max(3, Number(spec.span) || defaults.span));
+    const height = isDefault ? defaultCardHeight(id, spec, defaults) : layoutHeight(id, spec, defaults);
     card.dataset.span = String(span);
-    card.style.gridColumn = `span ${span}`;
-    card.style.height = height + "px";
+    if (spec.start) {
+      card.style.gridColumn = `${Number(spec.start)} / span ${span}`;
+    } else {
+      card.style.gridColumn = `span ${span}`;
+    }
+    if (isDefault && !narrow) {
+      if (id === "map") card.style.gridRow = "1";
+      else if (id === "rank") card.style.gridRow = "2";
+      else if (id === "feed") card.style.gridRow = "1 / span 2";
+      else card.style.gridRow = "";
+    } else {
+      card.style.gridRow = "";
+    }
+    if (!isDefault && grid.classList) grid.classList.remove("is-combo");
+    if (timeline && id === "feed") card.style.height = "";
+    else card.style.height = height + "px";
   });
 }
 
 function saveLayout() {
+  if (state.pane === "timeline") return;
   const cards = {};
   const order = [];
   document.querySelectorAll("#board-grid .board-card").forEach(card => {
+    if (card.hidden) return;
     order.push(card.dataset.card);
-    cards[card.dataset.card] = { span: Number(card.dataset.span), height: card.offsetHeight };
+    cards[card.dataset.card] = {
+      span: Number(card.dataset.span),
+      height: card.offsetHeight,
+      start: card.style.gridColumnStart && card.style.gridColumnStart !== "auto" ? Number(card.style.gridColumnStart) : undefined
+    };
   });
   try { localStorage.setItem(CARD_KEY, JSON.stringify({ order, cards })); }
   catch (error) { /* 记不住时这次拖动仍然有效 */ }
@@ -1882,7 +2671,7 @@ function bindCards() {
 
   grid.querySelectorAll(".card-head").forEach(head => {
     head.addEventListener("pointerdown", event => {
-      if (narrow() || event.button !== 0) return;
+      if (narrow() || state.pane === "timeline" || event.button !== 0) return;
       if (event.target.closest("button, a, input, select, .resize-x, .resize-y")) return;
       drag = {
         card: head.closest(".board-card"),
@@ -1895,6 +2684,7 @@ function bindCards() {
     });
   });
   function startResize(event, axis) {
+    if (narrow() || state.pane === "timeline") return;
     if (narrow() || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1947,10 +2737,19 @@ function bindCards() {
   window.addEventListener("pointerup", endPointer);
   window.addEventListener("pointercancel", endPointer);
   document.getElementById("layout-reset").onclick = () => {
+    if (state.pane === "timeline") return;
     try { localStorage.removeItem(CARD_KEY); } catch (error) { /* 清不掉时仍恢复这一次 */ }
-    CARD_ORDER.forEach(id => grid.appendChild(grid.querySelector(`[data-card="${id}"]`)));
     applyLayout();
   };
+  let layoutResizeTimer = 0;
+  window.addEventListener("resize", () => {
+    window.clearTimeout(layoutResizeTimer);
+    layoutResizeTimer = window.setTimeout(() => {
+      if (state.view === "log" || state.pane === "timeline") return;
+      if (readLayout()) return;
+      applyLayout();
+    }, 120);
+  });
 }
 
 function closeSettings() {
@@ -1986,6 +2785,23 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeSettings();
 });
 
+registerComponent("filters", { slots: ["geo", "timeline"], render: drawFilters });
+registerComponent("excludedHint", { slots: ["geo", "timeline"] });
+registerComponent("glance", { slots: ["geo"], render: drawGlance });
+registerComponent("map", { slots: ["geo"], render: drawMap });
+registerComponent("ranking", { slots: ["geo"], render: drawRanking });
+registerComponent("newsList", { slots: ["geo", "timeline"], render: drawList });
+registerComponent("newsCard", { slots: ["geo", "timeline"] });
+registerComponent("pager", { slots: ["geo", "timeline"] });
+registerComponent("peek", { slots: ["geo", "timeline"], render: drawPeek });
+registerComponent("reading", { slots: ["geo", "timeline"], render: drawReading });
+registerComponent("clusterGroup", { slots: ["timeline"], enabled: false, render: function () {} });
+document.getElementById("tab-geo").onclick = () => switchPane("geo");
+document.getElementById("tab-timeline").onclick = () => switchPane("timeline");
+const openMap = document.getElementById("open-timeline-map");
+const openRank = document.getElementById("open-timeline-rank");
+if (openMap) openMap.onclick = requestTimeline;
+if (openRank) openRank.onclick = requestTimeline;
 applyLayout();
 bindCards();
 readHash();

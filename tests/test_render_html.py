@@ -132,7 +132,10 @@ def test_board_contains_map_list_and_no_external_assets():
     assert html.index('data-card="glance"') < html.index('data-card="map"')
     assert 'data-card="feed"' in html
     assert "恢复布局" in html
-    assert "分布" not in html
+    assert "全球分布" in html
+    assert "事件追踪" in html
+    assert 'id="tab-geo"' in html
+    assert 'id="tab-timeline"' in html
     assert "查看原文" in html
     assert "Fetched storm body" in html
     assert "do not embed this body" not in html
@@ -147,7 +150,9 @@ def test_board_contains_map_list_and_no_external_assets():
     assert ".pager[hidden] { display:none; }" in html
     assert "停电" in html
     assert 'id="goal"' in html
-    assert 'id="time-more"' in html
+    assert 'id="filters-more-toggle"' in html
+    assert 'id="time-panel"' in html
+    assert 'id="time-more"' not in html
     assert 'id="time-current"' in html
     assert 'data-range="${value}"' in html
     assert "本月" in html

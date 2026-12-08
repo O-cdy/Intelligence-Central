@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 
 from .topics import EVENT_TOPICS
@@ -11,6 +12,48 @@ _EVENT_TOPIC_IDS = {topic["id"] for topic in EVENT_TOPICS}
 
 class AnalyzeError(Exception):
     """The model text is missing, unreadable, or fails the JSON contract."""
+
+
+
+
+def prompt_hash(messages: list[dict]) -> str:
+    """SHA-256 of sent message contents, joined with newlines, lowercase hex."""
+    text = "\n".join(str(item.get("content") or "") for item in messages)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def model_spec_hash(
+    *,
+    model: str,
+    subscription_id: str = "",
+    timeout_seconds: int,
+    max_tokens: int,
+    temperature,
+) -> str:
+    """SHA-256 of the compact model-spec JSON fixed in design.md."""
+    temp = 0 if temperature == 0 or temperature == 0.0 else temperature
+    if isinstance(temp, float) and temp.is_integer():
+        temp_text = str(int(temp))
+    elif isinstance(temp, int):
+        temp_text = str(temp)
+    else:
+        temp_text = repr(temp) if isinstance(temp, float) else str(temp)
+        # json number without spaces; use compact default for non-integers
+        temp_text = json.dumps(temp, ensure_ascii=False)
+    payload = (
+        '{"model":'
+        + json.dumps(model or "", ensure_ascii=False)
+        + ',"subscription_id":'
+        + json.dumps(subscription_id or "", ensure_ascii=False)
+        + ',"timeout_seconds":'
+        + str(int(timeout_seconds))
+        + ',"max_tokens":'
+        + str(int(max_tokens))
+        + ',"temperature":'
+        + temp_text
+        + '}'
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def build_messages(prompt: str, title: str, content: str, max_chars: int) -> list[dict]:

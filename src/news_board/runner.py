@@ -18,6 +18,8 @@ EMPTY_PROGRESS = {
     "item_index": 0,
     "item_total": 0,
     "step": "",
+    "model_calls_used": 0,
+    "model_calls_cap": 0,
 }
 
 

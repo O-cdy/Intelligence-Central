@@ -50,7 +50,9 @@ CREATE TABLE IF NOT EXISTS analyses (
     attributes TEXT NOT NULL DEFAULT '{}',
     model TEXT,
     error TEXT,
-    analyzed_at TEXT NOT NULL
+    analyzed_at TEXT NOT NULL,
+    prompt_hash TEXT NOT NULL DEFAULT '',
+    model_spec_hash TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS outlet_sends (
     goal_id TEXT NOT NULL,
@@ -64,7 +66,9 @@ CREATE TABLE IF NOT EXISTS poll_runs (
     finished_at TEXT,
     status TEXT NOT NULL,
     task_id TEXT NOT NULL DEFAULT '',
-    trigger TEXT NOT NULL DEFAULT ''
+    trigger TEXT NOT NULL DEFAULT '',
+    undated_count INTEGER NOT NULL DEFAULT 0,
+    budget_stopped INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS task_fires (
     task_id TEXT NOT NULL,
@@ -80,7 +84,14 @@ CREATE TABLE IF NOT EXISTS poll_run_feeds (
     status TEXT NOT NULL,
     error TEXT,
     item_count INTEGER NOT NULL DEFAULT 0,
+    error_class TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (run_id, feed_id)
+);
+CREATE TABLE IF NOT EXISTS poll_run_accounts (
+    run_id INTEGER NOT NULL REFERENCES poll_runs(id),
+    bucket TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (run_id, bucket)
 );
 CREATE TABLE IF NOT EXISTS indicators (
     id TEXT PRIMARY KEY,
@@ -126,6 +137,8 @@ CREATE TABLE IF NOT EXISTS goal_readings (
     error TEXT,
     analyzed_at TEXT NOT NULL,
     topic_source TEXT NOT NULL DEFAULT '',
+    prompt_hash TEXT NOT NULL DEFAULT '',
+    model_spec_hash TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (goal_id, item_id)
 );
 CREATE TABLE IF NOT EXISTS goal_reading_topics (
@@ -447,6 +460,48 @@ def _drop_legacy_tag_tables(conn: sqlite3.Connection) -> None:
         conn.execute("DROP TABLE tags")
 
 
+
+def _ensure_v15_columns(conn: sqlite3.Connection) -> None:
+    if "error_class" not in _column_names(conn, "poll_run_feeds"):
+        conn.execute(
+            "ALTER TABLE poll_run_feeds ADD COLUMN error_class TEXT NOT NULL DEFAULT ''"
+        )
+    if "undated_count" not in _column_names(conn, "poll_runs"):
+        conn.execute(
+            "ALTER TABLE poll_runs ADD COLUMN undated_count INTEGER NOT NULL DEFAULT 0"
+        )
+    if "budget_stopped" not in _column_names(conn, "poll_runs"):
+        conn.execute(
+            "ALTER TABLE poll_runs ADD COLUMN budget_stopped INTEGER NOT NULL DEFAULT 0"
+        )
+    if "prompt_hash" not in _column_names(conn, "analyses"):
+        conn.execute(
+            "ALTER TABLE analyses ADD COLUMN prompt_hash TEXT NOT NULL DEFAULT ''"
+        )
+    if "model_spec_hash" not in _column_names(conn, "analyses"):
+        conn.execute(
+            "ALTER TABLE analyses ADD COLUMN model_spec_hash TEXT NOT NULL DEFAULT ''"
+        )
+    if "prompt_hash" not in _column_names(conn, "goal_readings"):
+        conn.execute(
+            "ALTER TABLE goal_readings ADD COLUMN prompt_hash TEXT NOT NULL DEFAULT ''"
+        )
+    if "model_spec_hash" not in _column_names(conn, "goal_readings"):
+        conn.execute(
+            "ALTER TABLE goal_readings ADD COLUMN model_spec_hash TEXT NOT NULL DEFAULT ''"
+        )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS poll_run_accounts (
+            run_id INTEGER NOT NULL REFERENCES poll_runs(id),
+            bucket TEXT NOT NULL,
+            count INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (run_id, bucket)
+        )
+        """
+    )
+
+
 def init_db(conn: sqlite3.Connection) -> None:
     """Create or migrate the database.
 
@@ -456,7 +511,7 @@ def init_db(conn: sqlite3.Connection) -> None:
     1 到 5 的旧分数在版本 13 乘以 20。已经大于 5 的不再乘。
     """
     version = _stored_version(conn)
-    if version not in (None, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14):
+    if version not in (None, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15):
         raise RuntimeError(f"unsupported schema version: {version}")
     conn.executescript(SCHEMA)
     _ensure_run_v2(conn)
@@ -484,31 +539,37 @@ def init_db(conn: sqlite3.Connection) -> None:
     if version is None:
         apply_ai_topic_tree(conn)
         fill_handwritten_goal_names(conn)
-        conn.execute("INSERT INTO schema_meta(version) VALUES (14)")
-    elif version < 14:
-        if version < 12:
-            if version < 11:
-                if version < 10:
-                    if version < 9:
-                        if version < 8:
-                            if version < 7:
-                                if version < 6:
-                                    if version < 5:
-                                        _backfill_countries(conn, "1970-01-01T00:00:00Z")
-                                    conn.execute(
-                                        "UPDATE goal_readings SET topic_source = 'model' "
-                                        "WHERE status = 'ok'"
-                                    )
-                                    conn.execute("UPDATE goals SET read_with_model = 0")
-                                    _backfill_rule_readings(conn, "1970-01-01T00:00:00Z")
-                    apply_ai_topic_tree(conn)
-                    retag_ai_goal(conn)
-                fill_handwritten_goal_names(conn)
-        if version < 13:
-            _scale_scores(conn)
-            _scale_goal_prompts(conn)
-        _refresh_topic_copy(conn)
-        conn.execute("UPDATE schema_meta SET version = 14")
+        _ensure_v15_columns(conn)
+        conn.execute("INSERT INTO schema_meta(version) VALUES (15)")
+    elif version < 15:
+        if version < 14:
+            if version < 12:
+                if version < 11:
+                    if version < 10:
+                        if version < 9:
+                            if version < 8:
+                                if version < 7:
+                                    if version < 6:
+                                        if version < 5:
+                                            _backfill_countries(conn, "1970-01-01T00:00:00Z")
+                                        conn.execute(
+                                            "UPDATE goal_readings SET topic_source = 'model' "
+                                            "WHERE status = 'ok'"
+                                        )
+                                        conn.execute("UPDATE goals SET read_with_model = 0")
+                                        _backfill_rule_readings(conn, "1970-01-01T00:00:00Z")
+                        apply_ai_topic_tree(conn)
+                        retag_ai_goal(conn)
+                    fill_handwritten_goal_names(conn)
+            if version < 13:
+                _scale_scores(conn)
+                _scale_goal_prompts(conn)
+            _refresh_topic_copy(conn)
+            conn.execute("UPDATE schema_meta SET version = 14")
+        _ensure_v15_columns(conn)
+        conn.execute("UPDATE schema_meta SET version = 15")
+    else:
+        _ensure_v15_columns(conn)
     ensure_pv_goal(conn)
     _drop_legacy_tag_tables(conn)
     conn.commit()
@@ -604,7 +665,8 @@ def _flag(value):
 def save_translation(conn: sqlite3.Connection, item_id: int, result: dict, now: str) -> bool:
     """Write the shared title and text. A lede may be replaced once by a body brief."""
     row = conn.execute(
-        "SELECT status, title_zh, brief_grade FROM analyses WHERE item_id = ?",
+        "SELECT status, title_zh, brief_grade, model, prompt_hash, "
+        "model_spec_hash FROM analyses WHERE item_id = ?",
         (item_id,),
     ).fetchone()
     current = "" if row is None else (row["brief_grade"] or "")
@@ -614,13 +676,34 @@ def save_translation(conn: sqlite3.Connection, item_id: int, result: dict, now: 
     titled = row is not None and row["status"] == "ok" and bool((row["title_zh"] or "").strip())
     if titled and not (current == "lede" and incoming == "body"):
         return False
+    prompt_hash = result.get("prompt_hash") or ""
+    model_spec_hash = result.get("model_spec_hash") or ""
+    model = result.get("model")
+    if row is not None:
+        prev_prompt = row["prompt_hash"] if "prompt_hash" in row.keys() else ""
+        prev_spec = row["model_spec_hash"] if "model_spec_hash" in row.keys() else ""
+        prev_model = row["model"] or ""
+        if prev_prompt and prompt_hash and prev_prompt != prompt_hash:
+            prompt_hash = f"{prev_prompt},{prompt_hash}"
+        elif prev_prompt and not prompt_hash:
+            prompt_hash = prev_prompt
+        if prev_spec and model_spec_hash and prev_spec != model_spec_hash:
+            model_spec_hash = f"{prev_spec},{model_spec_hash}"
+        elif prev_spec and not model_spec_hash:
+            model_spec_hash = prev_spec
+        if prev_model and model and prev_model != model:
+            model = f"{prev_model},{model}"
+        elif prev_model and not model:
+            model = prev_model
     fields = (
         result.get("title_zh"),
         result.get("title_en"),
         result.get("summary_zh"),
         result.get("summary_en"),
         incoming,
-        result.get("model"),
+        model,
+        prompt_hash,
+        model_spec_hash,
         now,
         item_id,
     )
@@ -629,8 +712,8 @@ def save_translation(conn: sqlite3.Connection, item_id: int, result: dict, now: 
             """
             INSERT INTO analyses(
                 item_id, status, country_code, title_zh, title_en, summary_zh, summary_en,
-                brief_grade, attributes, model, analyzed_at
-            ) VALUES (?, 'ok', 'UN', ?, ?, ?, ?, ?, '{}', ?, ?)
+                brief_grade, attributes, model, prompt_hash, model_spec_hash, analyzed_at
+            ) VALUES (?, 'ok', 'UN', ?, ?, ?, ?, ?, '{}', ?, ?, ?, ?)
             """,
             (item_id, *fields[:-1]),
         )
@@ -640,7 +723,7 @@ def save_translation(conn: sqlite3.Connection, item_id: int, result: dict, now: 
             UPDATE analyses SET
                 status = 'ok',
                 title_zh = ?, title_en = ?, summary_zh = ?, summary_en = ?,
-                brief_grade = ?, model = ?, analyzed_at = ?
+                brief_grade = ?, model = ?, prompt_hash = ?, model_spec_hash = ?, analyzed_at = ?
             WHERE item_id = ?
             """,
             fields,
@@ -790,7 +873,8 @@ def latest_fire_statuses(conn: sqlite3.Connection, task_ids: list[str]) -> dict[
 def list_recent_runs(conn: sqlite3.Connection, limit: int = 8) -> list[dict]:
     runs = conn.execute(
         """
-        SELECT id, started_at, finished_at, status, task_id, trigger
+        SELECT id, started_at, finished_at, status, task_id, trigger,
+               undated_count, budget_stopped
         FROM poll_runs
         ORDER BY started_at DESC, id DESC
         LIMIT ?
@@ -802,7 +886,7 @@ def list_recent_runs(conn: sqlite3.Connection, limit: int = 8) -> list[dict]:
         marks = ",".join("?" for _ in grouped)
         feed_rows = conn.execute(
             f"""
-            SELECT run_id, feed_id, status, error, item_count
+            SELECT run_id, feed_id, status, error, item_count, error_class
             FROM poll_run_feeds
             WHERE run_id IN ({marks})
             ORDER BY feed_id
@@ -816,8 +900,23 @@ def list_recent_runs(conn: sqlite3.Connection, limit: int = 8) -> list[dict]:
                     "status": feed["status"],
                     "error": feed["error"],
                     "item_count": feed["item_count"],
+                    "error_class": feed["error_class"] or "",
                 }
             )
+    accounts: dict[int, dict[str, int]] = {int(row["id"]): {} for row in runs}
+    if accounts:
+        marks = ",".join("?" for _ in accounts)
+        account_rows = conn.execute(
+            f"""
+            SELECT run_id, bucket, count
+            FROM poll_run_accounts
+            WHERE run_id IN ({marks})
+            ORDER BY bucket
+            """,
+            tuple(accounts),
+        ).fetchall()
+        for row in account_rows:
+            accounts[int(row["run_id"])][str(row["bucket"])] = int(row["count"])
     return [
         {
             "id": int(row["id"]),
@@ -826,7 +925,10 @@ def list_recent_runs(conn: sqlite3.Connection, limit: int = 8) -> list[dict]:
             "status": row["status"],
             "task_id": row["task_id"],
             "trigger": row["trigger"],
+            "undated_count": int(row["undated_count"] or 0),
+            "budget_stopped": int(row["budget_stopped"] or 0),
             "feeds": grouped[int(row["id"])],
+            "accounts": accounts[int(row["id"])],
         }
         for row in runs
     ]
@@ -838,14 +940,58 @@ def record_feed(
     status: str,
     error: str,
     count: int,
+    error_class: str = "",
 ) -> None:
     conn.execute(
         """
-        INSERT INTO poll_run_feeds(run_id, feed_id, status, error, item_count)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO poll_run_feeds(run_id, feed_id, status, error, item_count, error_class)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
-        (run_id, feed_id, status, error, count),
+        (run_id, feed_id, status, error, count, error_class or ""),
     )
+    conn.commit()
+
+
+def set_run_counts(
+    conn: sqlite3.Connection, run_id: int, *, undated_count: int = 0, budget_stopped: int = 0
+) -> None:
+    conn.execute(
+        """
+        UPDATE poll_runs
+        SET undated_count = ?, budget_stopped = ?
+        WHERE id = ?
+        """,
+        (int(undated_count), int(budget_stopped), run_id),
+    )
+    conn.commit()
+
+
+def add_run_account(conn: sqlite3.Connection, run_id: int, bucket: str, count: int) -> None:
+    if count <= 0:
+        return
+    conn.execute(
+        """
+        INSERT INTO poll_run_accounts(run_id, bucket, count)
+        VALUES (?, ?, ?)
+        ON CONFLICT(run_id, bucket) DO UPDATE SET count = poll_run_accounts.count + excluded.count
+        """,
+        (run_id, bucket, int(count)),
+    )
+    conn.commit()
+
+
+def replace_run_accounts(conn: sqlite3.Connection, run_id: int, counts: dict[str, int]) -> None:
+    conn.execute("DELETE FROM poll_run_accounts WHERE run_id = ?", (run_id,))
+    for bucket, count in counts.items():
+        if int(count) <= 0:
+            continue
+        conn.execute(
+            """
+            INSERT INTO poll_run_accounts(run_id, bucket, count)
+            VALUES (?, ?, ?)
+            """,
+            (run_id, str(bucket), int(count)),
+        )
     conn.commit()
 
 def list_board_records(conn: sqlite3.Connection) -> list[dict]:

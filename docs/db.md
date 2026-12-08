@@ -1,6 +1,6 @@
 # 数据库说明
 
-日期：2026-11-18
+日期：2026-12-02
 
 库文件的默认路径是 `config.yaml` 的 `paths.database`。本文只说明表结构。引擎是 SQLite。本文是表、字段和约束的唯一说明。链路见 `design.md`。看板只读导出结果，不另存一份业务数据。
 
@@ -9,7 +9,7 @@
 - 时间存 UTC，格式 `YYYY-MM-DDTHH:MM:SSZ`。页面上的北京时间由界面换算，不入库。配置里的 `Asia/Shanghai` 就是北京时间。
 - 布尔值用整数，0 为否，1 为是。
 - 主键为整数时由数据库自增。源的主键用稳定的文本 id。
-- 当前结构版本写入 `schema_meta.version`，现在是第 14 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的译文、分数和标签。第 5 版打开时，用 RSS 标题对名录重写每条 `country_code`：唯一命中写成该代码，否则写成 `UN`。不调用模型，不改译文、分数和标签。第 6 版给任务加上 `read_with_model`，已有任务写成关闭；给主题加上命中词，空着的才写入 `data/topic-terms.json`；给解读加上 `tag_source`。已经成功的解读标成 `model`，不改译文、分数和标签。还没有成功解析的稿子按标题写一条 `rule` 阅读。然后写成第 6 版。第 7 版给共用解析和任务解读加上可空的 `title_en`、`summary_en`。已经成功的解读不重算，缺英文的稿子留空，等以后的新稿在任务打开模型时再写。不改已有译文、分数、标签和模型开关。然后写成第 7 版。第 8 版给 `items` 加上可空的 `source_updated_at`。已有的 `published_at` 保持原值，不从标题、链接或首次入库时间回填。来源没给更新时间的行留空，等下一次轮询再写。然后写成第 8 版。第 9 版给 `analyses` 加上 `body_zh`，并建立 `outlet_sends`。已有译文、分数和标签不改，全文中文留空。当时打算等达到 3 分再写；现行轮询不写这一列。然后写成第 9 版。第 10 版按 `data/ai-topics.json` 写入 AI 三级主题，并停用原来的「模型」。AI 任务的主题范围改成这棵树的根。已有 AI 阅读按标题重打标签，命中下级时带上上级；不调用模型，不改译文和分数。然后写成第 10 版。第 11 版给任务加上英文名称 `name_en`。中文名仍是 `name`。英文名为空、且中文名是「默认任务」「AI 行业新闻」或「储能」时，写入一份人工英文名；其它任务留空。已经填写的英文名不覆盖。不调用模型，不改译文、分数和标签。然后写成第 11 版。第 12 版给 `analyses` 加上 `brief_grade`。空串表示没有导语或要点，`lede` 是译过的来源导语，`body` 是用正文写成的要点。已有译文不改写，不调用模型，不改分数和标签。然后写成第 12 版。第 13 版把 `goal_readings.score` 和 `analyses.score` 里 1 到 5 的分数乘以 20，已经大于 5 的不乘，空分不动。同时用 `data/ai-goal.json` 和 `data/pilot-goal.json` 覆盖 AI 与储能的评分提示词。不调用模型，不改译文和主题。第 14 版把 `goal_reading_tags` 改名为 `goal_reading_topics`，`tag_id` 改名为 `topic_id`，`tag_source` 改名为 `topic_source`。`item_tags` 里若有指标表找不到的编号，升级中止，旧表保留。对得上的关联补进阅读。然后删除 `tags` 和 `item_tags`。AI 主题的显示名按 `data/ai-topics.json` 写一次。任务加上 `qualify_terms`。停用的光储任务和它的 11 个主题在这一次写入。然后写成第 14 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
+- 当前结构版本写入 `schema_meta.version`，现在是第 15 版。第 1 版打开时给 `poll_runs` 补上 `task_id` 和 `trigger`，并建 `task_fires`。第 2 版打开时建 `tags` 和 `item_tags`，写入种子标签，不改已有解析。第 4 版打开时建 `indicators`、`goals`、`goal_readings`、`goal_reading_tags`。第一次写入地方指标和四个主题，并建立「默认任务」。已经成功的解析复制到这条任务下，不调用模型，也不改原来的译文、分数和标签。第 5 版打开时，用 RSS 标题对名录重写每条 `country_code`：唯一命中写成该代码，否则写成 `UN`。不调用模型，不改译文、分数和标签。第 6 版给任务加上 `read_with_model`，已有任务写成关闭；给主题加上命中词，空着的才写入 `data/topic-terms.json`；给解读加上 `tag_source`。已经成功的解读标成 `model`，不改译文、分数和标签。还没有成功解析的稿子按标题写一条 `rule` 阅读。然后写成第 6 版。第 7 版给共用解析和任务解读加上可空的 `title_en`、`summary_en`。已经成功的解读不重算，缺英文的稿子留空，等以后的新稿在任务打开模型时再写。不改已有译文、分数、标签和模型开关。然后写成第 7 版。第 8 版给 `items` 加上可空的 `source_updated_at`。已有的 `published_at` 保持原值，不从标题、链接或首次入库时间回填。来源没给更新时间的行留空，等下一次轮询再写。然后写成第 8 版。第 9 版给 `analyses` 加上 `body_zh`，并建立 `outlet_sends`。已有译文、分数和标签不改，全文中文留空。当时打算等达到 3 分再写；现行轮询不写这一列。然后写成第 9 版。第 10 版按 `data/ai-topics.json` 写入 AI 三级主题，并停用原来的「模型」。AI 任务的主题范围改成这棵树的根。已有 AI 阅读按标题重打标签，命中下级时带上上级；不调用模型，不改译文和分数。然后写成第 10 版。第 11 版给任务加上英文名称 `name_en`。中文名仍是 `name`。英文名为空、且中文名是「默认任务」「AI 行业新闻」或「储能」时，写入一份人工英文名；其它任务留空。已经填写的英文名不覆盖。不调用模型，不改译文、分数和标签。然后写成第 11 版。第 12 版给 `analyses` 加上 `brief_grade`。空串表示没有导语或要点，`lede` 是译过的来源导语，`body` 是用正文写成的要点。已有译文不改写，不调用模型，不改分数和标签。然后写成第 12 版。第 13 版把 `goal_readings.score` 和 `analyses.score` 里 1 到 5 的分数乘以 20，已经大于 5 的不乘，空分不动。同时用 `data/ai-goal.json` 和 `data/pilot-goal.json` 覆盖 AI 与储能的评分提示词。不调用模型，不改译文和主题。第 14 版把 `goal_reading_tags` 改名为 `goal_reading_topics`，`tag_id` 改名为 `topic_id`，`tag_source` 改名为 `topic_source`。`item_tags` 里若有指标表找不到的编号，升级中止，旧表保留。对得上的关联补进阅读。然后删除 `tags` 和 `item_tags`。AI 主题的显示名按 `data/ai-topics.json` 写一次。任务加上 `qualify_terms`。停用的光储任务和它的 11 个主题在这一次写入。然后写成第 14 版。第 15 版给 `poll_run_feeds` 加上 `error_class`，给 `poll_runs` 加上无日期条数和预算中止条数，并建立 `poll_run_accounts`。给 `analyses` 和 `goal_readings` 加上可空的 `prompt_hash` 与 `model_spec_hash`。已有行写成空串，不重跑模型，不改译文、分数、主题和规范链接。然后写成第 15 版。旧运行记录和新闻仍在。改字段时升高版本，并在本文留下变更，不静默改旧库。
 
 ## schema_meta
 
@@ -56,6 +56,8 @@
 3. 去掉这些查询参数：`utm_source`、`utm_medium`、`utm_campaign`、`utm_term`、`utm_content`、`fbclid`、`gclid`。其余查询保留。
 4. 默认端口不写入。路径为空时写成 `/`。
 
+本轮不增加去掉的查询参数，也不改唯一约束。若以后要加强清洗，必须先改本文、升高结构版本，并写出旧键到新键的迁移：重新计算已有 `canonical_url`，冲突的行合并到已有条目，不得静默换键。在迁移完成之前，入库和去重仍用这一节的四步算法。
+
 ## analyses
 
 一篇新闻共用的地点和译文。每个 `item_id` 至多一行。要点写成之后不再覆盖。译过的导语可以在正文取到后替换一次。不按目标任务各存一份。分数和标签不写在这里。`score` 和 `reason` 是旧的整包解读留下的，阅读页不再读它们。
@@ -78,6 +80,8 @@
 | model | TEXT | 可空 | 实际返回结果的模型 id |
 | error | TEXT | 可空 | 失败原因。`ok` 时为空 |
 | analyzed_at | TEXT | 非空 | 最近一次尝试的时间 |
+| prompt_hash | TEXT | 非空，默认 `''` | 这一次实际送出的提示词正文的 SHA-256，十六进制小写。日志和接口不写提示词正文。旧行为空，不回填 |
+| model_spec_hash | TEXT | 非空，默认 `''` | 模型编号、订阅标识、超时、max_tokens、temperature 的规格哈希，算法在 `design.md` 的「NewAPI 的边界」里固定。旧行为空，不回填 |
 
 `ok` 行若缺上表标明的必填字段，视为写入前校验失败，改记为 `failed`。
 
@@ -93,6 +97,8 @@
 | status | TEXT | 非空 | `running`、`ok`、`partial`、`failed` |
 | task_id | TEXT | 非空，默认 `''` | 按计划立刻跑时写下该计划的 id。页头立即抓取和命令行 `poll` 为空。第 1 版升级来的行也为空 |
 | trigger | TEXT | 非空，默认 `''` | 触发方式。定时是 `schedule`，立刻跑是 `manual`。第 1 版留下的记录为空 |
+| undated_count | INTEGER | 非空，默认 0 | 这一轮见到、且没有发布时间的条目数。第 15 版加上。不是源失败 |
+| budget_stopped | INTEGER | 非空，默认 0 | 因达到 `poll.max_model_calls_per_run` 而跳过的模型次数。第 15 版加上。0 表示没有熔断或未设总帽 |
 
 `task_id` 和 `trigger` 都是 `TEXT NOT NULL DEFAULT ''`。`ok` 表示启用的源都抓取成功，且看板已写出。`partial` 表示至少一个源失败，但看板已写出。`failed` 表示数据库或看板没有写完。
 
@@ -121,6 +127,33 @@
 | status | TEXT | 非空 | `ok` 或 `failed` |
 | error | TEXT | 可空 | 失败原因 |
 | item_count | INTEGER | 非空，默认 0 | 本次从该源读到的条目数 |
+| error_class | TEXT | 非空，默认 `''` | 第 15 版加上。旧行留空。取值见下 |
+
+`error_class` 与 `status` 一起读，不替换 `status`：
+
+| error_class | 何时 | status |
+|---|---|---|
+| `ok` | 拉到至少一条 | `ok` |
+| `empty` | 源打开成功，但这一轮一条都没有 | `ok` |
+| `timeout` | 请求超时 | `failed` |
+| `http` | 状态码失败、超字节上限、协议拒绝 | `failed` |
+| `parse` | 字节取回后无法解析，或订阅带 DTD / 实体声明被拒绝 | `failed` |
+| `other` | 其余失败 | `failed` |
+| `''` | 第 15 版之前的行 | 保持原值 |
+
+控制台「失败的源」只统计 `status` 为 `failed` 的行。空源单独展示，不进失败名单。只读旧行时，空的 `error_class` 不当作 `ok`，也不当作一种新的失败。
+
+## poll_run_accounts
+
+一次运行里按桶记账。第 15 版建立。用来把空源、超时、无日期和预算中止分开，不把它们写成同一种失败。
+
+| 列 | 类型 | 约束 | 含义 |
+|---|---|---|---|
+| run_id | INTEGER | 主键之一，参照 poll_runs.id | 运行 |
+| bucket | TEXT | 主键之一 | 桶名 |
+| count | INTEGER | 非空，默认 0 | 这一桶的条数 |
+
+桶名是稳定英文：`feed_ok`、`feed_empty`、`feed_timeout`、`feed_http`、`feed_parse`、`feed_other`、`items_undated`、`model_ok`、`model_failed`、`model_unconfigured`、`model_budget`、`translate_ok`、`translate_failed`。以后加桶只追加名称，不改已有行。没有发生的桶可以不写行，读出时当作 0。
 
 ## 不保存的内容
 
@@ -195,6 +228,10 @@
 | error | TEXT | 非空，可为空串 | 失败原因 |
 | analyzed_at | TEXT | 非空 | 写入时间 |
 | topic_source | TEXT | 非空，可为空串 | `rule` 或 `model`。成功的模型阅读是 `model` |
+| prompt_hash | TEXT | 非空，默认 `''` | 这一次实际送出的提示词正文的 SHA-256，十六进制小写。日志和接口不写提示词正文。旧行为空，不回填 |
+| model_spec_hash | TEXT | 非空，默认 `''` | 模型编号、订阅标识、超时、max_tokens、temperature 的规格哈希，算法在 `design.md` 的「NewAPI 的边界」里固定。旧行为空，不回填 |
+
+`goal_readings` 的评分提示词哈希按该任务这一次用到的正文计算；空着而改读 `prompts/score.md` 时，哈希算的是实际送出的全文。`analyses` 按翻译或要点这一次实际拼接并送出的正文计算。分段多次调用时，哈希按各次结果用逗号连接，顺序与 `model` 字段一致。计算规则见 `design.md`。
 
 ## goal_reading_topics
 
@@ -207,3 +244,27 @@
 | topic_id | TEXT | 主键之一，参照 indicators.id | 主题编号 |
 
 战争和地缘政治可以同时出现。钉钉发送记录仍不在这一版。
+
+## 归并表（预留，本轮不创建）
+
+下面不上线。审查用，落地前须先改 `prd.md` 再改本节并升版本。本轮不创建这些表，也不在 `items` 或 `goal_readings` 上预加 `group_id`。
+
+预留草案（不要写入当前库）：
+
+```text
+event_groups
+  id              TEXT 主键
+  goal_id         TEXT 参照 goals.id，可空表示跨任务预留；第一期若做，按目标任务分开放组
+  title_zh        TEXT 可空，展示用，可后写
+  title_en        TEXT 可空
+  created_at      TEXT 非空
+  updated_at      TEXT 非空
+
+event_group_items
+  group_id        TEXT 主键之一，参照 event_groups.id
+  item_id         INTEGER 主键之一，参照 items.id
+  goal_id         TEXT 主键之一，参照 goals.id
+  added_at        TEXT 非空
+```
+
+约束草案：同一 `(goal_id, item_id)` 至多进入一个组。组不是第二条新闻。打开组仍定位到原来的 `items` 行。删除组只删关联，不删新闻。

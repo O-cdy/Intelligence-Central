@@ -26,6 +26,7 @@ POLL_KEYS = {
     "model_items_per_feed",
     "feed_concurrency",
     "model_concurrency",
+    "max_model_calls_per_run",
 }
 HTTP_KEYS = {"timeout_seconds", "user_agent", "proxy", "max_response_bytes"}
 EXTRACT_KEYS = {"min_chars", "max_chars"}
@@ -69,6 +70,7 @@ class Config:
     model_items_per_feed: int
     feed_concurrency: int
     model_concurrency: int
+    max_model_calls_per_run: int
     timeout_seconds: int
     user_agent: str
     proxy: str
@@ -273,6 +275,11 @@ def load_config(path: Path) -> Config:
     proxy = http.get("proxy", "")
     if not isinstance(proxy, str):
         raise ConfigError("http.proxy must be a string")
+    max_model_calls_per_run = _int(
+        poll.get("max_model_calls_per_run", 0), "poll.max_model_calls_per_run"
+    )
+    if max_model_calls_per_run < 0:
+        raise ConfigError("poll.max_model_calls_per_run must be 0 or greater")
 
     return Config(
         timezone=_text(_require(data, "timezone", "config"), "timezone"),
@@ -292,6 +299,7 @@ def load_config(path: Path) -> Config:
         model_concurrency=_positive(
             _require(poll, "model_concurrency", "poll"), "poll.model_concurrency"
         ),
+        max_model_calls_per_run=max_model_calls_per_run,
         timeout_seconds=_int(_require(http, "timeout_seconds", "http"), "http.timeout_seconds"),
         user_agent=_text(_require(http, "user_agent", "http"), "http.user_agent"),
         proxy=proxy,
