@@ -7,6 +7,7 @@ import sqlite3
 from pathlib import Path
 
 from .. import geo
+from ..screen import is_section_page
 from ..topics import EVENT_TOPICS, load_seed
 
 SCHEMA = """
@@ -17,7 +18,9 @@ CREATE TABLE IF NOT EXISTS feeds (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     url TEXT NOT NULL,
-    enabled INTEGER NOT NULL DEFAULT 1
+    enabled INTEGER NOT NULL DEFAULT 1,
+    kind TEXT NOT NULL DEFAULT 'rss',
+    open_page INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS items (
     id INTEGER PRIMARY KEY,
@@ -30,8 +33,33 @@ CREATE TABLE IF NOT EXISTS items (
     source_updated_at TEXT,
     body_status TEXT NOT NULL,
     body_text TEXT,
+    body_via TEXT NOT NULL DEFAULT '',
     first_seen_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    text_cohort INTEGER NOT NULL DEFAULT 0,
+    extra_state TEXT NOT NULL DEFAULT '',
+    author TEXT NOT NULL DEFAULT '',
+    categories TEXT NOT NULL DEFAULT '',
+    source_guid TEXT NOT NULL DEFAULT '',
+    language TEXT NOT NULL DEFAULT '',
+    rss_source_name TEXT NOT NULL DEFAULT '',
+    rss_source_url TEXT NOT NULL DEFAULT '',
+    comments_url TEXT NOT NULL DEFAULT '',
+    image_state TEXT NOT NULL DEFAULT '',
+    publisher_url TEXT NOT NULL DEFAULT '',
+    publisher_state TEXT NOT NULL DEFAULT '',
+    title_via TEXT NOT NULL DEFAULT '',
+    summary_via TEXT NOT NULL DEFAULT '',
+    link_via TEXT NOT NULL DEFAULT '',
+    published_via TEXT NOT NULL DEFAULT '',
+    updated_via TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS item_assets (
+    item_id INTEGER NOT NULL REFERENCES items(id),
+    role TEXT NOT NULL,
+    url TEXT NOT NULL,
+    mime TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (item_id, role, url)
 );
 CREATE INDEX IF NOT EXISTS idx_items_feed_published ON items(feed_id, published_at);
 CREATE TABLE IF NOT EXISTS analyses (
@@ -52,7 +80,8 @@ CREATE TABLE IF NOT EXISTS analyses (
     error TEXT,
     analyzed_at TEXT NOT NULL,
     prompt_hash TEXT NOT NULL DEFAULT '',
-    model_spec_hash TEXT NOT NULL DEFAULT ''
+    model_spec_hash TEXT NOT NULL DEFAULT '',
+    text_state TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS outlet_sends (
     goal_id TEXT NOT NULL,
@@ -121,7 +150,8 @@ CREATE TABLE IF NOT EXISTS goals (
     score_model TEXT NOT NULL DEFAULT '',
     score_prompt TEXT NOT NULL DEFAULT '',
     read_with_model INTEGER NOT NULL DEFAULT 0,
-    qualify_terms TEXT NOT NULL DEFAULT '[]'
+    qualify_terms TEXT NOT NULL DEFAULT '[]',
+    wants_brief INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS goal_readings (
     goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
@@ -139,6 +169,8 @@ CREATE TABLE IF NOT EXISTS goal_readings (
     topic_source TEXT NOT NULL DEFAULT '',
     prompt_hash TEXT NOT NULL DEFAULT '',
     model_spec_hash TEXT NOT NULL DEFAULT '',
+    score_basis TEXT NOT NULL DEFAULT '',
+    score_struct TEXT NOT NULL DEFAULT '{}',
     PRIMARY KEY (goal_id, item_id)
 );
 CREATE TABLE IF NOT EXISTS goal_reading_topics (
@@ -273,6 +305,21 @@ def _ensure_v11_columns(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE goals ADD COLUMN name_en TEXT NOT NULL DEFAULT ''")
 
 
+def _ensure_v16_columns(conn: sqlite3.Connection) -> None:
+    if "wants_brief" not in _column_names(conn, "goals"):
+        conn.execute(
+            "ALTER TABLE goals ADD COLUMN wants_brief INTEGER NOT NULL DEFAULT 0"
+        )
+    if "text_cohort" not in _column_names(conn, "items"):
+        conn.execute(
+            "ALTER TABLE items ADD COLUMN text_cohort INTEGER NOT NULL DEFAULT 0"
+        )
+    if "text_state" not in _column_names(conn, "analyses"):
+        conn.execute(
+            "ALTER TABLE analyses ADD COLUMN text_state TEXT NOT NULL DEFAULT ''"
+        )
+
+
 def _ensure_v12_columns(conn: sqlite3.Connection) -> None:
     if "brief_grade" not in _column_names(conn, "analyses"):
         conn.execute(
@@ -388,12 +435,12 @@ def _scale_scores(conn: sqlite3.Connection) -> None:
 
 def _scale_goal_prompts(conn: sqlite3.Connection) -> None:
     root = _repo_root() / "data"
-    for goal_id, filename in (("ai", "ai-goal.json"), ("storage", "pilot-goal.json")):
+    for goal_id, filename in (("ai", "ai-goal.json"), ("disaster", "pilot-goal.json")):
         path = root / filename
         if not path.is_file():
             continue
         payload = json.loads(path.read_text(encoding="utf-8"))
-        if goal_id == "storage" and isinstance(payload.get("storage"), dict):
+        if goal_id == "disaster" and isinstance(payload.get("storage"), dict):
             payload = payload["storage"]
         prompt = str(payload.get("score_prompt") or "").strip()
         if not prompt:
@@ -502,6 +549,63 @@ def _ensure_v15_columns(conn: sqlite3.Connection) -> None:
     )
 
 
+_ASSET_ROLES = {"enclosure", "media", "thumbnail", "page", "meta"}
+
+
+def _ensure_column(conn: sqlite3.Connection, table: str, name: str, ddl: str) -> None:
+    if name not in _column_names(conn, table):
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+
+
+def _ensure_v18_columns(conn: sqlite3.Connection) -> None:
+    for name in (
+        "extra_state",
+        "author",
+        "categories",
+        "source_guid",
+        "language",
+        "rss_source_name",
+        "rss_source_url",
+        "comments_url",
+        "image_state",
+    ):
+        _ensure_column(conn, "items", name, "TEXT NOT NULL DEFAULT ''")
+
+
+def _ensure_v19_columns(conn: sqlite3.Connection) -> None:
+    _ensure_column(conn, "items", "publisher_url", "TEXT NOT NULL DEFAULT ''")
+    _ensure_column(conn, "items", "publisher_state", "TEXT NOT NULL DEFAULT ''")
+
+
+def _ensure_v20_columns(conn: sqlite3.Connection) -> None:
+    for name in ("title_via", "summary_via", "link_via", "published_via", "updated_via"):
+        _ensure_column(conn, "items", name, "TEXT NOT NULL DEFAULT ''")
+
+
+def _ensure_v22_columns(conn: sqlite3.Connection) -> None:
+    _ensure_column(
+        conn,
+        "goal_readings",
+        "score_struct",
+        "TEXT NOT NULL DEFAULT '{}'",
+    )
+
+
+def _ensure_v21_columns(conn: sqlite3.Connection) -> None:
+    _ensure_column(conn, "goal_readings", "score_basis", "TEXT NOT NULL DEFAULT ''")
+
+
+def _ensure_v17_columns(conn: sqlite3.Connection) -> None:
+    if "body_via" not in _column_names(conn, "items"):
+        conn.execute("ALTER TABLE items ADD COLUMN body_via TEXT NOT NULL DEFAULT ''")
+    if "kind" not in _column_names(conn, "feeds"):
+        conn.execute("ALTER TABLE feeds ADD COLUMN kind TEXT NOT NULL DEFAULT 'rss'")
+    if "open_page" not in _column_names(conn, "feeds"):
+        conn.execute(
+            "ALTER TABLE feeds ADD COLUMN open_page INTEGER NOT NULL DEFAULT 0"
+        )
+
+
 def init_db(conn: sqlite3.Connection) -> None:
     """Create or migrate the database.
 
@@ -511,7 +615,7 @@ def init_db(conn: sqlite3.Connection) -> None:
     1 到 5 的旧分数在版本 13 乘以 20。已经大于 5 的不再乘。
     """
     version = _stored_version(conn)
-    if version not in (None, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15):
+    if version not in (None, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22):
         raise RuntimeError(f"unsupported schema version: {version}")
     conn.executescript(SCHEMA)
     _ensure_run_v2(conn)
@@ -521,6 +625,13 @@ def init_db(conn: sqlite3.Connection) -> None:
     _ensure_v9_columns(conn)
     _ensure_v11_columns(conn)
     _ensure_v12_columns(conn)
+    _ensure_v16_columns(conn)
+    _ensure_v17_columns(conn)
+    _ensure_v18_columns(conn)
+    _ensure_v19_columns(conn)
+    _ensure_v20_columns(conn)
+    _ensure_v21_columns(conn)
+    _ensure_v22_columns(conn)
     _rename_topic_schema(conn)
     _seed_indicators(conn)
     _seed_topic_terms(conn)
@@ -540,36 +651,43 @@ def init_db(conn: sqlite3.Connection) -> None:
         apply_ai_topic_tree(conn)
         fill_handwritten_goal_names(conn)
         _ensure_v15_columns(conn)
-        conn.execute("INSERT INTO schema_meta(version) VALUES (15)")
-    elif version < 15:
-        if version < 14:
-            if version < 12:
-                if version < 11:
-                    if version < 10:
-                        if version < 9:
-                            if version < 8:
-                                if version < 7:
-                                    if version < 6:
-                                        if version < 5:
-                                            _backfill_countries(conn, "1970-01-01T00:00:00Z")
-                                        conn.execute(
-                                            "UPDATE goal_readings SET topic_source = 'model' "
-                                            "WHERE status = 'ok'"
-                                        )
-                                        conn.execute("UPDATE goals SET read_with_model = 0")
-                                        _backfill_rule_readings(conn, "1970-01-01T00:00:00Z")
-                        apply_ai_topic_tree(conn)
-                        retag_ai_goal(conn)
-                    fill_handwritten_goal_names(conn)
-            if version < 13:
-                _scale_scores(conn)
-                _scale_goal_prompts(conn)
-            _refresh_topic_copy(conn)
-            conn.execute("UPDATE schema_meta SET version = 14")
-        _ensure_v15_columns(conn)
-        conn.execute("UPDATE schema_meta SET version = 15")
+        conn.execute("UPDATE goals SET wants_brief = read_with_model")
+        conn.execute("INSERT INTO schema_meta(version) VALUES (22)")
+    elif version < 17:
+        if version < 16:
+            if version < 14:
+                if version < 12:
+                    if version < 11:
+                        if version < 10:
+                            if version < 9:
+                                if version < 8:
+                                    if version < 7:
+                                        if version < 6:
+                                            if version < 5:
+                                                _backfill_countries(conn, "1970-01-01T00:00:00Z")
+                                            conn.execute(
+                                                "UPDATE goal_readings SET topic_source = 'model' "
+                                                "WHERE status = 'ok'"
+                                            )
+                                            conn.execute("UPDATE goals SET read_with_model = 0")
+                                            _backfill_rule_readings(conn, "1970-01-01T00:00:00Z")
+                            apply_ai_topic_tree(conn)
+                            retag_ai_goal(conn)
+                        fill_handwritten_goal_names(conn)
+                if version < 13:
+                    _scale_scores(conn)
+                    _scale_goal_prompts(conn)
+                _refresh_topic_copy(conn)
+                conn.execute("UPDATE schema_meta SET version = 14")
+            if version < 15:
+                _ensure_v15_columns(conn)
+            conn.execute("UPDATE goals SET wants_brief = read_with_model")
+        conn.execute("UPDATE schema_meta SET version = 17")
     else:
         _ensure_v15_columns(conn)
+        _ensure_v17_columns(conn)
+    if _stored_version(conn) != 22:
+        conn.execute("UPDATE schema_meta SET version = 22")
     ensure_pv_goal(conn)
     _drop_legacy_tag_tables(conn)
     conn.commit()
@@ -577,13 +695,27 @@ def init_db(conn: sqlite3.Connection) -> None:
 def sync_feeds(conn: sqlite3.Connection, feeds: list[dict]) -> None:
     ids = []
     for feed in feeds:
+        kind = str(feed.get("kind") or "rss")
+        open_page = 1 if feed.get("open_page") else 0
         conn.execute(
             """
-            INSERT INTO feeds(id, name, url, enabled) VALUES (?, ?, ?, ?)
+            INSERT INTO feeds(id, name, url, enabled, kind, open_page)
+            VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
-                name = excluded.name, url = excluded.url, enabled = excluded.enabled
+                name = excluded.name,
+                url = excluded.url,
+                enabled = excluded.enabled,
+                kind = excluded.kind,
+                open_page = excluded.open_page
             """,
-            (feed["id"], feed["name"], feed["url"], 1 if feed["enabled"] else 0),
+            (
+                feed["id"],
+                feed["name"],
+                feed["url"],
+                1 if feed["enabled"] else 0,
+                kind,
+                open_page,
+            ),
         )
         ids.append(feed["id"])
     if ids:
@@ -621,12 +753,36 @@ def upsert_item(conn: sqlite3.Connection, item: dict, now: str) -> int:
         )
         conn.commit()
         return row["id"]
+    checked = item.get("extra_state") == "checked"
+    if checked:
+        categories = item.get("categories") if isinstance(item.get("categories"), list) else []
+        extras = (
+            "checked",
+            item.get("author") or "",
+            json.dumps(categories, ensure_ascii=False),
+            item.get("source_guid") or "",
+            item.get("language") or "",
+            item.get("rss_source_name") or "",
+            item.get("rss_source_url") or "",
+            item.get("comments_url") or "",
+            item.get("image_state") or "none",
+            item.get("title_via") or "",
+            item.get("summary_via") or "",
+            item.get("link_via") or "",
+            item.get("published_via") or "",
+            item.get("updated_via") or "",
+        )
+    else:
+        extras = ("", "", "", "", "", "", "", "", "", "", "", "", "", "")
     cur = conn.execute(
         """
         INSERT INTO items(
             canonical_url, source_url, feed_id, title, summary, published_at,
-            source_updated_at, body_status, body_text, first_seen_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'missing', NULL, ?, ?)
+            source_updated_at, body_status, body_text, first_seen_at, updated_at,
+            text_cohort, extra_state, author, categories, source_guid, language,
+            rss_source_name, rss_source_url, comments_url, image_state,
+            title_via, summary_via, link_via, published_via, updated_via
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'missing', NULL, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             item["canonical_url"],
@@ -638,17 +794,101 @@ def upsert_item(conn: sqlite3.Connection, item: dict, now: str) -> int:
             item.get("source_updated_at") or None,
             now,
             now,
+            *extras,
         ),
     )
+    item_id = int(cur.lastrowid)
+    if checked:
+        _insert_assets(conn, item_id, item.get("assets") or [])
     conn.commit()
-    return int(cur.lastrowid)
+    return item_id
 
-def save_body(conn: sqlite3.Connection, item_id: int, status: str, text: str, now: str) -> None:
+def save_body(
+    conn: sqlite3.Connection,
+    item_id: int,
+    status: str,
+    text: str,
+    now: str,
+    via: str = "",
+) -> None:
     conn.execute(
-        "UPDATE items SET body_status = ?, body_text = ?, updated_at = ? WHERE id = ?",
-        (status, text, now, item_id),
+        """
+        UPDATE items
+        SET body_status = ?, body_text = ?, body_via = ?, updated_at = ?
+        WHERE id = ?
+        """,
+        (status, text, via, now, item_id),
     )
     conn.commit()
+
+def _insert_assets(conn: sqlite3.Connection, item_id: int, assets) -> None:
+    for asset in assets or []:
+        if not isinstance(asset, dict):
+            continue
+        role = str(asset.get("role") or "")
+        url = str(asset.get("url") or "").strip()
+        if role not in _ASSET_ROLES or not url.lower().startswith("http"):
+            continue
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO item_assets(item_id, role, url, mime)
+            VALUES (?, ?, ?, ?)
+            """,
+            (item_id, role, url, str(asset.get("mime") or "")),
+        )
+
+
+def add_page_assets(conn: sqlite3.Connection, item_id: int, assets) -> None:
+    """Store page images for a row that was inserted with the shared record.
+
+    Rows that have not been checked keep an empty image_state and no asset rows.
+    """
+    row = conn.execute(
+        "SELECT extra_state FROM items WHERE id = ?", (item_id,)
+    ).fetchone()
+    if row is None or row["extra_state"] != "checked":
+        return
+    already = conn.execute(
+        """
+        SELECT 1 FROM item_assets
+        WHERE item_id = ? AND role IN ('page', 'meta')
+        LIMIT 1
+        """,
+        (item_id,),
+    ).fetchone()
+    if already:
+        return
+    before = conn.execute(
+        "SELECT COUNT(*) FROM item_assets WHERE item_id = ?", (item_id,)
+    ).fetchone()[0]
+    _insert_assets(conn, item_id, assets)
+    after = conn.execute(
+        "SELECT COUNT(*) FROM item_assets WHERE item_id = ?", (item_id,)
+    ).fetchone()[0]
+    if after > before:
+        conn.execute(
+            """
+            UPDATE items SET image_state = 'present'
+            WHERE id = ? AND extra_state = 'checked'
+            """,
+            (item_id,),
+        )
+    conn.commit()
+
+
+def save_publisher(conn: sqlite3.Connection, item_id: int, state: str, url: str) -> None:
+    """Record one Google exchange. An empty URL is not used as 'not checked'."""
+    if state not in {"ready", "empty", "failed", "short"}:
+        return
+    conn.execute(
+        """
+        UPDATE items SET publisher_url = ?, publisher_state = ?
+        WHERE id = ?
+        """,
+        (url if state in {"ready", "short"} else "", state, item_id),
+    )
+    conn.commit()
+
 
 def get_item(conn: sqlite3.Connection, item_id: int) -> sqlite3.Row:
     return conn.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
@@ -662,8 +902,19 @@ def _flag(value):
         return None
     return int(bool(value))
 
-def save_translation(conn: sqlite3.Connection, item_id: int, result: dict, now: str) -> bool:
-    """Write the shared title and text. A lede may be replaced once by a body brief."""
+def save_translation(
+    conn: sqlite3.Connection,
+    item_id: int,
+    result: dict,
+    now: str,
+    *,
+    keep_titles: bool = False,
+) -> bool:
+    """Write the shared title and text.
+
+    An upgrade from a title or a lede keeps the titles already stored and
+    replaces only the brief. body_zh is left untouched.
+    """
     row = conn.execute(
         "SELECT status, title_zh, brief_grade, model, prompt_hash, "
         "model_spec_hash FROM analyses WHERE item_id = ?",
@@ -674,7 +925,10 @@ def save_translation(conn: sqlite3.Connection, item_id: int, result: dict, now: 
     if current == "body":
         return False
     titled = row is not None and row["status"] == "ok" and bool((row["title_zh"] or "").strip())
-    if titled and not (current == "lede" and incoming == "body"):
+    if keep_titles:
+        if not titled or incoming != "body" or current not in {"", "title", "lede"}:
+            return False
+    elif titled and not (current == "lede" and incoming == "body"):
         return False
     prompt_hash = result.get("prompt_hash") or ""
     model_spec_hash = result.get("model_spec_hash") or ""
@@ -704,16 +958,41 @@ def save_translation(conn: sqlite3.Connection, item_id: int, result: dict, now: 
         model,
         prompt_hash,
         model_spec_hash,
+        result.get("text_state") or "ok",
         now,
         item_id,
     )
+    if keep_titles:
+        conn.execute(
+            """
+            UPDATE analyses SET
+                summary_zh = ?, summary_en = ?,
+                brief_grade = ?, model = ?, prompt_hash = ?, model_spec_hash = ?,
+                text_state = ?, analyzed_at = ?
+            WHERE item_id = ?
+            """,
+            (
+                result.get("summary_zh"),
+                result.get("summary_en"),
+                incoming,
+                model,
+                prompt_hash,
+                model_spec_hash,
+                result.get("text_state") or "ok",
+                now,
+                item_id,
+            ),
+        )
+        conn.commit()
+        return True
     if row is None:
         conn.execute(
             """
             INSERT INTO analyses(
                 item_id, status, country_code, title_zh, title_en, summary_zh, summary_en,
-                brief_grade, attributes, model, prompt_hash, model_spec_hash, analyzed_at
-            ) VALUES (?, 'ok', 'UN', ?, ?, ?, ?, ?, '{}', ?, ?, ?, ?)
+                brief_grade, attributes, model, prompt_hash, model_spec_hash, text_state,
+                analyzed_at
+            ) VALUES (?, 'ok', 'UN', ?, ?, ?, ?, ?, '{}', ?, ?, ?, ?, ?)
             """,
             (item_id, *fields[:-1]),
         )
@@ -723,13 +1002,49 @@ def save_translation(conn: sqlite3.Connection, item_id: int, result: dict, now: 
             UPDATE analyses SET
                 status = 'ok',
                 title_zh = ?, title_en = ?, summary_zh = ?, summary_en = ?,
-                brief_grade = ?, model = ?, prompt_hash = ?, model_spec_hash = ?, analyzed_at = ?
+                brief_grade = ?, model = ?, prompt_hash = ?, model_spec_hash = ?,
+                text_state = ?, analyzed_at = ?
             WHERE item_id = ?
             """,
             fields,
         )
     conn.commit()
     return True
+
+
+def mark_text_state(
+    conn: sqlite3.Connection, item_id: int, now: str, state: str, error: str = ""
+) -> None:
+    """Record shared-text success, failure, or a stop. Failure is not a stop."""
+    row = conn.execute(
+        "SELECT item_id FROM analyses WHERE item_id = ?", (item_id,)
+    ).fetchone()
+    if row is None:
+        conn.execute(
+            """
+            INSERT INTO analyses(
+                item_id, status, country_code, attributes, analyzed_at, text_state, error
+            ) VALUES (?, 'pending', 'UN', '{}', ?, ?, ?)
+            """,
+            (item_id, now, state, error),
+        )
+    else:
+        conn.execute(
+            """
+            UPDATE analyses
+            SET text_state = ?, error = ?, analyzed_at = ?
+            WHERE item_id = ?
+            """,
+            (state, error, now, item_id),
+        )
+    conn.commit()
+
+
+def mark_text_stopped(
+    conn: sqlite3.Connection, item_id: int, now: str, error: str = ""
+) -> None:
+    """The model answered, and the shared text still cannot be used."""
+    mark_text_state(conn, item_id, now, "stopped", error)
 
 
 def assign_country(conn: sqlite3.Connection, item_id: int, code: str, now: str) -> None:
@@ -1023,6 +1338,8 @@ def list_board_records(conn: sqlite3.Connection) -> list[dict]:
             record["attributes"] = json.loads(raw) if isinstance(raw, str) else {}
         except json.JSONDecodeError:
             record["attributes"] = {}
+        if is_section_page(record.get("title") or ""):
+            continue
         record["topics"] = []
         records.append(record)
     if records:
@@ -1119,6 +1436,7 @@ def _attach_readings(conn: sqlite3.Connection, by_id: dict) -> None:
             "score": row["score"],
             "reason": row["reason"] or "",
             "topic_source": row["topic_source"] or "",
+            "error": row["error"] or "",
             "topics": tags.get((row["goal_id"], item_id), []),
         }
         by_id[item_id]["readings"][row["goal_id"]] = reading

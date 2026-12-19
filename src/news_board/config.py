@@ -27,6 +27,9 @@ POLL_KEYS = {
     "feed_concurrency",
     "model_concurrency",
     "max_model_calls_per_run",
+    "prefilter",
+    "mend_wording",
+    "brief_min_score",
 }
 HTTP_KEYS = {"timeout_seconds", "user_agent", "proxy", "max_response_bytes"}
 EXTRACT_KEYS = {"min_chars", "max_chars"}
@@ -43,7 +46,22 @@ NEWAPI_KEYS = {
 BOARD_KEYS = {"title", "recent_days", "export_days", "page_size", "attribute_filters", "flag"}
 FLAG_KEYS = {"enabled", "label"}
 LOG_KEYS = {"retention_days"}
-FEED_KEYS = {"id", "name", "url", "enabled", "kind"}
+FEED_KEYS = {
+    "id",
+    "name",
+    "url",
+    "enabled",
+    "kind",
+    "open_page",
+    "list_item",
+    "list_summary",
+    "json_items",
+    "json_title",
+    "json_link",
+    "json_summary",
+    "json_body",
+    "json_published",
+}
 
 
 class ConfigError(Exception):
@@ -57,6 +75,15 @@ class FeedConfig:
     url: str
     enabled: bool
     kind: str
+    open_page: bool = False
+    list_item: str = ""
+    list_summary: str = ""
+    json_items: str = ""
+    json_title: str = ""
+    json_link: str = ""
+    json_summary: str = ""
+    json_body: str = ""
+    json_published: str = ""
 
 
 @dataclass(frozen=True)
@@ -71,6 +98,9 @@ class Config:
     feed_concurrency: int
     model_concurrency: int
     max_model_calls_per_run: int
+    prefilter: bool
+    mend_wording: bool
+    brief_min_score: int
     timeout_seconds: int
     user_agent: str
     proxy: str
@@ -257,6 +287,16 @@ def load_config(path: Path) -> Config:
         kind = feed.get("kind", "rss")
         if not isinstance(kind, str) or not kind.strip():
             raise ConfigError("feed.kind must be a string")
+        open_page = feed.get("open_page", False)
+        if not isinstance(open_page, bool):
+            raise ConfigError("feed.open_page must be a boolean")
+
+        def optional(key: str) -> str:
+            value = feed.get(key, "")
+            if not isinstance(value, str):
+                raise ConfigError(f"feed.{key} must be a string")
+            return value.strip()
+
         feeds.append(
             FeedConfig(
                 id=feed_id,
@@ -264,6 +304,15 @@ def load_config(path: Path) -> Config:
                 url=_text(_require(feed, "url", "feed"), "feed.url"),
                 enabled=enabled,
                 kind=kind.strip(),
+                open_page=open_page,
+                list_item=optional("list_item"),
+                list_summary=optional("list_summary"),
+                json_items=optional("json_items"),
+                json_title=optional("json_title"),
+                json_link=optional("json_link"),
+                json_summary=optional("json_summary"),
+                json_body=optional("json_body"),
+                json_published=optional("json_published"),
             )
         )
 
@@ -280,6 +329,15 @@ def load_config(path: Path) -> Config:
     )
     if max_model_calls_per_run < 0:
         raise ConfigError("poll.max_model_calls_per_run must be 0 or greater")
+    prefilter = poll.get("prefilter", True)
+    if not isinstance(prefilter, bool):
+        raise ConfigError("poll.prefilter must be a boolean")
+    mend_wording = poll.get("mend_wording", False)
+    if not isinstance(mend_wording, bool):
+        raise ConfigError("poll.mend_wording must be a boolean")
+    brief_min_score = _int(poll.get("brief_min_score", 0), "poll.brief_min_score")
+    if brief_min_score < 0 or brief_min_score > 100:
+        raise ConfigError("poll.brief_min_score must be from 0 to 100")
 
     return Config(
         timezone=_text(_require(data, "timezone", "config"), "timezone"),
@@ -300,6 +358,9 @@ def load_config(path: Path) -> Config:
             _require(poll, "model_concurrency", "poll"), "poll.model_concurrency"
         ),
         max_model_calls_per_run=max_model_calls_per_run,
+        prefilter=prefilter,
+        mend_wording=mend_wording,
+        brief_min_score=brief_min_score,
         timeout_seconds=_int(_require(http, "timeout_seconds", "http"), "http.timeout_seconds"),
         user_agent=_text(_require(http, "user_agent", "http"), "http.user_agent"),
         proxy=proxy,

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from .browser_list import BrowserListSource, PushSource
 from .html_list import HtmlListSource
+from .json_list import JsonListSource
 from .rss import RssSource
 
 
@@ -30,3 +32,6 @@ def source_types() -> list[dict]:
 
 register(RssSource())
 register(HtmlListSource())
+register(JsonListSource())
+register(PushSource())
+register(BrowserListSource())

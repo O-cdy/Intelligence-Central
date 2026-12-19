@@ -1,0 +1,16 @@
+{
+  "title": "Grid operator changes solar connection rules",
+  "material": "none",
+  "prefilter_reply": "{\"verdicts\": {\"pv\": \"PASS\"}}",
+  "expect": {
+    "status": "held",
+    "score_band": null,
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "unknown",
+    "topics": [
+      "pv_grid"
+    ]
+  },
+  "prompt_hash": "offline-fixture"
+}

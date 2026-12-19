@@ -1,0 +1,27 @@
+{
+  "title": "Operators are exploring a grid restart",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "mid",
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "no",
+    "topics": [
+      "outage"
+    ]
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 60,
+    "reason": "Operators are exploring a grid restart",
+    "topics": [
+      "outage"
+    ],
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "no",
+    "basis": "none"
+  }
+}

@@ -193,7 +193,7 @@ class AdminApp:
     def _live_client(self):
         config = load_config(self.root / "config.yaml")
 
-        def send(method, url, *, timeout, headers, data=None):
+        def send(method, url, *, timeout, headers, data=None, landed=None):
             return http.exchange(
                 method,
                 url,
@@ -202,6 +202,7 @@ class AdminApp:
                 proxy=config.proxy,
                 data=data,
                 max_bytes=config.max_response_bytes,
+                landed=landed,
             )
 
         return send
@@ -768,7 +769,7 @@ def _enable_login_launch(root: Path) -> None:
 
 
 def _http_client(config):
-    def send(method, url, *, timeout, headers, data=None):
+    def send(method, url, *, timeout, headers, data=None, landed=None):
         return http.exchange(
             method,
             url,
@@ -777,6 +778,7 @@ def _http_client(config):
             proxy=config.proxy,
             data=data,
             max_bytes=config.max_response_bytes,
+            landed=landed,
         )
 
     return send

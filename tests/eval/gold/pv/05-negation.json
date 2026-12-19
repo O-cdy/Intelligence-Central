@@ -1,0 +1,27 @@
+{
+  "title": "The utility is exploring a storage tariff",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "mid",
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "no",
+    "topics": [
+      "pv_tariff_settlement"
+    ]
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 60,
+    "reason": "The utility is exploring a storage tariff",
+    "topics": [
+      "pv_tariff_settlement"
+    ],
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "no",
+    "basis": "none"
+  }
+}

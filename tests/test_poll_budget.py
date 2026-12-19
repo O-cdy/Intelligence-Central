@@ -15,6 +15,7 @@ from test_poll import (
     article,
     board_config,
     envelope,
+    posted,
     use_model,
 )
 
@@ -99,7 +100,7 @@ def test_budget_cap_stops_later_model_calls_and_keeps_unscored_items(tmp_path: P
                     + b"<item><title>Storm hits Texas</title><link>"
                     + ARTICLE.encode()
                     + b"</link><pubDate>Mon, 09 Nov 2026 01:00:00 GMT</pubDate>"
-                    + b"<description>Heavy rain and outages</description></item>"
+                    + b"<description>Heavy rain and outages spread across the Texas grid tonight.</description></item>"
                     + b"<item><title>Second storm</title><link>"
                     + item_b.encode()
                     + b"</link><pubDate>Mon, 09 Nov 2026 02:00:00 GMT</pubDate>"
@@ -120,7 +121,10 @@ def test_budget_cap_stops_later_model_calls_and_keeps_unscored_items(tmp_path: P
         now="2026-11-09T03:00:00Z",
     )
     assert code == 0
-    assert len(net.posts) == 1
+    texts = [posted(item) for item in net.posts]
+    assert len(texts) == 2
+    assert sum("字段有 schema" in text for text in texts) == 1
+    assert any("材料预筛" in text for text in texts)
     conn = connect(config.database)
     recent = list_recent_runs(conn)
     conn.close()

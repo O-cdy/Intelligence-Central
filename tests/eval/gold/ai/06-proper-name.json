@@ -1,0 +1,27 @@
+{
+  "title": "DeepSeek ships a new checkpoint",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "mid",
+    "relevance": "related",
+    "item_kind": "release",
+    "evidence_ok": "yes",
+    "topics": [
+      "ai_deepseek"
+    ]
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 60,
+    "reason": "DeepSeek ships a new checkpoint",
+    "topics": [
+      "ai_deepseek"
+    ],
+    "relevance": "related",
+    "item_kind": "release",
+    "evidence_ok": "yes",
+    "basis": "happened"
+  }
+}

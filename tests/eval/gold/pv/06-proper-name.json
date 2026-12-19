@@ -1,0 +1,27 @@
+{
+  "title": "CATL cell supply stays a proper name",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "mid",
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "yes",
+    "topics": [
+      "pv_trade"
+    ]
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 60,
+    "reason": "CATL cell supply stays a proper name",
+    "topics": [
+      "pv_trade"
+    ],
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "yes",
+    "basis": "happened"
+  }
+}

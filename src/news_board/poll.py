@@ -9,10 +9,22 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from . import analyze, extract, geo, http, pipeline, render, store
+from . import analyze, extract, geo, http, material_gate, pipeline, prompt_pack, render, store, text_policy
 from .config import Config, ConfigError, load_config
-from .feeds import lede_text
+from .feeds import (
+    GOOGLE_BATCH_URL,
+    article_url,
+    batch_article,
+    google_article,
+    google_batch_body,
+    google_stamp,
+    lede_text,
+    publisher_landing,
+    qualified_feed_body,
+    short_link,
+)
 from .outlet import deliver
 from .overlay import (
     OverlayError,
@@ -21,6 +33,7 @@ from .overlay import (
     load_overlay,
     read_model_keys,
 )
+from .screen import is_section_page
 from .sources import UnknownSource, get_source
 from .topics import text_hits
 
@@ -176,7 +189,7 @@ def _slog(logs: Path, event: str, retention_days: int, **fields) -> None:
 
 
 def _client(config: Config):
-    def send(method: str, url: str, *, timeout: int, headers: dict, data: bytes | None = None):
+    def send(method: str, url: str, *, timeout: int, headers: dict, data: bytes | None = None, landed=None):
         return http.exchange(
             method,
             url,
@@ -185,6 +198,7 @@ def _client(config: Config):
             proxy=config.proxy,
             data=data,
             max_bytes=config.max_response_bytes,
+            landed=landed,
         )
 
     return send
@@ -252,7 +266,7 @@ def _goals_for_feed(goals: list[dict], feed_id: str) -> list[dict]:
 def _pending_model_goals(conn, goals: list[dict], feed_id: str, item_id: int, country: str):
     pending = []
     for goal in _goals_for_feed(goals, feed_id):
-        if not goal.get("read_with_model"):
+        if not store.goal_scores(goal):
             continue
         if store.reading_status(conn, goal["id"], item_id) == "ok":
             continue
@@ -263,10 +277,158 @@ def _pending_model_goals(conn, goals: list[dict], feed_id: str, item_id: int, co
 
 
 def _model_is_on(goals: list[dict], feed_id: str) -> bool:
-    return any(goal.get("read_with_model") for goal in _goals_for_feed(goals, feed_id))
+    return any(store.goal_scores(goal) for goal in _goals_for_feed(goals, feed_id))
 
 
-def _score_identities(conn, goals: list[dict], feed_id: str, items: list[dict], limit: int):
+_HOLD_KINDS = {"browser_list", "push"}
+
+
+_BASIS_VALUES = {"happened", "threat", "none"}
+
+
+def _cap_threat_score(goal_id: str, parsed: dict) -> None:
+    """Keep a disaster score at 40 when the same call says the basis is a threat.
+
+    The label comes from that score result. This does not read the reason,
+    the title, or the body, and it does not add or remove topics.
+    """
+    raw = parsed.get("basis", "")
+    basis = raw.strip() if isinstance(raw, str) else ""
+    if basis not in _BASIS_VALUES:
+        basis = ""
+    parsed["basis"] = basis
+    score = parsed.get("score")
+    if goal_id != "disaster" or basis != "threat":
+        return
+    if isinstance(score, bool) or not isinstance(score, int) or score <= 40:
+        return
+    parsed["score"] = 40
+
+
+def _mark_unscored(conn, goals, feed_id: str, item_id: int, country: str, now: str, reason: str):
+    status = "held" if reason == "title" else "thin"
+    for goal in _pending_model_goals(conn, goals, feed_id, item_id, country):
+        store.save_goal_reading(
+            conn,
+            goal["id"],
+            item_id,
+            {"status": status, "error": reason, "attributes": {}},
+            now,
+        )
+
+
+def _no_material(config, row, title: str) -> bool:
+    return not _stored_body(config, row) and not lede_text(title, row["summary"] or "")
+
+
+def _prefilter_verdicts(config, client, ready, title: str, goals: list[dict], ledger):
+    """One short call for every interested scoring task. Not a score slot."""
+    _bump(ledger, "prefilter")
+    if client is None or not ready or not config.prefilter:
+        return None
+    lines = "\n".join(f"- {goal['id']}：{goal.get('name') or goal['id']}" for goal in goals)
+    try:
+        instruction = prompt_pack.load(
+            "score/prefilter.md",
+            {"goals": lines},
+            root=config.prompt_path.parent,
+        )
+    except prompt_pack.PromptPackError:
+        return None
+    target = ready[0]
+    messages = analyze.build_messages(instruction, title, title, config.max_chars)
+    payload = analyze.build_payload(
+        target["model"],
+        messages,
+        float(target.get("temperature", config.temperature)),
+        int(target.get("max_tokens", config.max_tokens)),
+    )
+    endpoint = str(target["base_url"]).rstrip("/") + "/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {target['api_key']}",
+        "Content-Type": "application/json",
+    }
+    try:
+        status, body = client(
+            "POST",
+            endpoint,
+            timeout=int(target.get("timeout_seconds", config.model_timeout_seconds)),
+            headers=headers,
+            data=json.dumps(payload).encode(),
+        )
+    except http.HttpFailure:
+        return None
+    if status != 200:
+        return None
+    try:
+        text = analyze.content_from_response(body)
+    except analyze.AnalyzeError:
+        return None
+    return material_gate.parse_verdicts(text, [goal["id"] for goal in goals])
+
+
+def _hold_score(
+    config, conn, goals, feed_id: str, identity: str, now: str, ledger, client=None, ready=None
+) -> bool:
+    """New articles with no body and no usable lede are not scored.
+
+    Cohort 0 keeps the previous path. Titles with a body or a usable lede stay
+    in the score queue. Titles without either get one prefilter call, or become
+    thin when that call is off or fails.
+    """
+    row = conn.execute("SELECT * FROM items WHERE canonical_url = ?", (identity,)).fetchone()
+    if row is None or int(row["text_cohort"] or 0) != 1:
+        return False
+    title = row["title"] or ""
+    country = geo.match_country(title)
+    interested = [
+        goal
+        for goal in _goals_for_feed(goals, feed_id)
+        if store.goal_scores(goal) and store.place_matches(conn, goal, country)
+    ]
+    if not _no_material(config, row, title):
+        return False
+    if not interested:
+        return False
+    verdicts = None
+    if config.prefilter:
+        verdicts = _prefilter_verdicts(config, client, ready or [], title, interested, ledger)
+    chosen = material_gate.decisions([goal["id"] for goal in interested], verdicts)
+    held = False
+    for goal in interested:
+        status, error = chosen[goal["id"]]
+        store.save_goal_reading(
+            conn,
+            goal["id"],
+            int(row["id"]),
+            {"status": status, "error": error, "attributes": {}},
+            now,
+        )
+        held = held or status == "held"
+    _bump(ledger, "score_held" if held else "score_thin")
+    return True
+
+
+def refresh_title_holds(config, conn, goals, now: str, born=None) -> None:
+    """Do not promote older thin rows and do not call the model.
+
+    Phrase promotion was the backfill. New titles are classified during ingest.
+    """
+    return
+
+
+def _score_identities(
+    conn,
+    goals: list[dict],
+    feed_id: str,
+    items: list[dict],
+    limit: int,
+    config=None,
+    now: str = "",
+    ledger=None,
+    client=None,
+    ready=None,
+):
     """Dated window items that still need a score. Tagged titles go first."""
     if limit <= 0 or not _model_is_on(goals, feed_id):
         return []
@@ -284,7 +446,7 @@ def _score_identities(conn, goals: list[dict], feed_id: str, items: list[dict], 
         interested = [
             goal
             for goal in _goals_for_feed(goals, feed_id)
-            if goal.get("read_with_model") and store.place_matches(conn, goal, country)
+            if store.goal_scores(goal) and store.place_matches(conn, goal, country)
         ]
         if not interested:
             continue
@@ -294,6 +456,10 @@ def _score_identities(conn, goals: list[dict], feed_id: str, items: list[dict], 
         ).fetchone()
         if found is not None and not _pending_model_goals(
             conn, goals, feed_id, int(found["id"]), country
+        ):
+            continue
+        if config is not None and _hold_score(
+            config, conn, goals, feed_id, identity, now, ledger, client, ready
         ):
             continue
         has_tag = any(store.rule_topics_for_goal(conn, goal, title) for goal in interested)
@@ -306,12 +472,11 @@ def _score_identities(conn, goals: list[dict], feed_id: str, items: list[dict], 
 
 def _feed_article(item: dict, min_chars: int) -> str:
     """Qualified full text from the feed. A short remainder can fill an empty lede."""
-    content = (item.get("content") or "").strip()
-    if len(content) >= min_chars and not extract.looks_like_menu(content):
-        return content
-    if content and not (item.get("summary") or "").strip():
-        item["summary"] = content
-    return ""
+    body, summary = qualified_feed_body(
+        item.get("content") or "", item.get("summary") or "", min_chars
+    )
+    item["summary"] = summary
+    return body
 
 
 def _brief_identities(conn, goals, feed_id: str, skip: set[str], limit: int) -> list[str]:
@@ -493,6 +658,103 @@ def _factory_text(config, name: str) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def _score_appendix(config, goal: dict) -> str:
+    text = (goal.get("score_prompt") or "").strip()
+    if text:
+        return text
+    path = config.prompt_path.parent / "score" / f"appendix-{goal.get('id')}.md"
+    if path.is_file():
+        return prompt_pack.without_header_comment(path.read_text(encoding="utf-8"))
+    return ""
+
+
+def _wording_terms(config) -> list[str]:
+    path = config.prompt_path.parent / "write" / "wording.md"
+    if not path.is_file():
+        return []
+    terms = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        word = line.strip()
+        if not word or word.startswith("#"):
+            continue
+        terms.append(word)
+    return terms
+
+
+def _mend_wording(config, client, ready, parsed: dict, ledger) -> dict:
+    """Replace listed wording only. A failed call keeps the original text."""
+    if not config.mend_wording or client is None or not ready:
+        return parsed
+    title = parsed.get("title_zh") or ""
+    summary = parsed.get("summary_zh") or ""
+    hits = [word for word in _wording_terms(config) if word in title or word in summary]
+    if not hits:
+        return parsed
+    _bump(ledger, "mend")
+    try:
+        instruction = prompt_pack.load(
+            "write/mend-wording.md",
+            {"hits": "、".join(hits)},
+            root=config.prompt_path.parent,
+        )
+    except prompt_pack.PromptPackError:
+        return parsed
+    target = ready[0]
+    messages = analyze.build_messages(instruction, title, summary, config.max_chars)
+    payload = analyze.build_payload(
+        target["model"],
+        messages,
+        float(target.get("temperature", config.temperature)),
+        int(target.get("max_tokens", config.max_tokens)),
+    )
+    try:
+        status, body = client(
+            "POST",
+            str(target["base_url"]).rstrip("/") + "/chat/completions",
+            timeout=int(target.get("timeout_seconds", config.model_timeout_seconds)),
+            headers={
+                "Authorization": f"Bearer {target['api_key']}",
+                "Content-Type": "application/json",
+            },
+            data=json.dumps(payload).encode(),
+        )
+    except http.HttpFailure:
+        return parsed
+    if status != 200:
+        return parsed
+    try:
+        repaired = analyze.parse_mend_text(analyze.content_from_response(body))
+    except analyze.AnalyzeError:
+        return parsed
+    parsed["title_zh"] = repaired["title_zh"]
+    parsed["summary_zh"] = repaired["summary_zh"]
+    return parsed
+
+
+def _below_brief_floor(config, conn, goals, feed_id: str, item_id: int) -> bool:
+    floor = int(config.brief_min_score or 0)
+    if floor <= 0:
+        return False
+    covering = [
+        goal["id"]
+        for goal in _goals_for_feed(goals, feed_id)
+        if goal.get("enabled", True)
+    ]
+    if not covering:
+        return True
+    marks = ",".join("?" for _ in covering)
+    row = conn.execute(
+        f"""
+        SELECT MAX(score) AS best
+        FROM goal_readings
+        WHERE item_id = ? AND goal_id IN ({marks}) AND typeof(score) = 'integer'
+        """,
+        (item_id, *covering),
+    ).fetchone()
+    best = None if row is None else row["best"]
+    return best is None or int(best) < floor
+
+
 def _has_translation(conn, item_id: int) -> bool:
     row = conn.execute(
         "SELECT status, title_zh FROM analyses WHERE item_id = ?",
@@ -541,6 +803,7 @@ def _translate_once(
         parsed["brief_grade"] = ""
     else:
         parsed["brief_grade"] = grade
+    parsed = _mend_wording(config, client, ready, parsed, ledger)
     store.save_translation(conn, item_id, parsed, now)
     _bump(ledger, "translate_ok")
     if ledger is not None:
@@ -577,6 +840,7 @@ class _Call:
     prompt_hashes: list = None
     spec_hashes: list = None
     seen_hashes: set = None
+    terminal: bool = False
 
     def __post_init__(self):
         if self.prompt_hashes is None:
@@ -606,6 +870,7 @@ class _Job:
     call_kind: str = ""
     write_grade: str = ""
     done: bool = False
+    keep_titles: bool = False
 
 
 def _stored_body(config, row) -> str:
@@ -686,6 +951,7 @@ def _consume_attempt(call: _Call, spec: dict, outcome):
         parsed = call.parse(analyze.content_from_response(body))
     except analyze.AnalyzeError as exc:
         call.last_error = str(exc)
+        call.terminal = True
         nxt = _next_model(call)
         return None if nxt is None else _attach_hashes(call, nxt)
     parsed["model"] = spec["model"]
@@ -697,7 +963,12 @@ def _next_model(call: _Call):
     call.target_index += 1
     call.attempt = 0
     if call.target_index >= len(call.targets):
-        return {"status": "failed", "error": call.last_error, "attributes": {}}
+        return {
+            "status": "failed",
+            "error": call.last_error,
+            "attributes": {},
+            "terminal": call.terminal,
+        }
     return None
 
 
@@ -725,12 +996,18 @@ def _score_call(config, goal, allowed, title, content, ready, tags) -> _Call | N
     targets = _targets_for(ready, names)
     if not targets:
         return None
-    prompt_text = (goal.get("score_prompt") or "").strip() or _factory_text(config, "score")
-    instruction = analyze.stage_instruction(prompt_text, "score", tags)
+    prompt_text = _score_appendix(config, goal)
+    one_class = goal.get("id") == "pv"
+    instruction = analyze.stage_instruction(
+        prompt_text, "score", tags, topic_choice="one" if one_class else ""
+    )
     allowed_tags = set(allowed)
 
     def parse(text: str):
-        return analyze.parse_stage_text(text, "score", allowed_tags=allowed_tags)
+        parsed = analyze.parse_stage_text(text, "score", allowed_tags=allowed_tags)
+        if one_class:
+            parsed["topics"] = analyze.require_single_leaf(parsed["topics"], allowed_tags, parent="pv")
+        return parsed
 
     return _Call(instruction, title, content[: config.max_chars], targets, parse)
 
@@ -743,7 +1020,7 @@ def _write_call(config, title, content, ready, grade: str) -> _Call:
     )
 
     def parse(text: str):
-        return analyze.parse_translation_text(text, require_summary=grade != "title")
+        return analyze.parse_translation_text(text, require_summary=False)
 
     return _Call(instruction, title, content[: config.max_chars], list(ready), parse)
 
@@ -755,6 +1032,20 @@ def _bump(ledger, bucket: str, n: int = 1) -> None:
 
 
 def _arm_job(config, conn, job: _Job, ready, topic_rows, now: str, ledger=None) -> None:
+    if job.call_kind == "translate":
+        if job.call is not None or job.done:
+            return
+        if not ready:
+            job.done = True
+            return
+        if job.write_grade == "body" and job.body:
+            content = job.body
+        elif job.write_grade == "lede":
+            content = lede_text(job.title, job.summary) or job.title
+        else:
+            content = job.title
+        job.call = _write_call(config, job.title, content, ready, job.write_grade or "title")
+        return
     if job.pending:
         if not ready:
             store.save_analysis(
@@ -787,26 +1078,7 @@ def _arm_job(config, conn, job: _Job, ready, topic_rows, now: str, ledger=None) 
         job.call = call
         job.call_kind = "score"
         return
-    grade = _brief_grade(conn, job.item_id)
-    if grade == "body" or not ready or not _has_scored_reading(conn, job.item_id):
-        job.done = True
-        return
-    if job.body and (grade == "lede" or not _has_translation(conn, job.item_id)):
-        job.call = _write_call(config, job.title, job.body, ready, "body")
-        job.call_kind = "translate"
-        job.write_grade = "body"
-        return
-    if _has_translation(conn, job.item_id):
-        job.done = True
-        return
-    lede = lede_text(job.title, job.summary)
-    if lede:
-        job.call = _write_call(config, job.title, lede, ready, "lede")
-        job.write_grade = "lede"
-    else:
-        job.call = _write_call(config, job.title, job.title, ready, "title")
-        job.write_grade = "title"
-    job.call_kind = "translate"
+    job.done = True
 
 
 def _apply_job(
@@ -815,9 +1087,12 @@ def _apply_job(
     job.call = None
     if job.call_kind == "score":
         goal = job.pending[0]
+        score_in = parsed.get("score")
+        _cap_threat_score(goal["id"], parsed)
         store.save_goal_reading(conn, goal["id"], job.item_id, parsed, now)
         if parsed.get("status") == "ok":
             _bump(ledger, "model_ok")
+            _bump(ledger, "model_ok_body" if job.body else "model_ok_summary")
         elif parsed.get("status") == "unconfigured":
             _bump(ledger, "model_unconfigured")
         else:
@@ -830,6 +1105,9 @@ def _apply_job(
                 goal_id=goal["id"],
                 item_id=job.item_id,
                 status=parsed.get("status"),
+                score_in=score_in,
+                score_out=parsed.get("score"),
+                basis=parsed.get("basis") or "",
                 prompt_hash=parsed.get("prompt_hash"),
                 model_spec_hash=parsed.get("model_spec_hash"),
             )
@@ -837,16 +1115,53 @@ def _apply_job(
         job.call_kind = ""
         _arm_job(config, conn, job, ready, topic_rows, now, ledger)
         return
-    if parsed.get("status") == "ok":
-        if job.write_grade == "title":
+    if parsed.get("status") == "ok" and (parsed.get("title_zh") or "").strip() and (
+        parsed.get("title_en") or ""
+    ).strip():
+        if job.keep_titles:
+            summaries = (parsed.get("summary_zh") or "").strip() and (
+                parsed.get("summary_en") or ""
+            ).strip()
+            if not summaries:
+                _bump(ledger, "translate_failed")
+                return
+            parsed["brief_grade"] = "body"
+            parsed["text_state"] = "ok"
+            if store.save_translation(conn, job.item_id, parsed, now, keep_titles=True):
+                _bump(ledger, "translate_ok")
+                _bump(ledger, "text_with_brief")
+            else:
+                _bump(ledger, "translate_failed")
+            return
+        needs_brief = job.write_grade in {"lede", "body"}
+        summaries = (parsed.get("summary_zh") or "").strip() and (
+            parsed.get("summary_en") or ""
+        ).strip()
+        if job.write_grade == "title" or not needs_brief:
             parsed["summary_zh"] = ""
             parsed["summary_en"] = ""
             parsed["brief_grade"] = ""
-        else:
+            parsed["text_state"] = "title" if job.write_grade == "title" else "ok"
+        elif summaries:
             parsed["brief_grade"] = job.write_grade
+            parsed["text_state"] = "ok"
+        else:
+            parsed["summary_zh"] = ""
+            parsed["summary_en"] = ""
+            parsed["brief_grade"] = ""
+            parsed["text_state"] = "stopped"
         store.save_translation(conn, job.item_id, parsed, now)
         _bump(ledger, "translate_ok")
+        if parsed.get("text_state") == "ok" and needs_brief:
+            _bump(ledger, "text_with_brief")
+        elif parsed.get("text_state") == "title":
+            _bump(ledger, "text_title_only")
     else:
+        error = str(parsed.get("error") or "")
+        if parsed.get("terminal"):
+            store.mark_text_stopped(conn, job.item_id, now, error)
+        else:
+            store.mark_text_state(conn, job.item_id, now, "failed", error)
         _bump(ledger, "translate_failed")
     if ledger is not None:
         _slog(
@@ -1060,10 +1375,47 @@ def _gate_blocks(conn, goals, feed_id: str, item: dict) -> bool:
     return found is None
 
 
-def _store_feed_items(config, conn, feed, items, goals, now: str) -> None:
+def _note_fresh_body(conn, item_id: int, fresh_bodies) -> None:
+    """Remember a body that just became ok on a row that already has a title."""
+    if fresh_bodies is None:
+        return
+    row = conn.execute(
+        """
+        SELECT items.text_cohort, analyses.status, analyses.title_zh,
+               analyses.brief_grade, analyses.text_state
+        FROM items
+        LEFT JOIN analyses ON analyses.item_id = items.id
+        WHERE items.id = ?
+        """,
+        (item_id,),
+    ).fetchone()
+    if row is None or int(row["text_cohort"] or 0) != 1:
+        return
+    if row["status"] != "ok" or not (row["title_zh"] or "").strip():
+        return
+    if (row["text_state"] or "") == "stopped":
+        return
+    grade = row["brief_grade"] or ""
+    if grade == "body" or grade not in {"", "title", "lede"}:
+        return
+    fresh_bodies.add(int(item_id))
+
+
+def _store_feed_items(
+    config, conn, feed, items, goals, now: str, fresh_bodies=None, born=None
+) -> None:
     skipped = 0
+    sections = 0
     for item in items:
         item["feed_id"] = feed.id
+        if is_section_page(item.get("title") or ""):
+            sections += 1
+            _log(
+                config.logs,
+                f"{now} section skip {item.get('title') or ''} {item.get('canonical_url') or ''}",
+                config.retention_days,
+            )
+            continue
         if _gate_blocks(conn, goals, feed.id, item):
             skipped += 1
             _log(
@@ -1072,10 +1424,19 @@ def _store_feed_items(config, conn, feed, items, goals, now: str) -> None:
                 config.retention_days,
             )
             continue
+        previous = conn.execute(
+            "SELECT id FROM items WHERE canonical_url = ?",
+            (item.get("canonical_url") or "",),
+        ).fetchone()
+        if previous is not None:
+            continue
         feed_body = _feed_article(item, config.min_chars)
         item_id = store.upsert_item(conn, item, now)
+        if born is not None:
+            born.add(int(item_id))
         if feed_body:
-            store.save_body(conn, item_id, "ok", feed_body, now)
+            store.save_body(conn, item_id, "ok", feed_body, now, "feed")
+            _note_fresh_body(conn, item_id, fresh_bodies)
         country = geo.match_country(item.get("title") or "")
         store.assign_country(conn, item_id, country, now)
         for goal in _goals_for_feed(goals, feed.id):
@@ -1090,6 +1451,12 @@ def _store_feed_items(config, conn, feed, items, goals, now: str) -> None:
                 store.rule_topics_for_goal(conn, goal, item.get("title") or ""),
                 now,
             )
+    if sections:
+        _log(
+            config.logs,
+            f"{now} {feed.id} section skipped {sections}",
+            config.retention_days,
+        )
     if skipped:
         _log(
             config.logs,
@@ -1100,7 +1467,7 @@ def _store_feed_items(config, conn, feed, items, goals, now: str) -> None:
 
 def _ingest_feeds(
     config, conn, selected, client, headers, goals, run_id, now, failed, progress,
-    should_stop, ledger=None
+    should_stop, ledger=None, fresh_bodies=None, born=None
 ) -> bool:
     size = max(1, config.feed_concurrency)
     total = len(selected)
@@ -1108,7 +1475,18 @@ def _ingest_feeds(
     for start in range(0, total, size):
         if _stopped(should_stop):
             return True
-        batch = selected[start : start + size]
+        window = selected[start : start + size]
+        held = [feed for feed in window if feed.kind in _HOLD_KINDS]
+        batch = [feed for feed in window if feed.kind not in _HOLD_KINDS]
+        for feed in held:
+            cursor += 1
+            note = (
+                "浏览器列表仍关闭"
+                if feed.kind == "browser_list"
+                else "外部推送不在轮询里打开页面"
+            )
+            store.record_feed(conn, run_id, feed.id, "ok", note, 0, "empty")
+            _log(config.logs, f"{now} {feed.id} {note}", config.retention_days)
         fetched = _fetch_batch(client, batch, config, headers)
         for feed, status, payload, error in fetched:
             cursor += 1
@@ -1142,7 +1520,9 @@ def _ingest_feeds(
                 continue
             try:
                 source = get_source(feed.kind)
-                items = _newest(source.parse(payload, feed.url), config.max_items_per_feed)
+                items = _newest(
+                    source.parse(payload, feed.url, feed), config.max_items_per_feed
+                )
             except (UnknownSource, ValueError) as exc:
                 store.record_feed(conn, run_id, feed.id, "failed", str(exc), 0, "parse")
                 failed.append({"id": feed.id, "name": feed.name, "error": str(exc)})
@@ -1162,7 +1542,7 @@ def _ingest_feeds(
             if ledger is not None and undated:
                 ledger.undated += undated
                 _bump(ledger, "items_undated", undated)
-            _store_feed_items(config, conn, feed, items, goals, now)
+            _store_feed_items(config, conn, feed, items, goals, now, fresh_bodies, born)
             for item_index, item in enumerate(items, start=1):
                 _report(
                     progress,
@@ -1208,6 +1588,210 @@ def _ingest_feeds(
     return False
 
 
+def _exchange_article(client, source_url: str, config, headers) -> tuple[str, str]:
+    """Ask Google for the publisher URL. Outcome is ready, empty, or failed.
+
+    The article shell is read only for its timestamp and signature. It is not
+    stored as the body.
+    """
+    try:
+        status, payload = client(
+            "GET", source_url, timeout=config.timeout_seconds, headers=headers
+        )
+    except http.HttpFailure:
+        return "", "failed"
+    if status != 200:
+        return "", "failed"
+    timestamp, signature = google_stamp(payload.decode("utf-8", "replace"))
+    if not timestamp:
+        return "", "failed"
+    article_id = urlsplit(source_url).path.rstrip("/").rsplit("/", 1)[-1]
+    post_headers = dict(headers)
+    post_headers["Content-Type"] = "application/x-www-form-urlencoded;charset=UTF-8"
+    post_headers["Referer"] = "https://news.google.com/"
+    try:
+        status, payload = client(
+            "POST",
+            GOOGLE_BATCH_URL,
+            timeout=config.timeout_seconds,
+            headers=post_headers,
+            data=google_batch_body(article_id, timestamp, signature),
+        )
+    except http.HttpFailure:
+        return "", "failed"
+    if status != 200:
+        return "", "failed"
+    found, mark = batch_article(payload)
+    if mark == "broken":
+        return "", "failed"
+    if mark == "ready":
+        return found, "ready"
+    return "", "empty"
+
+
+def _store_page(
+    config, conn, client, headers, now, item_id: int, target: str, streaks, paused, fresh_bodies=None
+) -> None:
+    host = urlsplit(target).netloc.lower()
+    if host in paused:
+        return
+    previous = conn.execute(
+        "SELECT body_status FROM items WHERE id = ?", (item_id,)
+    ).fetchone()
+    previous_status = "" if previous is None else (previous["body_status"] or "")
+    landed: list[str] = []
+    try:
+        status, payload = client(
+            "GET", target, timeout=config.timeout_seconds, headers=headers, landed=landed
+        )
+    except http.HttpFailure:
+        status, payload = 0, b""
+    if short_link(target):
+        article = publisher_landing(landed[-1] if landed else "")
+        if not article:
+            store.save_publisher(conn, item_id, "short", target)
+            return
+        store.save_publisher(conn, item_id, "ready", article)
+        target = article
+        host = urlsplit(target).netloc.lower()
+        if host in paused:
+            return
+    if status in {401, 403, 451}:
+        store.save_body(conn, item_id, "blocked", "", now, "")
+        streaks[host] = streaks.get(host, 0) + 1
+    elif status != 200:
+        store.save_body(conn, item_id, "request_failed", "", now, "")
+        streaks[host] = streaks.get(host, 0) + 1
+    else:
+        found, via, text = extract.page_text(payload, config.min_chars)
+        if found == "ok":
+            store.add_page_assets(conn, item_id, extract.page_assets(payload, target))
+            store.save_body(conn, item_id, "ok", text[: config.max_chars], now, via)
+            if previous_status != "ok":
+                _note_fresh_body(conn, item_id, fresh_bodies)
+            streaks[host] = 0
+        elif found == "menu":
+            store.save_body(conn, item_id, "menu", "", now, "")
+            streaks[host] = 0
+        else:
+            store.save_body(conn, item_id, "short", "", now, "")
+            streaks[host] = 0
+    if streaks.get(host, 0) >= 3:
+        paused.add(host)
+        _log(config.logs, f"{now} fetch pause {host}", config.retention_days)
+
+
+def _fetch_open_pages(
+    config, conn, selected, client, headers, now, fresh_bodies=None, born=None
+) -> None:
+    """One page fetch for a new article that the feed did not already fill.
+
+    This is not a model call. A host that fails three times in a row is left
+    alone for the rest of the run. A later ingest does not reopen an old
+    request_failed row. A short page, a menu, or a block is not collapsed
+    into an empty partial. A Google News article link is resolved to the
+    publisher URL first. The shell page is not stored as the body. Each feed
+    opens at most max_items_per_feed pages this run. That cap is not the
+    score cap. A born set limits the fetch to items inserted by this ingest.
+    """
+    if born is not None and not born:
+        return
+    feed_ids = [feed.id for feed in selected if getattr(feed, "open_page", False)]
+    if not feed_ids:
+        return
+    limit = int(getattr(config, "max_items_per_feed", 0) or 0)
+    if limit <= 0:
+        return
+    marks = ",".join("?" for _ in feed_ids)
+    params: list = list(feed_ids)
+    born_sql = ""
+    status_sql = "items.body_status IN ('missing', 'request_failed')"
+    if born is not None:
+        born_sql = " AND items.id IN (" + ",".join("?" for _ in born) + ")"
+        params.extend(int(item_id) for item_id in born)
+        status_sql = "items.body_status = 'missing'"
+    rows = conn.execute(
+        f"""
+        SELECT items.* FROM items
+        JOIN feeds ON feeds.id = items.feed_id
+        WHERE items.feed_id IN ({marks})
+          AND feeds.open_page = 1
+          AND items.text_cohort = 1
+          AND {status_sql}
+          {born_sql}
+        ORDER BY COALESCE(items.published_at, '') DESC, items.id DESC
+        """,
+        tuple(params),
+    ).fetchall()
+    picked = []
+    seen: dict[str, int] = {}
+    for row in rows:
+        count = seen.get(row["feed_id"], 0)
+        if count >= limit:
+            continue
+        seen[row["feed_id"]] = count + 1
+        picked.append(row)
+    rows = picked
+    streaks: dict[str, int] = {}
+    paused: set[str] = set()
+    decode_fails = 0
+    decode_paused = False
+    for row in rows:
+        source = row["source_url"] or ""
+        if not source:
+            continue
+        target = article_url(source)
+        if not target and google_article(source):
+            if decode_paused:
+                continue
+            target, mark = _exchange_article(client, source, config, headers)
+            if mark == "failed":
+                store.save_publisher(conn, row["id"], "failed", "")
+                decode_fails += 1
+                if decode_fails >= 3:
+                    decode_paused = True
+                    _log(config.logs, f"{now} fetch pause google-decode", config.retention_days)
+                continue
+            decode_fails = 0
+            if mark == "empty" or not target:
+                store.save_publisher(conn, row["id"], "empty", "")
+                store.save_body(conn, row["id"], "short", "", now, "")
+                continue
+            if not short_link(target):
+                store.save_publisher(conn, row["id"], "ready", target)
+        elif not target:
+            store.save_body(conn, row["id"], "short", "", now, "")
+            continue
+        if google_article(target):
+            store.save_body(conn, row["id"], "short", "", now, "")
+            continue
+        _store_page(
+            config, conn, client, headers, now, int(row["id"]), target, streaks, paused, fresh_bodies
+        )
+
+
+def reopen_failed_bodies(conn, feed_ids: list[str]) -> int:
+    """Put failed cohort-1 bodies back to missing for another fetch.
+
+    Not called from execute. Only the feed ids passed in are touched.
+    """
+    if not feed_ids:
+        return 0
+    marks = ",".join("?" for _ in feed_ids)
+    cur = conn.execute(
+        f"""
+        UPDATE items
+        SET body_status = 'missing', body_text = NULL, body_via = ''
+        WHERE feed_id IN ({marks})
+          AND text_cohort = 1
+          AND body_status IN ('short', 'request_failed')
+        """,
+        tuple(feed_ids),
+    )
+    conn.commit()
+    return int(cur.rowcount)
+
+
 def _read_selected(
     config,
     conn,
@@ -1222,40 +1806,200 @@ def _read_selected(
     progress,
     should_stop,
     ledger=None,
+    born=None,
 ) -> bool:
+    """Score this ingest's new rows. Without a born set, keep the stored window."""
+    if born is not None and not born:
+        return False
     jobs: list[_Job] = []
-    pages: list[tuple[str, str]] = []
     for feed in selected:
         if not _model_is_on(goals, feed.id):
             continue
-        window = conn.execute(
-            """
-            SELECT canonical_url, title, published_at, source_updated_at
-            FROM items
-            WHERE feed_id = ?
-              AND COALESCE(published_at, source_updated_at, '') != ''
-            ORDER BY COALESCE(published_at, source_updated_at, '') DESC
-            LIMIT ?
-            """,
-            (feed.id, config.max_items_per_feed),
-        ).fetchall()
+        if born is not None:
+            marks = ",".join("?" for _ in born)
+            window = conn.execute(
+                f"""
+                SELECT id, canonical_url, title, published_at, source_updated_at
+                FROM items
+                WHERE feed_id = ?
+                  AND id IN ({marks})
+                  AND COALESCE(published_at, source_updated_at, '') != ''
+                """,
+                (feed.id, *[int(item_id) for item_id in born]),
+            ).fetchall()
+        else:
+            window = conn.execute(
+                """
+                SELECT id, canonical_url, title, published_at, source_updated_at
+                FROM items
+                WHERE feed_id = ?
+                  AND COALESCE(published_at, source_updated_at, '') != ''
+                ORDER BY COALESCE(published_at, source_updated_at, '') DESC
+                LIMIT ?
+                """,
+                (feed.id, config.max_items_per_feed),
+            ).fetchall()
         dated = [dict(row) for row in window]
-        limit = config.model_items_per_feed
-        scores = _score_identities(conn, goals, feed.id, dated, limit)
-        briefs = _brief_identities(conn, goals, feed.id, set(scores), limit - len(scores))
-        used = set(scores) | set(briefs)
-        page_ids = _page_identities(conn, goals, feed.id, used, limit - len(used))
-        for identity in scores + briefs:
+        scores = _score_identities(
+            conn,
+            goals,
+            feed.id,
+            dated,
+            config.model_items_per_feed,
+            config,
+            now,
+            ledger,
+            client,
+            ready,
+        )
+        for identity in scores:
             job = _load_job(config, conn, goals, feed.id, identity)
-            if job is not None:
+            if job is not None and job.pending:
                 jobs.append(job)
-        pages.extend((feed.id, identity) for identity in page_ids)
-    if _run_model_jobs(
+    return _run_model_jobs(
         config, conn, jobs, client, ready, topic_rows, now, progress, should_stop, ledger
-    ):
-        return True
-    return _open_ready_pages(
-        config, conn, pages, client, cache, headers, ready, now, progress, should_stop, ledger
+    )
+
+
+def _upgrade_job(config, conn, goals, item_id: int):
+    row = conn.execute(
+        """
+        SELECT items.*, analyses.country_code, analyses.title_zh,
+               analyses.status AS analysis_status,
+               analyses.brief_grade, analyses.text_state
+        FROM items
+        LEFT JOIN analyses ON analyses.item_id = items.id
+        WHERE items.id = ?
+        """,
+        (item_id,),
+    ).fetchone()
+    if row is None or int(row["text_cohort"] or 0) != 1:
+        return None
+    if (row["text_state"] or "") == "stopped":
+        return None
+    if row["analysis_status"] != "ok" or not (row["title_zh"] or "").strip():
+        return None
+    grade = row["brief_grade"] or ""
+    if grade == "body" or grade not in {"", "title", "lede"}:
+        return None
+    body = _stored_body(config, row)
+    if not body:
+        return None
+    title = row["title"] or ""
+    country = (row["country_code"] or "") or geo.match_country(title)
+    labeled = [
+        {
+            "enabled": True,
+            "place_ok": store.place_matches(conn, goal, country),
+            "wants_brief": bool(goal.get("wants_brief")),
+        }
+        for goal in _goals_for_feed(goals, row["feed_id"])
+    ]
+    if not any(goal["enabled"] and goal["place_ok"] and goal["wants_brief"] for goal in labeled):
+        return None
+    return _Job(
+        identity=row["canonical_url"],
+        feed_id=row["feed_id"],
+        item_id=int(row["id"]),
+        title=title,
+        summary=row["summary"] or "",
+        body=body,
+        pending=[],
+        call_kind="translate",
+        write_grade="body",
+        keep_titles=True,
+    )
+
+
+def _translate_selected(
+    config,
+    conn,
+    selected,
+    goals,
+    client,
+    ready,
+    topic_rows,
+    now,
+    progress,
+    should_stop,
+    ledger=None,
+    fresh_bodies=None,
+    born=None,
+) -> bool:
+    """One shared-text request per new item. This does not use the score slots."""
+    if born is not None and not born:
+        return False
+    feed_ids = [feed.id for feed in selected]
+    if not feed_ids:
+        return False
+    marks = ",".join("?" for _ in feed_ids)
+    params: list = list(feed_ids)
+    born_sql = ""
+    if born is not None:
+        born_sql = " AND items.id IN (" + ",".join("?" for _ in born) + ")"
+        params.extend(int(item_id) for item_id in born)
+    rows = conn.execute(
+        f"""
+        SELECT items.*, analyses.country_code, analyses.status AS analysis_status,
+               analyses.title_zh, analyses.text_state
+        FROM items
+        LEFT JOIN analyses ON analyses.item_id = items.id
+        WHERE items.feed_id IN ({marks}) AND items.text_cohort = 1
+        {born_sql}
+        """,
+        tuple(params),
+    ).fetchall()
+    jobs: list[_Job] = []
+    for row in rows:
+        title = row["title"] or ""
+        has_title = row["analysis_status"] == "ok" and bool((row["title_zh"] or "").strip())
+        country = (row["country_code"] or "") or geo.match_country(title)
+        brief_ok = not _below_brief_floor(config, conn, goals, row["feed_id"], int(row["id"]))
+        labeled = [
+            {
+                "enabled": True,
+                "place_ok": store.place_matches(conn, goal, country),
+                "wants_brief": bool(goal.get("wants_brief")) and brief_ok,
+            }
+            for goal in _goals_for_feed(goals, row["feed_id"])
+        ]
+        body = _stored_body(config, row)
+        lede = lede_text(title, row["summary"] or "")
+        grade = text_policy.plan_text(
+            cohort=int(row["text_cohort"] or 0),
+            text_state=row["text_state"] or "",
+            has_title=has_title,
+            body=body,
+            lede=lede,
+            goals=labeled,
+        )
+        if grade is None:
+            continue
+        jobs.append(
+            _Job(
+                identity=row["canonical_url"],
+                feed_id=row["feed_id"],
+                item_id=int(row["id"]),
+                title=title,
+                summary=row["summary"] or "",
+                body=body if grade == "body" else "",
+                pending=[],
+                call_kind="translate",
+                write_grade=grade,
+            )
+        )
+    if fresh_bodies:
+        seen = {job.item_id for job in jobs}
+        for item_id in fresh_bodies:
+            if born is not None and int(item_id) not in born:
+                continue
+            if item_id in seen:
+                continue
+            upgrade = _upgrade_job(config, conn, goals, item_id)
+            if upgrade is not None:
+                jobs.append(upgrade)
+    return _run_model_jobs(
+        config, conn, jobs, client, ready, topic_rows, now, progress, should_stop, ledger
     )
 
 
@@ -1297,13 +2041,22 @@ def execute(
         store.sync_feeds(
             conn,
             [
-                {"id": feed.id, "name": feed.name, "url": feed.url, "enabled": feed.enabled}
+                {
+                    "id": feed.id,
+                    "name": feed.name,
+                    "url": feed.url,
+                    "enabled": feed.enabled,
+                    "kind": feed.kind,
+                    "open_page": feed.open_page,
+                }
                 for feed in config.feeds
             ],
         )
         run_id = store.start_run(conn, now, task_id=task_id, trigger=trigger)
         failed = []
         paused = False
+        fresh_bodies: set[int] = set()
+        born = None if skip_ingest else set()
         cache: dict[str, tuple[int, bytes]] = {}
         selected = _selected_feeds(config, goals, only_feed_ids)
         total = len(selected)
@@ -1323,7 +2076,14 @@ def execute(
                 config.retention_days,
             )
         for step_name in pipeline.enabled_step_names():
-            if paused and step_name in {"ingest", "rule_tags", "score", "translate", "open_lede"}:
+            if paused and step_name in {
+                "ingest",
+                "rule_tags",
+                "fetch_body",
+                "score",
+                "translate",
+                "open_lede",
+            }:
                 continue
             if step_name == "ingest":
                 if skip_ingest:
@@ -1341,13 +2101,18 @@ def execute(
                     progress,
                     should_stop,
                     ledger,
+                    fresh_bodies,
+                    born,
                 )
             elif step_name == "rule_tags":
                 # Rule tags are written with ingest for the items just stored.
                 continue
-            elif step_name in {"score", "translate", "open_lede"}:
-                if step_name != "score":
-                    continue
+            elif step_name == "fetch_body":
+                _fetch_open_pages(
+                    config, conn, selected, client, headers, now, fresh_bodies, born
+                )
+            elif step_name == "score":
+                refresh_title_holds(config, conn, goals, now, born)
                 paused = _read_selected(
                     config,
                     conn,
@@ -1362,7 +2127,26 @@ def execute(
                     progress,
                     should_stop,
                     ledger,
+                    born,
                 )
+            elif step_name == "translate":
+                paused = _translate_selected(
+                    config,
+                    conn,
+                    selected,
+                    goals,
+                    client,
+                    ready,
+                    topic_rows,
+                    now,
+                    progress,
+                    should_stop,
+                    ledger,
+                    fresh_bodies,
+                    born,
+                )
+            elif step_name == "open_lede":
+                continue
             elif step_name == "render":
                 if paused:
                     _report(
@@ -1401,6 +2185,7 @@ def execute(
                     "name": goal["name"],
                     "name_en": goal.get("name_en") or "",
                     "read_with_model": bool(goal.get("read_with_model")),
+                    "topic_ids": store.topic_ids_for_goal(conn, goal),
                 }
                 for goal in goals
                 if goal["enabled"]

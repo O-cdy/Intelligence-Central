@@ -1,4 +1,15 @@
 {
+  "retire": [
+    "pv_subsidy",
+    "pv_tariff",
+    "pv_settlement",
+    "pv_vpp",
+    "pv_capacity",
+    "pv_standard",
+    "pv_product",
+    "pv_load",
+    "pv_backup"
+  ],
   "topics": [
     {
       "id": "pv",
@@ -7,70 +18,124 @@
       "terms": [],
       "children": [
         {
-          "id": "pv_subsidy",
-          "name": "补贴激励",
-          "definition": "补贴、税收抵免和激励政策。",
-          "terms": ["补贴", "subsidy", "tax credit", "förderung", "subvention", "incentivo"]
+          "id": "pv_subsidy_policy",
+          "name": "补贴政策",
+          "definition": "政府、公共机构或财政资金出钱、减税、贴息、退税，直接降低光伏或储能的前期投入，或调整这类补贴的资格和退坡。",
+          "terms": []
         },
         {
-          "id": "pv_tariff",
-          "name": "电价机制",
-          "definition": "上网电价、电价和费率机制。",
-          "terms": ["电价", "feed-in tariff", "einspeisevergütung", "tarifa"]
+          "id": "pv_tariff_settlement",
+          "name": "电价与结算",
+          "definition": "政府、监管机构、电网或电力市场制定的公共规则，规定电价和费用怎么定，以及发电量、存电量怎么计量、计价、抵扣和兑付（主体必须是公共规则，不是企业卖法）。",
+          "terms": []
         },
         {
-          "id": "pv_settlement",
-          "name": "上网结算",
-          "definition": "余电上网和结算。",
-          "terms": ["上网结算", "net metering", "überschusseinspeisung"]
+          "id": "pv_power_price",
+          "name": "电价行情",
+          "definition": "电力市场上已经形成的价格水平或价格变化，不是在颁布新规则。",
+          "terms": []
         },
         {
           "id": "pv_grid",
           "name": "并网接入",
-          "definition": "并网、接入和排队。",
-          "terms": ["并网", "grid connection", "netzanschluss", "raccordement"]
+          "definition": "光伏或储能能不能安装、能不能接入电网，要办哪些手续，要排队多久，以及接入容量、灵活接入和限电准入条件。",
+          "terms": []
         },
         {
-          "id": "pv_vpp",
-          "name": "虚拟电厂",
-          "definition": "虚拟电厂和聚合调度。",
-          "terms": ["虚拟电厂", "virtual power plant", "virtuelles kraftwerk"]
+          "id": "pv_certification",
+          "name": "标准认证",
+          "definition": "设备或系统必须遵守、但尚未以事故形式爆发的问题——安全、消防、技术导则、认证、溯源与网络安全等强制要求。",
+          "terms": []
         },
         {
-          "id": "pv_capacity",
-          "name": "装机规模",
-          "definition": "装机、容量和出货。",
-          "terms": ["装机", "installed capacity", "zubau"]
+          "id": "pv_safety",
+          "name": "安全事故",
+          "definition": "已经发生的光伏或储能安全事件，或因此发起的召回与集中通报。",
+          "terms": []
         },
         {
-          "id": "pv_standard",
-          "name": "标准法规",
-          "definition": "标准、法规和并网规范。",
-          "terms": ["标准", "法规", "grid code"]
+          "id": "pv_energy_plan",
+          "name": "能源规划",
+          "definition": "国家、地区或监管机构正式提出的能源转型目标、装机规划，以及尚未开工的跨区电力安排。",
+          "terms": []
         },
         {
-          "id": "pv_product",
-          "name": "产品竞争",
-          "definition": "组件、逆变器和储能产品的竞争。",
-          "terms": ["组件", "逆变器", "module", "inverter", "wechselrichter"]
+          "id": "pv_trade",
+          "name": "贸易关税",
+          "definition": "国家针对光伏或储能产品采取的跨境贸易措施。",
+          "terms": []
+        },
+        {
+          "id": "pv_installations",
+          "name": "行业装机",
+          "definition": "一个国家、一个地区或全行业已经发生或被机构统计、预测的数量与结构，不看某一个能点名的项目，也不看设备报价。",
+          "terms": []
+        },
+        {
+          "id": "pv_load_growth",
+          "name": "用电增长",
+          "definition": "终端出现新的、更大的用电需求，因而需要更多电力或配置储能——新闻在解释为什么用电变多。",
+          "terms": []
+        },
+        {
+          "id": "pv_offgrid",
+          "name": "备电与离网",
+          "definition": "为应对停电、电网薄弱或没有电网而做的供电保障，主角是供电可靠性。",
+          "terms": []
+        },
+        {
+          "id": "pv_project",
+          "name": "项目建设",
+          "definition": "能够点出项目名称、业主或地点的光伏、储能、光储电站，或工商业、园区、数据中心项目，处在哪一步。",
+          "terms": []
+        },
+        {
+          "id": "pv_product_channel",
+          "name": "产品与渠道",
+          "definition": "能够点出企业名和产品的发布、升级、定价，或能够点出渠道商的分销和上架。",
+          "terms": []
         },
         {
           "id": "pv_business",
           "name": "商业模式",
-          "definition": "合同、购电协议和商业模式。",
-          "terms": ["商业模式", "ppa", "power purchase"]
+          "definition": "企业不把设备一次卖断，而是向一批客户或渠道提供租赁、订阅、能源服务或按期收费；主体是企业的卖法，不是监管规则，也不是某一座电站的单项合同。",
+          "terms": []
         },
         {
-          "id": "pv_load",
-          "name": "新增负荷",
-          "definition": "数据中心、充电等新增用电负荷。",
-          "terms": ["数据中心", "data center", "充电", "ev charging"]
+          "id": "pv_capacity_build",
+          "name": "制造产能",
+          "definition": "光伏或储能制造环节的工厂和产线发生了什么变化，主角是工厂或产线。",
+          "terms": []
         },
         {
-          "id": "pv_backup",
-          "name": "储能备电",
-          "definition": "储能、备电和电池系统。",
-          "terms": ["储能", "备电", "battery storage", "bess", "batteriespeicher"]
+          "id": "pv_chain_price",
+          "name": "产业链价格",
+          "definition": "光伏或储能产业链上的报价、成本和库存；不是某一款产品的零售标价，也不是一度电的市场价格。",
+          "terms": []
+        },
+        {
+          "id": "pv_research",
+          "name": "技术研发",
+          "definition": "还没有形成常规在售型号的研究，还不能按明确售价和渠道购买。",
+          "terms": []
+        },
+        {
+          "id": "pv_dispatch",
+          "name": "虚拟电厂与调度",
+          "definition": "光伏、储能或可调负荷被组织在一起，按电网调度指令或电力市场机制提供调节，主角是被调度。",
+          "terms": []
+        },
+        {
+          "id": "pv_company",
+          "name": "企业经营",
+          "definition": "公司这一层的经营和资本变化，不以某一款产品或某一座电站为主体。",
+          "terms": []
+        },
+        {
+          "id": "pv_other",
+          "name": "其他",
+          "definition": "两类新闻归本类——（一）和光伏、储能没有实质关系；（二）业内没有新规则、新数量、新产品、新项目的低信息量动态。",
+          "terms": []
         }
       ]
     }

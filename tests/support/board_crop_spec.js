@@ -51,7 +51,7 @@ location.hash = "#min=any&topic=outage&peek=1&view=log";
 state.goals = [];
 readHash();
 assert(state.min === "", "min=any");
-assert(JSON.stringify(state.tags) === '["outage"]', "topic");
+assert(JSON.stringify(state.tags) === "[]", "全部 drops a topic from the address");
 assert(state.peek === "1", "peek");
 assert(state.view === "log", "view=log");
 
@@ -108,13 +108,17 @@ function assertAligned(heights, label, opts) {
   const map = heights.map.height;
   const rank = heights.rank.height;
   const feed = heights.feed.height;
-  assert(feed === map + LAYOUT_GAP + rank, label + " H_feed = H_map + G + H_rank (combo in left) got feed=" + feed + " map=" + map + " rank=" + rank);
+  const kpi = heights.glance ? heights.glance.height : 0;
+  assert(heights.glance && heights.glance.height > 0, label + " glance/KPI present");
+  assert(feed === kpi + LAYOUT_GAP + map + rank, label + " H_feed = H_kpi + G + H_map + H_rank got feed=" + feed + " kpi=" + kpi + " map=" + map + " rank=" + rank);
   assert(feed === heights.feed.height && map < 900, label + " default map_in_combo must not be ~1100, got " + map);
-  assert(heights.feed.span === 8, label + " feed span 8 (main surface) got " + heights.feed.span);
-  assert(heights.map.span === 4 && heights.rank.span === 4, label + " left combo span 4");
-  assert(heights.feed.start === 5, label + " feed starts at col 5");
+  assert(heights.feed.span === 7, label + " feed span 7 got " + heights.feed.span);
+  assert(heights.map.span === 5 && heights.rank.span === 5, label + " left column span 5");
+  assert(heights.feed.start === 6, label + " feed starts at col 6");
   if (opts.comfort) {
-    assert(rank >= H_RANK_MIN && rank <= H_RANK_MAX, label + " rank comfort bounds " + rank);
+    // Default wide: TOP is content height at the bottom of the left column; surplus goes to the map above.
+    assert(rank === H_RANK_CONTENT, label + " default wide rank is TOP content height " + H_RANK_CONTENT + " got " + rank);
+    assert(map > rank, label + " surplus height goes to the map drawing area, map=" + map + " rank=" + rank);
     assert(feed >= H_FEED_MIN, label + " feed(=board) comfort " + feed);
   }
   if (opts.board != null) assert(feed === opts.board, label + " board/feed==expected " + opts.board + " got " + feed);
@@ -122,12 +126,40 @@ function assertAligned(heights, label, opts) {
   if (opts.feedTitleMin != null) assert(feed >= opts.feedTitleMin || feed < opts.feedTitleMin, label + " feed title strategy got feed=" + feed);
 }
 
-assertAligned(computeDefaultHeights(1920, 1080, 280), "1080p", { comfort: true, board: 760 });
-assertAligned(computeDefaultHeights(2560, 1440, 300), "1440p", { comfort: true, board: 760 });
+assertAligned(computeDefaultHeights(1920, 1080, 280), "1080p", { comfort: true, board: 800 });
+assertAligned(computeDefaultHeights(2560, 1440, 300), "1440p", { comfort: true, board: 1140 });
 const mid = computeDefaultHeights(1000, 900, 250);
-assert(boardMaxForWidth(1000) === H_BOARD_MAX_MID, "901-1099 uses mid max");
-assertAligned(mid, "mid width", { comfort: true });
-assert(mid.feed.height <= H_BOARD_MAX_MID, "mid width board cap");
+assert(boardMaxForWidth(1000) === H_BOARD_MAX_MID, "901-1099 mid max helper kept for narrow path");
+assertAligned(mid, "mid width", { comfort: true, board: 650 });
+assert(mid.feed.height === 650, "wide mid follows available, no 680 cap");
+const narrowCapped = computeDefaultHeights(850, 900, 200);
+const narrowParts = [narrowCapped.glance, narrowCapped.map, narrowCapped.rank, narrowCapped.feed].filter(part => part.height > 0);
+const narrowGaps = 8 * Math.max(0, narrowParts.length - 1);
+const narrowSum = narrowParts.reduce((sum, part) => sum + part.height, 0);
+assert(narrowCapped.showMap === true && narrowCapped.showRank === true, "narrow keeps map and rank");
+assert(narrowCapped.map.height >= 220, "narrow map stays recognizable, got " + narrowCapped.map.height);
+assert(narrowCapped.rank.height >= 120, "narrow rank stays recognizable, got " + narrowCapped.rank.height);
+assert(narrowCapped.chipMaxHeight === 0, "narrow does not cap chips");
+assert(narrowSum + narrowGaps > 700, "narrow cards may exceed the viewport, got " + (narrowSum + narrowGaps));
+assert(narrowCapped.feed.height > 0, "narrow feed stays");
+const hiddenMap = allocateViewport({
+  contentWidth: 390, availableHeight: 400, wide: false, mode: "geo",
+  feedMin: 180, kpiContent: 120, kpiCompact: 84, mapMin: 96, rankMin: 88,
+  mapPrefer: 180, rankPrefer: 160, gap: 8
+});
+assert(hiddenMap.showMap === true && hiddenMap.showRank === true, "narrow still shows map and rank when the viewport is short");
+assert(hiddenMap.map >= 220 && hiddenMap.rank >= 120, "short narrow map and rank stay recognizable");
+assert(hiddenMap.glance === 120, "short narrow KPI stays at full content height");
+assert(hiddenMap.chipMaxHeight === 0, "short narrow does not cap chips");
+const cappedGlance = allocateViewport({
+  contentWidth: 1440, availableHeight: 800, wide: true, mode: "geo",
+  kpiContent: 140, mapMin: 96, rankMin: 88, gap: 12,
+  saved: { glance: 280, map: 300, rank: 180, feed: 772 }
+});
+assert(cappedGlance.glance === 140, "glance display does not exceed content, got " + cappedGlance.glance);
+assert(cappedGlance.map === 440, "glance surplus goes to the map, got " + cappedGlance.map);
+assert(cappedGlance.rank === 180, "rank keeps its saved height");
+assert(cappedGlance.glance + 12 + cappedGlance.map + cappedGlance.rank === 772, "wide column total stays");
 
 const shortOpts = { feedTitleMin: 140, rankStructMin: 90, mapStructMin: 120 };
 const shortA = computeDefaultHeights(1280, 720, 239, shortOpts);
@@ -137,8 +169,16 @@ assert(481 + 239 <= 720, "map.bottom strategy vs innerHeight");
 assert(shortA.rank.height >= shortOpts.rankStructMin, "short rank keeps struct got " + shortA.rank.height);
 
 const shortB = computeDefaultHeights(1100, 700, 260, shortOpts);
-assert(shortB.feed.height === 440, "1100x700 board==440 got " + shortB.feed.height);
-assertAligned(shortB, "1100x700 short", { board: 440 });
+assert(shortB.glance.height === 96, "1100x700 glance stays requested, got " + shortB.glance.height);
+assert(shortB.feed.height === 440, "1100x700 feed stays inside the window");
+assert(shortB.rank.height < H_RANK_CONTENT, "1100x700 rank is clamped inside the window");
+assert(shortB.map.height > 0, "1100x700 map stays");
+assert(shortB.feed.height === shortB.glance.height + LAYOUT_GAP + shortB.map.height + shortB.rank.height, "1100x700 identity");
+const grown = computeDefaultHeights(1600, 900, 400, { kpiHeight: 300, mapStructMin: 180, rankContentHeight: 228 });
+assert(grown.glance.height === 300, "tall glance is kept");
+assert(grown.feed.height === 500, "tall glance stays inside the window");
+assert(grown.map.height + grown.rank.height === 188, "leftover shell is split");
+assert(grown.rank.height <= 228, "rank does not exceed content height");
 
 const shortC = computeDefaultHeights(1920, 720, 239, shortOpts);
 assert(shortC.feed.height === 481, "1920@150 css720 board==481");
@@ -148,30 +188,32 @@ const savedHeights = { map: 900, rank: 400, feed: 500 };
 function heightsForPath(saved, viewport) {
   if (saved) return saved;
   const next = computeDefaultHeights(viewport.w, viewport.h, viewport.chrome);
-  return { map: next.map.height, rank: next.rank.height, feed: next.feed.height };
+  return { glance: next.glance.height, map: next.map.height, rank: next.rank.height, feed: next.feed.height };
 }
 assert(JSON.stringify(heightsForPath(savedHeights, {w:1920,h:800,chrome:200})) === JSON.stringify(savedHeights), "saved heights untouched on resize");
 const restored = heightsForPath(null, {w:1920,h:1080,chrome:280});
 assert(restored.map < 900, "restore/default path not ~1100");
-assert(restored.feed === restored.map + LAYOUT_GAP + restored.rank, "restore combo identity");
+assert(restored.feed === restored.glance + LAYOUT_GAP + restored.map + restored.rank, "restore combo identity");
 assert(restored.feed >= restored.map, "restore feed is main surface height");
 
 // Wide default: feed spans rows; map above rank in left combo.
 function defaultStackGeometry(heights, gap) {
-  const mapTop = 0;
-  const mapBottom = heights.map.height;
-  const rankTop = mapBottom + gap;
+  const kpi = heights.glance.height;
+  const mapTop = kpi + gap;
+  const mapBottom = mapTop + heights.map.height;
+  const rankTop = mapBottom; // map+rank shell, no gap
   const rankBottom = rankTop + heights.rank.height;
   const feedTop = 0;
   const feedBottom = heights.feed.height;
-  return { mapTop, mapBottom, rankTop, rankBottom, feedTop, feedBottom };
+  return { mapTop, mapBottom, rankTop, rankBottom, feedTop, feedBottom, kpi };
 }
 const live = computeDefaultHeights(1920, 1080, 280);
 const liveStack = defaultStackGeometry(live, LAYOUT_GAP);
-assert(liveStack.rankTop === live.map.height + LAYOUT_GAP, "rank under map in combo");
+assert(liveStack.mapTop === live.glance.height + LAYOUT_GAP, "map under KPI");
+assert(liveStack.rankTop === liveStack.mapBottom, "rank under map in combo shell");
 assert(liveStack.feedBottom === live.feed.height, "feed column = board");
-assert(live.feed.height === live.map.height + LAYOUT_GAP + live.rank.height, "live left combo fills board");
-assert(live.feed.span / 12 >= 0.6, "feed width share >= 60%");
+assert(live.feed.height === live.glance.height + LAYOUT_GAP + live.map.height + live.rank.height, "live left KPI+map+rank fills board");
+assert(live.feed.span === 7, "feed span 7");
 
 // Pathological measured title_min / column width must fall back; wide rank never 0.
 assert(sanitizeStructMin(12972, 200, 500) === 200, "pathological title_min falls back to estimate");
@@ -184,8 +226,8 @@ assert(safeColumnWidth(320, 280) === 320, "credible column width kept");
 const patho = computeDefaultHeights(1920, 1080, 280, { feedTitleMin: 12972, rankStructMin: 90 });
 assert(patho.rank.height >= 90, "wide patho title_min still keeps rank>=struct got " + patho.rank.height);
 assert(patho.rank.height > 0, "wide patho rank must not be 0");
-assert(patho.feed.height === patho.map.height + LAYOUT_GAP + patho.rank.height, "patho combo alignment");
-assert(patho.feed.span === 8, "patho feed still main surface");
+assert(patho.feed.height === patho.glance.height + LAYOUT_GAP + patho.map.height + patho.rank.height, "patho combo alignment");
+assert(patho.feed.span === 7, "patho feed span 7");
 
 const pathoShort = computeDefaultHeights(1280, 720, 239, { feedTitleMin: 5000, rankStructMin: 104, mapStructMin: 120 });
 assert(pathoShort.feed.height === 481, "patho short board still == available");
@@ -195,6 +237,23 @@ const wideShort = computeDefaultHeights(1280, 720, 239, { feedTitleMin: 140, ran
 assert(wideShort.rank.height >= 90 && wideShort.rank.height > 0, "wide short rank visible");
 
 // Binding-line / title strategy: feed column width estimate is wide (8/12), not old 4/12 squeeze.
+const midPage = pageNumberTokens(5, 70, 20);
+assert(JSON.stringify(midPage) === JSON.stringify([1, "…", 4, 5, 6, "…", 70]), "middle page window " + JSON.stringify(midPage));
+const firstPage = pageNumberTokens(1, 70, 20);
+assert(JSON.stringify(firstPage) === JSON.stringify([1, 2, 3, 4, "…", 70]), "first page window " + JSON.stringify(firstPage));
+const lastPage = pageNumberTokens(70, 70, 20);
+assert(JSON.stringify(lastPage) === JSON.stringify([1, "…", 67, 68, 69, 70]), "last page window " + JSON.stringify(lastPage));
+const narrowPage = pageNumberTokens(5, 70, 2);
+assert(JSON.stringify(narrowPage) === JSON.stringify([1, "…", 70]), "narrow page window " + JSON.stringify(narrowPage));
+const shortPages = pageNumberTokens(3, 6, 12);
+assert(JSON.stringify(shortPages) === JSON.stringify([1, 2, 3, 4, 5, 6]), "short page list " + JSON.stringify(shortPages));
+const filled = allocateViewport({
+  contentWidth: 2560, availableHeight: 1090, wide: true, fill: true, mode: "geo",
+  kpiContent: 123, mapMin: 96, rankMin: 88, gap: 12,
+  saved: { glance: 480, map: 300, rank: 180, feed: 800 }
+});
+assert(filled.glance === 123, "fill keeps KPI at content, got " + filled.glance);
+assert(filled.glance + 12 + filled.map + filled.rank === 1090, "fill stretches the column, got " + (filled.glance + 12 + filled.map + filled.rank));
 assert(estimateFeedColumnWidth(1920) >= estimateRankColumnWidth(1920), "feed col wider than rank col");
 assert(estimateFeedColumnWidth(1920) > 500, "feed col wide enough to avoid CJK spine");
 

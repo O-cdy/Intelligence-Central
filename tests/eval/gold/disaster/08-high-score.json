@@ -1,0 +1,27 @@
+{
+  "title": "A storm left a wide region without power",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "high",
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "yes",
+    "topics": [
+      "outage"
+    ]
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 90,
+    "reason": "A storm left a wide region without power",
+    "topics": [
+      "outage"
+    ],
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "yes",
+    "basis": "happened"
+  }
+}

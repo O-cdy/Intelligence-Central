@@ -96,7 +96,7 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
     for name in ("translate.md", "brief.md", "score.md"):
         shutil.copy(ROOT / "prompts" / name, root / "prompts" / name)
 
-    def client(method, url, *, timeout, headers, data=None):
+    def client(method, url, *, timeout, headers, data=None, landed=None):
         assert method == "GET"
         if url.endswith("/desk"):
             return 200, PAGE
@@ -173,7 +173,7 @@ def test_list_models_uses_the_typed_or_saved_key(tmp_path: Path):
     shutil.copy(ROOT / "templates" / "admin.html", root / "templates" / "admin.html")
     seen = {}
 
-    def client(method, url, *, timeout, headers, data=None):
+    def client(method, url, *, timeout, headers, data=None, landed=None):
         seen["method"] = method
         seen["url"] = url
         seen["auth"] = headers.get("Authorization")
@@ -219,7 +219,7 @@ def test_feed_probe_reports_the_connection_and_delete_keeps_the_list_honest(tmp_
     for name in ("translate.md", "brief.md", "score.md"):
         shutil.copy(ROOT / "prompts" / name, root / "prompts" / name)
 
-    def client(method, url, *, timeout, headers, data=None):
+    def client(method, url, *, timeout, headers, data=None, landed=None):
         assert method == "GET"
         if url.endswith("/desk"):
             return 200, PAGE
@@ -231,6 +231,9 @@ def test_feed_probe_reports_the_connection_and_delete_keeps_the_list_honest(tmp_
     assert app.state()["source_types"] == [
         {"kind": "rss", "label": "RSS / Atom"},
         {"kind": "html_list", "label": "网页文章列表"},
+        {"kind": "json_list", "label": "JSON 列表"},
+        {"kind": "push", "label": "外部推送"},
+        {"kind": "browser_list", "label": "浏览器列表（未启用）"},
     ]
     assert app.state()["feeds"][0]["kind"] == "rss"
     found = app.probe_feed({"url": "https://alerts.example.com/atom"})
@@ -263,7 +266,7 @@ def _console_root(tmp_path: Path) -> Path:
     return root
 
 
-def _offline_client(method, url, *, timeout, headers, data=None):
+def _offline_client(method, url, *, timeout, headers, data=None, landed=None):
     raise AssertionError(f"console test must not touch the network: {method} {url}")
 
 

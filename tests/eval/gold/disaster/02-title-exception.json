@@ -1,0 +1,16 @@
+{
+  "title": "Iran orders a shutdown amid the energy crisis",
+  "material": "none",
+  "prefilter_reply": "{\"verdicts\": {\"disaster\": \"PASS\"}}",
+  "expect": {
+    "status": "held",
+    "score_band": null,
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "unknown",
+    "topics": [
+      "geopolitics"
+    ]
+  },
+  "prompt_hash": "offline-fixture"
+}

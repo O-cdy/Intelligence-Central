@@ -42,6 +42,12 @@ EVENT_TOPICS: tuple[dict[str, str], ...] = (
         "definition": "已经造成大面积停电或明确的供电中断。只有风险、尚未断电时不用。",
         "status": "active",
     },
+    {
+        "id": "supply_risk",
+        "name": "供电风险",
+        "definition": "有明确的停电或供电中断风险，但尚未断电。已经断电时用停电，不用这个主题。",
+        "status": "active",
+    },
 )
 
 _PUBLISHER = re.compile(r"\s+[-–—]\s+[^-–—]+$")
@@ -66,7 +72,11 @@ def load_pv_topics() -> dict:
     path = Path(__file__).resolve().parents[2] / "data" / "pv-topics.json"
     payload = json.loads(path.read_text(encoding="utf-8"))
     topics = payload.get("topics") if isinstance(payload, dict) else None
-    return {"topics": topics if isinstance(topics, list) else []}
+    retire = payload.get("retire") if isinstance(payload, dict) else None
+    return {
+        "retire": [str(item).strip() for item in (retire or []) if str(item).strip()],
+        "topics": topics if isinstance(topics, list) else [],
+    }
 
 
 def load_pv_goal() -> dict:

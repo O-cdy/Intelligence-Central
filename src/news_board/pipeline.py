@@ -35,6 +35,7 @@ def enabled_step_names() -> tuple[str, ...]:
 # Fixed order. poll.py calls these by name. Steps do not orchestrate each other.
 register("ingest")
 register("rule_tags")
+register("fetch_body")
 register("score")
 register("translate")
 register("open_lede")

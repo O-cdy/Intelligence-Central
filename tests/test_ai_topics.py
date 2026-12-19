@@ -126,7 +126,7 @@ def test_upgrade_retags_titles_and_keeps_the_score(tmp_path: Path):
     assert reading["title_zh"] == "中文标题"
     assert [tag["id"] for tag in reading["topics"]] == ["ai", "ai_llm", "ai_chatgpt"]
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 15
+    assert version == 22
     conn.close()
 
 

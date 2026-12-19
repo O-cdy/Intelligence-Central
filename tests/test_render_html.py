@@ -63,7 +63,39 @@ def test_list_card_omits_the_score_reason():
     assert "item.readings" in section
     assert "reading.reason" in section
     reading = TEMPLATE.split("function readingHtml", 1)[1].split("function ", 1)[0]
-    assert "readingScoreSection(item)" in reading
+    assert "detailHead(view)" in reading
+    assert "readingScoreSection(item)" not in reading
+
+
+def test_day_row_sticks_inside_the_list_and_folds():
+    listing = TEMPLATE.split("function drawList", 1)[1].split("function ", 1)[0]
+    assert 'class="day-mark"' in listing
+    assert "aria-expanded" in listing
+    assert "aria-controls" in listing
+    assert 'type="button"' in listing
+    assert 'parts.week + " · "' in listing
+    assert "foldedDays.has" in listing
+    assert "is-folded" in listing
+    assert "day-items" in listing
+    mark = TEMPLATE.split(".day-mark {", 1)[1].split("}", 1)[0]
+    assert "position: sticky" in mark
+    assert "position: fixed" not in mark
+    folded = TEMPLATE.split(".day.is-folded .day-items", 1)[1].split("}", 1)[0]
+    assert "display: none" in folded
+    assert "foldedDays" in TEMPLATE
+    assert "data-day=" in listing
+
+
+def test_pager_can_choose_a_page_size():
+    assert "function listPageSize(" in TEMPLATE
+    assert "[10, 20, 50]" in TEMPLATE
+    assert 'id="page-size"' in TEMPLATE
+    assert 'params.set("size"' in TEMPLATE
+    listing = TEMPLATE.split("function drawList", 1)[1].split("function ", 1)[0]
+    assert "listPageSize()" in listing
+    assert "snapshot.page_size || 10" not in listing
+    opened = TEMPLATE.split("function placeOpen", 1)[1].split("function ", 1)[0]
+    assert "listPageSize()" in opened
 
 
 def test_peek_opens_before_the_reading_page():
@@ -77,25 +109,41 @@ def test_peek_opens_before_the_reading_page():
     assert "state.peek = state.item ? \"\"" in TEMPLATE
     assert 'params.set("item", state.item)' in TEMPLATE
     assert 'params.set("peek", state.peek)' in TEMPLATE
-    assert "Math.floor(index / size)" in TEMPLATE
+    assert "Math.floor(index / listPageSize())" in TEMPLATE
     assert "ArrowLeft" in TEMPLATE
     peek = TEMPLATE.split("function drawPeek", 1)[1].split("function ", 1)[0]
-    assert "sourceLink" in peek
+    assert "sourceActions(view)" in peek
+    assert "detailHead(view)" in peek
+    assert "readingBody(view)" in peek
     assert "peek-foot" in peek
     foot = peek.split("const foot", 1)[1].split(";", 1)[0]
     assert "read-clock" not in foot
     assert "topics" not in foot
-    assert "read-clock" in peek.split("const clock", 1)[1].split("const foot", 1)[0]
-    assert "${meta}" in peek.split("peek-body", 1)[1]
     assert 'id="peek-expand"' in peek or "peek-expand" in peek
     assert "readingLangSwitch" not in peek
     assert "reading.reason" not in peek
 
 
 def test_template_guards_non_http_source_links():
-    assert "/^https?:\\/\\//i.test(item.source_url)" in TEMPLATE
+    assert "function usableSourceUrl" in TEMPLATE
+    assert "/^https?:\\/\\//i.test(value)" in TEMPLATE
     assert "sourceLink(item)" not in TEMPLATE
-    assert "card-actions" not in TEMPLATE
+    actions = TEMPLATE.split("function sourceActions", 1)[1].split("function ", 1)[0]
+    assert "view.sourceUrl" in actions
+    assert "publisher_url" not in actions
+    assert "data-copy-url" in actions
+    assert 'componentEnabled("copyLink")' in actions
+    listing = TEMPLATE.split("function drawList", 1)[1].split("function ", 1)[0]
+    assert "sourceActions(view)" in listing
+    assert 'closest("a, button")' in TEMPLATE
+    reading = TEMPLATE.split("function readingHtml", 1)[1].split("function ", 1)[0]
+    assert "readingBody(view)" in reading
+    assert "detailHead(view)" in reading
+    assert "publisher_url" not in reading
+    view = TEMPLATE.split("function itemView", 1)[1].split("function ", 1)[0]
+    assert "body_text" in view
+    assert "body_zh" not in view
+    assert 'goal === "pv"' not in view
 
 
 def test_all_time_choice_shows_the_export_window():
@@ -118,10 +166,13 @@ def test_board_contains_map_list_and_no_external_assets():
     assert "风暴来袭" in html
     assert "Storm hits" in html
     assert "八天前的新闻" in html
-    assert 'class="day"' in html
+    assert 'class="day${folded' in html
     assert 'class="dot"' in html
     assert 'id="nav-geo"' not in html
     assert 'data-card="glance"' in html
+    assert 'id="kpi-row"' in html
+    assert "Segoe UI" in html
+    assert "Palatino Linotype" not in html
     assert "news-board-cards-v2" in TEMPLATE
     assert "pointer-events:none" not in TEMPLATE
     assert "pointercancel" in TEMPLATE
@@ -131,7 +182,9 @@ def test_board_contains_map_list_and_no_external_assets():
     assert "来自 {n} 个源" in html
     assert html.index('data-card="glance"') < html.index('data-card="map"')
     assert 'data-card="feed"' in html
+    assert "编辑布局" in html
     assert "恢复布局" in html
+    assert "完成编辑" in html
     assert "全球分布" in html
     assert "事件追踪" in html
     assert 'id="tab-geo"' in html
@@ -176,11 +229,13 @@ def test_board_contains_map_list_and_no_external_assets():
     assert "Object.values(item.readings || {})" in html
     assert '["zh", "contentZh"], ["en", "contentEn"]' in html
     assert "contentSrc" not in html
-    assert "function readingBody" not in html
+    assert "function readingBody" in html
     assert "这条还没有英文全文" not in html
     assert "这条还没有英文" in html
-    assert "这条还没有要点" in html
-    assert "No brief yet" in html
+    assert "这条没有要点" in html
+    assert "这条还没有要点" not in html
+    assert "No brief" in html
+    assert "No brief yet" not in html
     brief_fn = TEMPLATE.split("function cardBrief", 1)[1].split("function ", 1)[0]
     assert "return original" not in brief_fn
     assert "COPY[mode]" in brief_fn
@@ -230,3 +285,32 @@ def test_flag_label_can_be_turned_off():
     data["flag_label"] = ""
     html = render_html(data, TEMPLATE)
     assert "利好储能" not in html
+
+
+def test_reader_readability_keeps_stats_and_catalog():
+    assert "const H_KPI = 252" in TEMPLATE
+    assert "grid-template-columns:minmax(0,1fr)" in TEMPLATE
+    assert "function allListGroups" in TEMPLATE
+    assert "data-page=" in TEMPLATE
+    assert "priorCount" in TEMPLATE
+    assert "tree-heading" in TEMPLATE
+    assert "render: newsCardHtml" in TEMPLATE
+    assert "listKeys" in TEMPLATE
+    assert "day-items::before" not in TEMPLATE
+    listing = TEMPLATE.split("function drawList", 1)[1].split("function ", 1)[0]
+    assert "sourceActions(view)" in listing
+    assert "allListGroups(items)" in listing
+    tree = TEMPLATE.split("function topicTreeHtml", 1)[1].split("function ", 1)[0]
+    assert 'goal === "pv"' not in tree
+
+
+def test_source_actions_are_one_icon_row():
+    actions = TEMPLATE.split("function sourceActions", 1)[1].split("function ", 1)[0]
+    assert 'icon("external")' in actions
+    assert 'icon("copy")' in actions
+    assert "publisher_url" not in actions
+    assert 'goal === "pv"' not in actions
+    assert "flex-wrap:nowrap" in TEMPLATE
+    assert "white-space:nowrap" in TEMPLATE
+    assert "function displayLayer" in TEMPLATE
+    assert "function previousWindow" in TEMPLATE

@@ -53,6 +53,21 @@ def test_response_over_the_byte_cap_fails():
         exchange("GET", "https://example.com/a", timeout=1, opener=opener, max_bytes=10)
 
 
+def test_exchange_reports_the_url_it_landed_on():
+    class _Landed(_FakeResponse):
+        def geturl(self):
+            return "https://publisher.example/story"
+
+    landed = []
+    opener = _FakeOpener(_Landed(b"ok"))
+    status, body = exchange(
+        "GET", "https://t.co/abc", timeout=1, opener=opener, max_bytes=10, landed=landed
+    )
+    assert status == 200
+    assert body == b"ok"
+    assert landed == ["https://publisher.example/story"]
+
+
 def test_response_at_the_byte_cap_passes():
     opener = _FakeOpener(_FakeResponse(b"x" * 10))
     status, body = exchange("GET", "https://example.com/a", timeout=1, opener=opener, max_bytes=10)

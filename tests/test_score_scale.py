@@ -95,11 +95,11 @@ def test_old_scores_are_multiplied_once(tmp_path: Path):
 def test_storage_prompt_is_replaced_from_the_nested_file(tmp_path: Path):
     conn = connect(tmp_path / "board.sqlite")
     init_db(conn)
-    create_goal(conn, {"id": "storage", "name": "储能", "score_prompt": "分数是 1 到 5 的整数"})
+    create_goal(conn, {"id": "disaster", "name": "灾害&地缘政治", "score_prompt": "分数是 1 到 5 的整数"})
     conn.execute("UPDATE schema_meta SET version = 12")
     conn.commit()
     init_db(conn)
-    prompt = get_goal(conn, "storage")["score_prompt"]
+    prompt = get_goal(conn, "disaster")["score_prompt"]
     assert prompt.startswith("分数是 1 到 100")
     assert "topics" in prompt
     conn.close()
@@ -241,8 +241,8 @@ def test_a_class_term_does_not_open_the_gate(tmp_path: Path):
     )
     item_id = conn.execute("SELECT id FROM items").fetchone()["id"]
     topics = rule_topics_for_goal(conn, goal, stored["title"])
-    assert "pv_subsidy" in topics
-    assert "pv" in topics
+    assert "pv_subsidy" not in topics
+    assert topics == []
     conn.close()
     assert item_id
 

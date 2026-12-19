@@ -9,4 +9,8 @@ if command == "admin":
     raise SystemExit(admin_main())
 if command == "serve":
     raise SystemExit(serve_main())
+if command == "push":
+    from .push import main as push_main
+
+    raise SystemExit(push_main())
 raise SystemExit(poll_main())

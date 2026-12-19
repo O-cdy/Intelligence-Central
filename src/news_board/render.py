@@ -96,6 +96,14 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
         "source_url": record.get("source_url") or "",
         "status": status,
         "body_status": body_status,
+        "body_via": record.get("body_via") or "",
+        "title_via": record.get("title_via") or "",
+        "summary_via": record.get("summary_via") or "",
+        "link_via": record.get("link_via") or "",
+        "published_via": record.get("published_via") or "",
+        "updated_via": record.get("updated_via") or "",
+        "publisher_url": record.get("publisher_url") or "",
+        "publisher_state": record.get("publisher_state") or "",
         "body_text": body_text,
         "body_zh": (record.get("body_zh") or "") if translated else "",
         "attributes": _attributes(record.get("attributes")),
@@ -114,6 +122,7 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
                 "score": reading.get("score"),
                 "reason": reading.get("reason") or "",
                 "topic_source": reading.get("topic_source") or "",
+                "error": reading.get("error") or "",
                 "topics": [
                     {"id": str(topic["id"]), "name": str(topic["name"])}
                     for topic in (reading.get("topics") or [])
@@ -177,6 +186,9 @@ def build_snapshot(
         for reading in (item.get("readings") or {}).values():
             for topic in reading.get("topics") or []:
                 used.add(str(topic["id"]))
+    for goal in goals or []:
+        for topic_id in goal.get("topic_ids") or []:
+            used.add(str(topic_id))
     parents = {row["id"]: row["parent_id"] for row in catalog}
     pending = list(used)
     while pending:
@@ -205,6 +217,7 @@ def build_snapshot(
                 "name": str(goal.get("name") or ""),
                 "name_en": str(goal.get("name_en") or ""),
                 "read_with_model": bool(goal.get("read_with_model")),
+                "topic_ids": [str(topic_id) for topic_id in (goal.get("topic_ids") or [])],
             }
             for goal in (goals or [])
             if goal.get("id") and (goal.get("name") or goal.get("name_en"))

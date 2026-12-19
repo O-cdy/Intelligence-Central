@@ -99,7 +99,7 @@ def test_same_canonical_url_does_not_duplicate_or_overwrite_success(tmp_path: Pa
     conn = connect(tmp_path / "board.sqlite")
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 15
+    assert version == 22
     sync_feeds(
         conn,
         [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
@@ -324,7 +324,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     )
     init_db(conn)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 15
+    assert version == 22
     run = conn.execute("SELECT * FROM poll_runs WHERE id = 4").fetchone()
     assert run["started_at"] == "2026-11-09T01:00:00Z"
     assert run["finished_at"] is None
@@ -337,7 +337,7 @@ def test_version_1_database_keeps_rows_when_run_columns_are_added(tmp_path: Path
     names = {row["name"] for row in conn.execute("PRAGMA table_info(items)")}
     assert "source_updated_at" in names
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 15
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 22
     again = conn.execute("SELECT task_id, trigger FROM poll_runs WHERE id = 4").fetchone()
     assert again["task_id"] == ""
     assert again["trigger"] == ""
@@ -380,7 +380,7 @@ def test_version_2_upgrade_seeds_tags_without_retagging(tmp_path: Path):
     )
     conn.commit()
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 15
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 22
     names = {
         row["name"]
         for row in conn.execute(
@@ -574,7 +574,7 @@ def test_version_5_backfill_rewrites_country_and_keeps_the_score(tmp_path: Path)
         "2026-11-09T01:00:00Z",
     )
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 15
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 22
     kept = conn.execute(
         "SELECT country_code, score, title_zh FROM analyses WHERE item_id = ?",
         (texas,),
@@ -683,7 +683,7 @@ def test_version_6_keeps_a_finished_reading_and_rules_the_rest(tmp_path: Path):
         "2026-11-09T02:00:00Z",
     )
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 15
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 22
     assert conn.execute("SELECT read_with_model FROM goals").fetchone()["read_with_model"] == 0
     kept = conn.execute(
         "SELECT status, score, title_zh, topic_source FROM goal_readings WHERE item_id = ?",
@@ -773,16 +773,23 @@ def test_pilot_file_scopes_both_tasks_and_leaves_the_model_off(tmp_path: Path):
     init_db(conn)
     apply_goal_file(conn, ROOT / "data" / "pilot-goal.json")
     default = get_goal(conn, "default")
-    storage = get_goal(conn, "storage")
+    storage = get_goal(conn, "disaster")
     assert default["feed_ids"] == storage["feed_ids"]
     assert "ercc_echo_flash" in default["feed_ids"]
     assert "foxweather_extreme" in default["feed_ids"]
     assert "wm_oil_and_gas_2" not in default["feed_ids"]
     assert default["read_with_model"] is False
     assert storage["read_with_model"] is False
-    assert storage["name"] == "储能"
-    assert storage["topic_ids"] == ["extreme_weather", "outage", "geopolitics"]
-    assert "供电" in storage["score_prompt"]
+    assert storage["name"] == "灾害&地缘政治"
+    assert storage["topic_ids"] == ["extreme_weather", "outage", "geopolitics", "supply_risk"]
+    assert "supply_risk" in storage["score_prompt"]
+    assert "basis" in storage["score_prompt"]
+    assert storage["name_en"] == "Disasters and geopolitics"
+    assert "天气" in storage["score_prompt"]
+    assert "地缘政治" in storage["score_prompt"]
+    assert "利好储能" in storage["score_prompt"]
+    assert "只按这条新闻对储能和供电的影响来打" not in storage["score_prompt"]
+    assert "按范围打 40 到 80" not in storage["score_prompt"]
 
 
 def _story(url: str, title: str, published, updated=None) -> dict:

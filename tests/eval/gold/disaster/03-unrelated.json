@@ -1,0 +1,23 @@
+{
+  "title": "Day 1: 2026 Pipeline Masters",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "low",
+    "relevance": "unrelated",
+    "item_kind": "other",
+    "evidence_ok": "yes",
+    "topics": []
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 20,
+    "reason": "Day 1: 2026 Pipeline Masters",
+    "topics": [],
+    "relevance": "unrelated",
+    "item_kind": "other",
+    "evidence_ok": "yes",
+    "basis": "happened"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "news",
+  "name": "Global News Central",
+  "icon": "news",
+  "enabled": true,
+  "entry": "var/board.html",
+  "version": "2026-12-14T04:17:10Z"
+}

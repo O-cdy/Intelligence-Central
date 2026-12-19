@@ -25,6 +25,11 @@ SCORE = {
     "reason": "大面积停电",
     "topics": ["outage"],
     "country_code": "FR",
+    "schema": 1,
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "yes",
+    "basis": "",
 }
 
 
@@ -90,6 +95,19 @@ def test_score_rejects_a_response_that_still_says_tags():
 def test_score_rejects_a_bad_number(score):
     with pytest.raises(AnalyzeError, match="score"):
         parse_stage_text(json.dumps({**SCORE, "score": score}), "score")
+
+
+def test_score_keeps_a_known_basis_and_rejects_an_unknown_one():
+    parsed = parse_stage_text(json.dumps({**SCORE, "basis": "threat"}), "score")
+    assert parsed["basis"] == "threat"
+    assert parsed["score_struct"]["relevance"] == "related"
+    assert parsed["score_struct"]["schema"] == 1
+    with pytest.raises(AnalyzeError, match="basis"):
+        parse_stage_text(json.dumps({**SCORE, "basis": "maybe"}), "score")
+    missing = dict(SCORE)
+    missing.pop("basis")
+    with pytest.raises(AnalyzeError, match="basis"):
+        parse_stage_text(json.dumps(missing), "score")
 
 
 def test_score_rejects_an_unknown_topic():

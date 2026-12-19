@@ -2,6 +2,8 @@
 
 内部使用。当前通路是 RSS、NewAPI、SQLite 和一份静态阅读页。目标和模块见 [docs/prd.md](docs/prd.md)。
 
+评分标准与提示词包借鉴 AIHOT（© 数字生命卡兹克，MIT；AIHOT 名称与 Logo 除外）。
+
 日常启动在仓库根目录，两个终端各跑一条。端口已经有进程就不要再开，直接打开地址。没有单独的前端工程，也不用构建。Windows 用 PowerShell；macOS / Linux 把命令里的 `.\.venv\Scripts\python` 换成 `.venv/bin/python`，其余相同。
 
 阅读页：
@@ -11,6 +13,8 @@
 ```
 
 打开 http://127.0.0.1:8765/var/board.html
+
+产品根的 `product.json` 登记这条阅读页，`entry` 是 `var/board.html`。从底座打开壳见 [docs/playbooks/open-shell.md](../../docs/playbooks/open-shell.md)。
 
 控制台：
 

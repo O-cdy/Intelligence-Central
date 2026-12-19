@@ -335,8 +335,9 @@
       <p class="muted">模型来自模型页已经添加的订阅。按从上到下的顺序尝试，失败就换下一个。不选则按订阅顺序，新加的模型也会排进去。</p>
       </div>
       <div data-step="switch">
-      <label class="check"><input id="goal-read-model" type="checkbox">用模型阅读新稿</label>
-      <p class="note">只作用于之后的新稿，会消耗模型额度。</p>
+      <label class="check"><input id="goal-read-model" type="checkbox">用模型评分</label>
+      <label class="check"><input id="goal-wants-brief" type="checkbox">需要要点</label>
+      <p class="note" id="goal-switch-note">只作用于之后的新稿，会消耗模型额度。</p>
       <label class="check" id="goal-enabled-wrap" hidden><input id="goal-enabled" type="checkbox">启用</label>
       </div>
       <p id="goal-dialog-note" class="note"></p>
@@ -482,6 +483,7 @@ let goals = [];
 let indicators = [];
 let indicatorVocabulary = "place";
 let goalDialogId = "";
+let briefTouched = false;
 let jobTypes = [{kind: "poll", label: "轮询"}];
 let runs = [];
 let feedDialogId = "";
@@ -854,7 +856,7 @@ function renderOverview() {
     }));
   }
   box.append(failCard);
-  const modelCard = healthCard("打开模型的目标", modelGoalText());
+  const modelCard = healthCard("评分和要点", modelGoalText());
   const missing = models.filter(item => item.enabled && !item.key_configured);
   if (missing.length) {
     modelCard.append(el("p", "error", missing.map(item => item.name).join("、") + " 还没有密钥"));
@@ -891,20 +893,24 @@ function todaySlotText() {
     return name + "：还没跑";
   }).join("；");
 }
+function namedGoals(rows) {
+  return rows.length ? rows.map(goal => goal.name || goal.id).join("、") : "没有";
+}
 function modelGoalText() {
-  const names = goals.filter(goal => goal.enabled && goal.read_with_model).map(goal => goal.name || goal.id);
-  return names.length ? names.join("、") : "没有";
+  const scoring = goals.filter(goal => goal.enabled && goal.read_with_model);
+  const briefs = goals.filter(goal => goal.enabled && goal.wants_brief);
+  return "评分：" + namedGoals(scoring) + "。要点：" + namedGoals(briefs) + "。";
 }
 function pollScopeText() {
   const enabled = goals.filter(goal => goal.enabled);
   if (!enabled.length) return "现在没有启用的目标。立即抓取仍会按已启用的源去抓，但没有目标会打分。";
   const names = enabled.map(goal => goal.name || goal.id).join("、");
   const openFeeds = enabled.filter(goal => !(goal.feed_ids || []).length);
-  const modelOn = enabled.filter(goal => goal.read_with_model);
   const count = feeds.filter(feed => feed.enabled).length;
   let text = "将跑：" + names + "。";
   if (openFeeds.length) text += openFeeds.map(goal => goal.name || goal.id).join("、") + " 的源名单为空，会抓全部 " + count + " 个启用源。";
-  if (modelOn.length) text += modelOn.map(goal => goal.name || goal.id).join("、") + " 打开了模型，会消耗额度。";
+  text += "评分：" + namedGoals(enabled.filter(goal => goal.read_with_model)) + "。";
+  text += "要点：" + namedGoals(enabled.filter(goal => goal.wants_brief)) + "。";
   return text;
 }
 function showView(name) {
@@ -1217,6 +1223,8 @@ function runRow(run) {
       if (feed.item_count != null) parts.push(String(feed.item_count) + " 条");
       detail.append(el("div", "muted", parts.join(" · ")));
     });
+    const accounts = run.accounts || {};
+    detail.append(el("div", "muted", "共用文字 " + (accounts.translate_ok || 0) + " · 其中带要点 " + (accounts.text_with_brief || 0) + " · 评分 " + (accounts.model_ok || 0)));
     main.append(detail);
   }
   row.append(main);
@@ -1956,7 +1964,7 @@ function chainText(goal) {
 function goalSummary(goal) {
   const source = (goal.feed_ids || []).length ? (goal.feed_ids || []).map(feedName).join("、") : "全部启用源";
   const places = (goal.place_ids || []).length ? (goal.place_ids || []).map(indicatorName).join("、") : "全球";
-  return ["源 " + source, "地点 " + places, "主题 " + topicTops(goal.topic_ids || []), chainText(goal), goal.read_with_model ? "只读新稿" : "模型关"].join(" · ");
+  return ["源 " + source, "地点 " + places, "主题 " + topicTops(goal.topic_ids || []), chainText(goal), goal.read_with_model ? "评分开" : "评分关", goal.wants_brief ? "写要点" : "不写要点"].join(" · ");
 }
 async function commitGoalEnabled(goal, enabled, confirmAll) {
   const path = enabled ? "/api/goals/enable" : "/api/goals/disable";
@@ -2030,6 +2038,18 @@ function allFeedsWarning() {
   const count = feeds.filter(feed => feed.enabled).length;
   return "源名单为空，启用后每一轮会抓全部 " + count + " 个启用源，打开模型的任务还会消耗额度。确定继续吗？";
 }
+function goalSwitchNote() {
+  const node = document.getElementById("goal-switch-note");
+  if (!node) return;
+  let text = "只作用于之后的新稿，会消耗模型额度。";
+  const brief = document.getElementById("goal-wants-brief");
+  if (brief && brief.checked) {
+    const emptyFeeds = !(pickerState["goal-feeds"] || []).length;
+    if (goalDialogId === "default" && emptyFeeds) text += "以后新入库的稿都会写要点。";
+    else text += "若地区也罩住，要点仍会写。";
+  }
+  node.textContent = text;
+}
 function showGoalStep(step) {
   goalStep = step || "scope";
   document.querySelectorAll("#goal-dialog [data-step]").forEach(node => {
@@ -2038,6 +2058,7 @@ function showGoalStep(step) {
   document.querySelectorAll("#goal-steps [data-goal-step]").forEach(node => {
     node.classList.toggle("on", node.dataset.goalStep === goalStep);
   });
+  goalSwitchNote();
 }
 async function openGoal(goal) {
   const goalId = goal ? goal.id : "";
@@ -2049,6 +2070,7 @@ async function openGoal(goal) {
   }
   const current = goalId ? (goals.find(item => item.id === goalId) || goal) : null;
   goalDialogId = current ? current.id : "";
+  briefTouched = !!current;
   document.getElementById("goal-dialog-title").textContent = current ? "编辑目标任务" : "新建目标任务";
   document.getElementById("goal-name").value = current ? current.name : "";
   document.getElementById("goal-name-en").value = current && current.name_en ? current.name_en : "";
@@ -2068,6 +2090,7 @@ async function openGoal(goal) {
   renderChain("goal-score-model");
   document.getElementById("goal-score-prompt").value = current ? current.score_prompt : factoryPrompts.score;
   document.getElementById("goal-read-model").checked = current ? !!current.read_with_model : false;
+  document.getElementById("goal-wants-brief").checked = current ? !!current.wants_brief : false;
   document.getElementById("goal-enabled-wrap").hidden = !current;
   document.getElementById("goal-enabled").checked = current ? !!current.enabled : true;
   document.getElementById("goal-save").textContent = current ? "保存" : "添加";
@@ -2077,6 +2100,16 @@ async function openGoal(goal) {
   document.getElementById("goal-dialog").showModal();
 }
 document.getElementById("goal-form").addEventListener("submit", event => event.preventDefault());
+document.getElementById("goal-read-model").addEventListener("change", () => {
+  if (!goalDialogId && !briefTouched && document.getElementById("goal-read-model").checked) {
+    document.getElementById("goal-wants-brief").checked = true;
+  }
+  goalSwitchNote();
+});
+document.getElementById("goal-wants-brief").addEventListener("change", () => {
+  briefTouched = true;
+  goalSwitchNote();
+});
 document.getElementById("new-goal").onclick = () => openGoal(null);
 document.getElementById("goal-cancel").onclick = () => document.getElementById("goal-dialog").close();
 document.getElementById("goal-save").onclick = async () => {
@@ -2093,7 +2126,8 @@ document.getElementById("goal-save").onclick = async () => {
     brief_prompt: keptTranslation.brief_prompt,
     score_model: chainState["goal-score-model"].slice(),
     score_prompt: document.getElementById("goal-score-prompt").value,
-    read_with_model: document.getElementById("goal-read-model").checked
+    read_with_model: document.getElementById("goal-read-model").checked,
+    wants_brief: document.getElementById("goal-wants-brief").checked
   };
   if (goalDialogId) payload.id = goalDialogId;
   if (payload.enabled && !payload.feed_ids.length && !goalSaveConfirmed) {

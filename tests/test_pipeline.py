@@ -6,6 +6,7 @@ def test_enabled_steps_are_registered_in_contract_order():
     assert names == [
         "ingest",
         "rule_tags",
+        "fetch_body",
         "score",
         "translate",
         "open_lede",
@@ -16,6 +17,7 @@ def test_enabled_steps_are_registered_in_contract_order():
     assert pipeline.enabled_step_names() == (
         "ingest",
         "rule_tags",
+        "fetch_body",
         "score",
         "translate",
         "open_lede",

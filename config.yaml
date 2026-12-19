@@ -16,6 +16,9 @@ poll:
   feed_concurrency: 8
   model_concurrency: 2
   max_model_calls_per_run: 0
+  prefilter: true
+  mend_wording: false
+  brief_min_score: 0
 
 http:
   timeout_seconds: 30

@@ -1,0 +1,23 @@
+{
+  "title": "Download the solar brochure today",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "low",
+    "relevance": "unrelated",
+    "item_kind": "marketing",
+    "evidence_ok": "no",
+    "topics": []
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 20,
+    "reason": "Download the solar brochure today",
+    "topics": [],
+    "relevance": "unrelated",
+    "item_kind": "marketing",
+    "evidence_ok": "no",
+    "basis": "none"
+  }
+}

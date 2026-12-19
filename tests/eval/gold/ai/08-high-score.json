@@ -1,0 +1,27 @@
+{
+  "title": "OpenAI releases a widely available model",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "high",
+    "relevance": "related",
+    "item_kind": "release",
+    "evidence_ok": "yes",
+    "topics": [
+      "ai_chatgpt"
+    ]
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 90,
+    "reason": "OpenAI releases a widely available model",
+    "topics": [
+      "ai_chatgpt"
+    ],
+    "relevance": "related",
+    "item_kind": "release",
+    "evidence_ok": "yes",
+    "basis": "happened"
+  }
+}

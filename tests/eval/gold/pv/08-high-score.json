@@ -1,0 +1,27 @@
+{
+  "title": "The regulator raises the solar tariff",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "high",
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "yes",
+    "topics": [
+      "pv_tariff_settlement"
+    ]
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 90,
+    "reason": "The regulator raises the solar tariff",
+    "topics": [
+      "pv_tariff_settlement"
+    ],
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "yes",
+    "basis": "happened"
+  }
+}

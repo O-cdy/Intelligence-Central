@@ -25,7 +25,7 @@ def _conn(tmp_path: Path):
 def test_fresh_database_is_version_15_with_new_columns(tmp_path: Path):
     conn = _conn(tmp_path)
     version = conn.execute("SELECT version FROM schema_meta").fetchone()["version"]
-    assert version == 15
+    assert version == 22
     analyses = {row["name"] for row in conn.execute("PRAGMA table_info(analyses)")}
     readings = {row["name"] for row in conn.execute("PRAGMA table_info(goal_readings)")}
     runs = {row["name"] for row in conn.execute("PRAGMA table_info(poll_runs)")}
@@ -52,7 +52,7 @@ def test_version_14_gains_empty_hash_and_account_columns(tmp_path: Path):
     conn.execute("DROP TABLE poll_run_accounts")
     conn.commit()
     init_db(conn)
-    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 15
+    assert conn.execute("SELECT version FROM schema_meta").fetchone()["version"] == 22
     analyses = {row["name"] for row in conn.execute("PRAGMA table_info(analyses)")}
     assert "prompt_hash" in analyses and "model_spec_hash" in analyses
     row = conn.execute(
@@ -61,6 +61,68 @@ def test_version_14_gains_empty_hash_and_account_columns(tmp_path: Path):
     if row is not None:
         assert row["prompt_hash"] == ""
         assert row["model_spec_hash"] == ""
+    conn.close()
+
+
+def test_version_15_copies_the_brief_switch_and_leaves_old_items(tmp_path: Path):
+    conn = _conn(tmp_path)
+    conn.execute("UPDATE schema_meta SET version = 15")
+    conn.execute("UPDATE goals SET read_with_model = 1")
+    conn.execute("ALTER TABLE goals DROP COLUMN wants_brief")
+    conn.execute("ALTER TABLE items DROP COLUMN text_cohort")
+    conn.execute("ALTER TABLE analyses DROP COLUMN text_state")
+    sync_feeds(
+        conn,
+        [{"id": "fox", "name": "Fox", "url": "https://example.com/rss", "enabled": True}],
+    )
+    conn.execute(
+        """
+        INSERT INTO items(
+            canonical_url, source_url, feed_id, title, summary, published_at,
+            body_status, first_seen_at, updated_at
+        ) VALUES (
+            'https://example.com/old', 'https://example.com/old', 'fox', 'Old',
+            '', '2026-11-09T00:00:00Z', 'missing',
+            '2026-11-09T00:00:00Z', '2026-11-09T00:00:00Z'
+        )
+        """
+    )
+    conn.commit()
+    init_db(conn)
+    assert conn.execute("SELECT wants_brief FROM goals WHERE id = 'default'").fetchone()[
+        "wants_brief"
+    ] == 1
+    assert conn.execute("SELECT text_cohort FROM items").fetchone()["text_cohort"] == 0
+    fresh = upsert_item(
+        conn,
+        {
+            "canonical_url": "https://example.com/new",
+            "source_url": "https://example.com/new",
+            "feed_id": "fox",
+            "title": "New",
+            "summary": "",
+            "published_at": "2026-11-09T01:00:00Z",
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    cohort = conn.execute(
+        "SELECT text_cohort FROM items WHERE id = ?", (fresh,)
+    ).fetchone()["text_cohort"]
+    assert cohort == 1
+    conn.close()
+
+
+def test_update_without_wants_brief_keeps_the_saved_value(tmp_path: Path):
+    from news_board.store import get_goal, update_goal
+
+    conn = _conn(tmp_path)
+    goal = get_goal(conn, "default")
+    goal["wants_brief"] = True
+    update_goal(conn, goal)
+    payload = dict(get_goal(conn, "default"))
+    del payload["wants_brief"]
+    update_goal(conn, payload)
+    assert get_goal(conn, "default")["wants_brief"] is True
     conn.close()
 
 
@@ -183,17 +245,26 @@ def test_save_goal_reading_stores_hashes(tmp_path: Path):
             "topics": [],
             "prompt_hash": "ph",
             "model_spec_hash": "mh",
+            "basis": "happened",
+            "score_struct": {
+                "schema": 1,
+                "relevance": "related",
+                "item_kind": "news",
+                "evidence_ok": "yes",
+                "basis": "happened",
+            },
         },
         "2026-11-09T02:00:00Z",
     )
     row = conn.execute(
-        "SELECT prompt_hash, model_spec_hash, score FROM goal_readings "
+        "SELECT prompt_hash, model_spec_hash, score, score_struct FROM goal_readings "
         "WHERE goal_id = 'default' AND item_id = ?",
         (item_id,),
     ).fetchone()
     assert row["prompt_hash"] == "ph"
     assert row["model_spec_hash"] == "mh"
     assert row["score"] == 80
+    assert '"relevance":"related"' in row["score_struct"]
     conn.close()
 
 

@@ -23,6 +23,11 @@ MODEL = {
     "score": 4,
     "reason": "停电",
     "topics": ["outage"],
+    "schema": 1,
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "yes",
+    "basis": "",
     "body_zh": "风暴造成停电。德克萨斯多地停电。",
 }
 
@@ -33,7 +38,7 @@ def rss(link: str, title: str = "Storm hits Texas") -> bytes:
 <title>{title}</title>
 <link>{link}</link>
 <pubDate>Mon, 09 Nov 2026 01:00:00 GMT</pubDate>
-<description>Heavy rain and outages</description>
+<description>Heavy rain and outages spread across the Texas grid tonight.</description>
 </item></channel></rss>""".encode()
 
 
@@ -46,6 +51,11 @@ def envelope(payload: dict) -> bytes:
     return json.dumps({"choices": [{"message": {"content": json.dumps(payload)}}]}).encode()
 
 
+def posted(raw: bytes) -> str:
+    data = json.loads(raw)
+    return "\n".join(message["content"] for message in data["messages"])
+
+
 class FakeNet:
     def __init__(self, pages: dict, model: bytes | None = None, fail: set[str] | None = None):
         self.pages = pages
@@ -54,14 +64,15 @@ class FakeNet:
         self.gets: list[str] = []
         self.posts: list[bytes] = []
 
-    def __call__(self, method, url, *, timeout, headers, data=None):
+    def __call__(self, method, url, *, timeout, headers, data=None, landed=None):
         if url in self.fail:
             raise http.HttpFailure("HTTP 500")
         if method == "GET":
             self.gets.append(url)
             return self.pages[url]
         self.posts.append(data or b"")
-        return 200, self.model or b"{}"
+        model = self.model(data) if callable(self.model) else self.model
+        return 200, model or b"{}"
 
 
 def board_config(tmp_path: Path):
@@ -82,9 +93,27 @@ def use_model(config):
 
     conn = connect(config.database)
     init_db(conn)
-    conn.execute("UPDATE goals SET read_with_model = 1")
+    conn.execute("UPDATE goals SET read_with_model = 1, wants_brief = 1")
     conn.commit()
     conn.close()
+
+
+def test_cap_threat_score_only_lowers_a_disaster_threat():
+    from news_board.poll import _cap_threat_score
+
+    parsed = {"score": 80, "basis": "happened"}
+    _cap_threat_score("disaster", parsed)
+    assert parsed == {"score": 80, "basis": "happened"}
+    parsed = {"score": 80, "basis": "threat"}
+    _cap_threat_score("disaster", parsed)
+    assert parsed["score"] == 40
+    parsed = {"score": 80, "basis": "already"}
+    _cap_threat_score("disaster", parsed)
+    assert parsed["score"] == 80
+    assert parsed["basis"] == ""
+    parsed = {"score": 80, "basis": "threat"}
+    _cap_threat_score("default", parsed)
+    assert parsed["score"] == 80
 
 
 def test_failed_feed_still_writes_the_board(tmp_path: Path):
@@ -288,7 +317,7 @@ def test_subscription_limits_are_sent_with_that_request(tmp_path: Path):
     net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, envelope(MODEL))
     calls = []
 
-    def client(method, url, *, timeout, headers, data=None):
+    def client(method, url, *, timeout, headers, data=None, landed=None):
         calls.append((method, timeout, data))
         return net(method, url, timeout=timeout, headers=headers, data=data)
 
@@ -423,10 +452,10 @@ def test_pause_stops_before_the_next_item(tmp_path: Path):
         '<?xml version="1.0"?><rss><channel>'
         f"<item><title>Storm hits Texas</title><link>{ARTICLE}</link>"
         "<pubDate>Mon, 09 Nov 2026 01:00:00 GMT</pubDate>"
-        "<description>Heavy rain and outages</description></item>"
+        "<description>Heavy rain and outages spread across the Texas grid tonight.</description></item>"
         f"<item><title>River rises</title><link>{second}</link>"
         "<pubDate>Mon, 09 Nov 2026 00:00:00 GMT</pubDate>"
-        "<description>Heavy rain and outages</description></item>"
+        "<description>Heavy rain and outages spread across the Texas grid tonight.</description></item>"
         "</channel></rss>"
     ).encode()
     seen = {"stop": False, "steps": []}
@@ -449,7 +478,7 @@ def test_pause_stops_before_the_next_item(tmp_path: Path):
     assert code == 0
     assert ARTICLE not in net.gets
     assert second not in net.gets
-    assert len(net.posts) == 2
+    assert len(net.posts) == 1
     assert "拉取订阅" in seen["steps"]
     assert seen["steps"][-1] == "已暂停"
     conn = connect(config.database)
@@ -548,7 +577,7 @@ def test_chosen_model_order_skips_a_failed_model(tmp_path: Path):
     use_model(config)
     seen = []
 
-    def client(method, url, *, timeout, headers, data=None):
+    def client(method, url, *, timeout, headers, data=None, landed=None):
         if method == "GET":
             if url == FEED_A:
                 return 200, rss(ARTICLE)
@@ -649,7 +678,7 @@ def test_two_tasks_share_one_translation_and_keep_their_own_scores(tmp_path: Pat
     conn.close()
     use_model(config)
 
-    def client(method, url, *, timeout, headers, data=None):
+    def client(method, url, *, timeout, headers, data=None, landed=None):
         if method == "GET":
             if url == FEED_B:
                 raise AssertionError("unnamed feed was fetched")
@@ -660,7 +689,7 @@ def test_two_tasks_share_one_translation_and_keep_their_own_scores(tmp_path: Pat
         payload = dict(MODEL)
         if "另一套评分" in system:
             payload["score"] = 1
-        elif "字段只有 score" in system:
+        elif "字段有 schema" in system:
             payload["score"] = 5
         return 200, envelope(payload)
 
@@ -682,11 +711,19 @@ def test_two_tasks_share_one_translation_and_keep_their_own_scores(tmp_path: Pat
     assert shared["score"] is None
 
 
-def _feed(*entries: tuple[str, str, str]) -> bytes:
+def _feed(*entries: tuple[str, str, str], description: str | None = None) -> bytes:
+    lede = (
+        "Heavy rain and outages spread across the Texas grid tonight."
+        if description is None
+        else description
+    )
     items = []
     for link, title, published in entries:
         date = f"<pubDate>{published}</pubDate>" if published else ""
-        items.append(f"<item><title>{title}</title><link>{link}</link>{date}</item>")
+        summary = f"<description>{lede}</description>" if lede else ""
+        items.append(
+            f"<item><title>{title}</title><link>{link}</link>{date}{summary}</item>"
+        )
     body = "".join(items)
     return f'<?xml version="1.0"?><rss><channel>{body}</channel></rss>'.encode()
 
@@ -705,10 +742,18 @@ def test_model_off_writes_rule_tags_without_calling_the_model(tmp_path: Path):
         environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
         now="2026-11-09T01:00:00Z",
     )
-    assert net.posts == []
+    assert len(net.posts) == 1
+    assert "字段有 schema".encode() not in net.posts[0]
     assert ARTICLE not in net.gets
     snapshot = json.loads((tmp_path / "board-data.json").read_text(encoding="utf-8"))
     assert snapshot["goals"][0]["read_with_model"] is False
+    from news_board.store import get_goal, topic_ids_for_goal
+
+    conn = connect(tmp_path / "board.sqlite")
+    goal = get_goal(conn, snapshot["goals"][0]["id"])
+    assert goal["topic_ids"] == []
+    assert snapshot["goals"][0]["topic_ids"] == topic_ids_for_goal(conn, goal)
+    conn.close()
     item = snapshot["items"][0]
     reading = item["readings"]["default"]
     assert reading["status"] == "rule"
@@ -774,12 +819,16 @@ def test_each_feed_upgrades_only_three_dated_items_and_tags_go_first(tmp_path: P
         environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
         now="2026-11-09T01:00:00Z",
     )
-    sent = b" ".join(net.posts)
-    assert len(net.posts) == 4
-    assert b"Power outage in Texas" in sent
-    assert b"Airstrike near the port" in sent
-    assert b"Markets wobble" not in sent
-    assert b"Power outage overnight" not in sent
+    texts = [posted(raw) for raw in net.posts]
+    score_posts = [text for text in texts if "字段有 schema" in text]
+    scored = "\n".join(score_posts)
+    assert len(score_posts) == 2
+    assert "Power outage in Texas" in scored
+    assert "Airstrike near the port" in scored
+    assert "Markets wobble" not in scored
+    assert "Power outage overnight" not in scored
+    briefs = [text for text in texts if "导语" in text]
+    assert len(briefs) == 4
 
 
 def test_low_score_keeps_the_original_title(tmp_path: Path):
@@ -820,7 +869,7 @@ def test_scored_item_missing_chinese_is_translated_without_rescoring(tmp_path: P
     net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, article())}, envelope(MODEL))
     env = {"NEWSBOARD_NEWAPI_API_KEY": "test"}
     execute(config, client=net, environ=env, now="2026-11-09T01:00:00Z")
-    assert net.posts == []
+    assert len(net.posts) == 1
     conn = connect(config.database)
     item_id = conn.execute("SELECT id FROM items").fetchone()["id"]
     from news_board import store
@@ -836,7 +885,7 @@ def test_scored_item_missing_chinese_is_translated_without_rescoring(tmp_path: P
     use_model(config)
     execute(config, client=net, environ=env, now="2026-11-09T02:00:00Z")
     assert len(net.posts) == 1
-    assert "字段只有 score".encode() not in net.posts[0]
+    assert "字段有 schema".encode() not in net.posts[0]
     conn = connect(config.database)
     score = conn.execute("SELECT score FROM goal_readings").fetchone()["score"]
     title = conn.execute("SELECT title_zh FROM analyses").fetchone()["title_zh"]
@@ -852,7 +901,11 @@ def test_short_page_scores_without_a_brief(tmp_path: Path):
     feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
     config = replace(config, feeds=(feed,))
     short = b"<html><body><article>Too short.</article></body></html>"
-    net = FakeNet({FEED_A: (200, rss(ARTICLE)), ARTICLE: (200, short)}, envelope(MODEL))
+    page = rss(ARTICLE).replace(
+        b"Heavy rain and outages spread across the Texas grid tonight.",
+        b"Heavy rain and outages",
+    )
+    net = FakeNet({FEED_A: (200, page), ARTICLE: (200, short)}, envelope(MODEL))
     use_model(config)
     execute(
         config,
@@ -860,28 +913,29 @@ def test_short_page_scores_without_a_brief(tmp_path: Path):
         environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
         now="2026-11-09T01:00:00Z",
     )
-    assert len(net.posts) == 2
-    assert b"Heavy rain and outages" in net.posts[0]
-    assert b"Too short" not in net.posts[0]
+    assert ARTICLE not in net.gets
+    assert all(b"Too short" not in item for item in net.posts)
+    assert all("不要打 0".encode() not in item for item in net.posts)
     conn = connect(config.database)
     title = conn.execute("SELECT title_zh, summary_zh, brief_grade FROM analyses").fetchone()
     body = conn.execute("SELECT body_status, body_text FROM items").fetchone()
-    score = conn.execute("SELECT score FROM goal_readings").fetchone()["score"]
+    reading = conn.execute("SELECT status, score FROM goal_readings").fetchone()
     conn.close()
-    assert score == 4
+    assert reading["status"] == "thin"
+    assert reading["score"] is None
     assert title["title_zh"] == "风暴造成停电"
     assert title["summary_zh"] in (None, "")
     assert title["brief_grade"] in (None, "")
     assert body["body_status"] == "missing"
     assert body["body_text"] in (None, "")
-    assert "要点速览".encode() not in net.posts[-1]
+    sent = len(net.posts)
     execute(
         config,
         client=net,
         environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
         now="2026-11-09T02:00:00Z",
     )
-    assert len(net.posts) == 2
+    assert len(net.posts) == sent
 
 
 def test_full_quota_does_not_refresh_an_old_missing_brief(tmp_path: Path):
@@ -922,6 +976,8 @@ def test_full_quota_does_not_refresh_an_old_missing_brief(tmp_path: Path):
     )
     assert old not in net.gets
     assert fresh not in net.gets
+    score_posts = [posted(raw) for raw in net.posts if "字段有 schema" in posted(raw)]
+    assert len(score_posts) == 1
     assert len(net.posts) == 2
     conn = connect(config.database)
     rows = conn.execute(
@@ -1010,7 +1066,7 @@ def test_feed_article_becomes_the_brief_without_opening_the_page(tmp_path: Path)
     assert body["body_status"] == "ok"
 
 
-def test_a_later_body_replaces_the_lede_once(tmp_path: Path):
+def test_a_later_body_does_not_replace_the_lede(tmp_path: Path):
     config = board_config(tmp_path)
     feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
     config = replace(config, feeds=(feed,))
@@ -1032,18 +1088,97 @@ def test_a_later_body_replaces_the_lede_once(tmp_path: Path):
     assert len(net.posts) == 2
     net.pages[ARTICLE] = (200, article())
     execute(config, client=net, environ=env, now="2026-11-09T02:00:00Z")
-    assert len(net.posts) == 3
-    upgraded = json.loads(net.posts[2].decode())["messages"][0]["content"]
-    assert "字段只有 score" not in upgraded
-    assert "要点速览" in upgraded
+    assert len(net.posts) == 2
+    assert ARTICLE not in net.gets
     conn = connect(config.database)
     score = conn.execute("SELECT score FROM goal_readings").fetchone()["score"]
     grade = conn.execute("SELECT brief_grade FROM analyses").fetchone()["brief_grade"]
     conn.close()
     assert score == 4
-    assert grade == "body"
+    assert grade == "lede"
     execute(config, client=net, environ=env, now="2026-11-09T03:00:00Z")
-    assert len(net.posts) == 3
+    assert len(net.posts) == 2
+
+
+def test_a_later_feed_body_does_not_rewrite_the_stored_item(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    lede = (
+        "South Africa is moving forward on plans to install 5.2 gigawatts of nuclear capacity."
+    )
+    article_text = "The plant would supply the grid. " * 20
+    first = f"""<?xml version="1.0"?>
+<rss><channel><item>
+<title>Nuclear plan</title>
+<link>{ARTICLE}</link>
+<pubDate>Mon, 09 Nov 2026 01:00:00 GMT</pubDate>
+<description>{lede}</description>
+</item></channel></rss>""".encode()
+    second = f"""<?xml version="1.0"?>
+<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item>
+<title>Nuclear plan</title>
+<link>{ARTICLE}</link>
+<pubDate>Mon, 09 Nov 2026 01:00:00 GMT</pubDate>
+<description>{lede}</description>
+<content:encoded><![CDATA[<p>{article_text}</p>]]></content:encoded>
+</item></channel></rss>""".encode()
+    net = FakeNet({FEED_A: (200, first)}, envelope(MODEL))
+    env = {"NEWSBOARD_NEWAPI_API_KEY": "test"}
+    use_model(config)
+    execute(config, client=net, environ=env, now="2026-11-09T01:00:00Z")
+    assert len(net.posts) == 2
+    net.pages[FEED_A] = (200, second)
+    execute(config, client=net, environ=env, now="2026-11-09T02:00:00Z")
+    assert len(net.posts) == 2
+    conn = connect(config.database)
+    row = conn.execute(
+        "SELECT title_zh, brief_grade, body_text FROM analyses JOIN items ON items.id = analyses.item_id"
+    ).fetchone()
+    conn.close()
+    assert row["title_zh"] == "风暴造成停电"
+    assert row["brief_grade"] == "lede"
+    assert "supply the grid" not in (row["body_text"] or "")
+    execute(config, client=net, environ=env, now="2026-11-09T03:00:00Z")
+    assert len(net.posts) == 2
+
+
+def test_an_existing_body_is_not_upgraded_just_because_the_title_exists(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    lede = (
+        "South Africa is moving forward on plans to install 5.2 gigawatts of nuclear capacity."
+    )
+    page = f"""<?xml version="1.0"?>
+<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item>
+<title>Nuclear plan</title>
+<link>{ARTICLE}</link>
+<pubDate>Mon, 09 Nov 2026 01:00:00 GMT</pubDate>
+<description>{lede}</description>
+<content:encoded><![CDATA[<p>{"The plant would supply the grid. " * 20}</p>]]></content:encoded>
+</item></channel></rss>""".encode()
+    net = FakeNet({FEED_A: (200, page)}, envelope(MODEL))
+    env = {"NEWSBOARD_NEWAPI_API_KEY": "test"}
+    use_model(config)
+    execute(config, client=net, environ=env, now="2026-11-09T01:00:00Z")
+    conn = connect(config.database)
+    conn.execute(
+        """
+        UPDATE analyses
+        SET brief_grade = '', summary_zh = '', summary_en = '', text_state = 'title'
+        """
+    )
+    conn.commit()
+    conn.close()
+    execute(config, client=net, environ=env, now="2026-11-09T02:00:00Z")
+    assert len(net.posts) == 2
+    conn = connect(config.database)
+    row = conn.execute("SELECT title_zh, brief_grade, text_state FROM analyses").fetchone()
+    conn.close()
+    assert row["title_zh"] == "风暴造成停电"
+    assert row["brief_grade"] in (None, "")
+    assert row["text_state"] == "title"
 
 
 def test_drain_finishes_stored_items_without_fetching_again(tmp_path: Path):
@@ -1055,10 +1190,10 @@ def test_drain_finishes_stored_items_without_fetching_again(tmp_path: Path):
         '<?xml version="1.0"?><rss><channel>'
         f"<item><title>Storm hits Texas</title><link>{ARTICLE}</link>"
         "<pubDate>Mon, 09 Nov 2026 01:00:00 GMT</pubDate>"
-        "<description>Heavy rain and outages</description></item>"
+        "<description>Heavy rain and outages spread across the Texas grid tonight.</description></item>"
         f"<item><title>River rises</title><link>{second}</link>"
         "<pubDate>Mon, 09 Nov 2026 00:00:00 GMT</pubDate>"
-        "<description>Heavy rain and outages</description></item>"
+        "<description>Heavy rain and outages spread across the Texas grid tonight.</description></item>"
         "</channel></rss>"
     ).encode()
     net = FakeNet({FEED_A: (200, body)}, envelope(MODEL))
@@ -1066,7 +1201,7 @@ def test_drain_finishes_stored_items_without_fetching_again(tmp_path: Path):
     use_model(config)
     execute(config, client=net, environ=env, now="2026-11-09T01:00:00Z")
     assert net.gets.count(FEED_A) == 1
-    assert len(net.posts) == 2
+    assert len(net.posts) == 3
     assert poll._drain(config, net, env, None) == 0
     assert net.gets.count(FEED_A) == 1
     assert second not in net.gets
@@ -1103,3 +1238,364 @@ def test_a_partial_page_is_not_opened_on_the_next_poll(tmp_path: Path):
     execute(config, client=net, environ=env, now="2026-11-09T02:00:00Z")
     assert ARTICLE not in net.gets
     assert len(net.posts) == 2
+
+
+LEDE = (
+    "South Africa is moving forward on plans to install 5.2 gigawatts of nuclear capacity."
+)
+
+
+def _rss(link: str, title: str, description: str) -> bytes:
+    return f"""<?xml version="1.0"?>
+<rss><channel><item>
+<title>{title}</title>
+<link>{link}</link>
+<pubDate>Mon, 09 Nov 2026 01:00:00 GMT</pubDate>
+<description>{description}</description>
+</item></channel></rss>""".encode()
+
+
+def _one(tmp_path: Path, link: str, title: str, description: str):
+    config = board_config(tmp_path)
+    feed = replace(config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True)
+    config = replace(config, feeds=(feed,))
+    page = _rss(link, title, description)
+    return config, page
+
+
+def test_scoring_off_still_writes_the_title(tmp_path: Path):
+    config, page = _one(tmp_path, ARTICLE, "Storm hits Texas", "Heavy rain and outages")
+    net = FakeNet({FEED_A: (200, page)}, envelope(MODEL))
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    assert len(net.posts) == 1
+    assert "字段有 schema".encode() not in net.posts[0]
+    conn = connect(config.database)
+    title = conn.execute("SELECT title_zh, summary_zh FROM analyses").fetchone()
+    score = conn.execute("SELECT score FROM goal_readings").fetchone()["score"]
+    conn.close()
+    assert title["title_zh"] == "风暴造成停电"
+    assert title["summary_zh"] in (None, "")
+    assert score is None
+
+
+def test_old_canonical_url_stays_outside_the_text_cohort(tmp_path: Path):
+    config, page = _one(tmp_path, ARTICLE, "Storm hits Texas", "Heavy rain and outages")
+    net = FakeNet({FEED_A: (200, page)}, envelope(MODEL))
+    execute(config, client=net, environ={}, now="2026-11-09T01:00:00Z")
+    conn = connect(config.database)
+    conn.execute("UPDATE items SET text_cohort = 0")
+    conn.commit()
+    conn.close()
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T02:00:00Z",
+    )
+    assert net.posts == []
+    conn = connect(config.database)
+    cohort = conn.execute("SELECT text_cohort FROM items").fetchone()["text_cohort"]
+    conn.close()
+    assert cohort == 0
+
+
+def test_title_only_when_no_goal_wants_a_brief(tmp_path: Path):
+    config, page = _one(tmp_path, ARTICLE, "Nuclear plan", LEDE)
+    net = FakeNet({FEED_A: (200, page)}, envelope(MODEL))
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    assert "导语" not in posted(net.posts[0])
+    conn = connect(config.database)
+    row = conn.execute("SELECT summary_zh, brief_grade FROM analyses").fetchone()
+    conn.close()
+    assert row["summary_zh"] in (None, "")
+    assert row["brief_grade"] in (None, "")
+
+
+def test_one_covering_goal_writes_the_brief_once(tmp_path: Path):
+    config, page = _one(tmp_path, ARTICLE, "Nuclear plan", LEDE)
+    conn = connect(config.database)
+    from news_board.store import init_db
+
+    init_db(conn)
+    conn.execute("UPDATE goals SET wants_brief = 1 WHERE id = 'default'")
+    conn.commit()
+    conn.close()
+    net = FakeNet({FEED_A: (200, page)}, envelope(MODEL))
+    env = {"NEWSBOARD_NEWAPI_API_KEY": "test"}
+    execute(config, client=net, environ=env, now="2026-11-09T01:00:00Z")
+    assert len(net.posts) == 1
+    assert "导语" in posted(net.posts[0])
+    conn = connect(config.database)
+    from news_board.store import create_goal, get_goal
+
+    default = get_goal(conn, "default")
+    create_goal(
+        conn,
+        {
+            "id": "other",
+            "name": "另一任务",
+            "enabled": True,
+            "feed_ids": [],
+            "place_ids": [],
+            "topic_ids": [],
+            "wants_brief": True,
+            "read_with_model": False,
+            "score_prompt": default["score_prompt"],
+        },
+    )
+    conn.close()
+    execute(config, client=net, environ=env, now="2026-11-09T02:00:00Z")
+    assert len(net.posts) == 1
+    conn = connect(config.database)
+    row = conn.execute("SELECT summary_zh, brief_grade FROM analyses").fetchone()
+    conn.close()
+    assert row["summary_zh"] == "德克萨斯多地停电。"
+    assert row["brief_grade"] == "lede"
+
+
+def test_another_goal_can_still_request_the_brief(tmp_path: Path):
+    config, page = _one(tmp_path, ARTICLE, "Nuclear plan", LEDE)
+    conn = connect(config.database)
+    from news_board.store import init_db
+
+    init_db(conn)
+    conn.execute("UPDATE goals SET wants_brief = 0 WHERE id = 'default'")
+    conn.commit()
+    conn.close()
+    _second_goal(config, {"wants_brief": True, "read_with_model": False})
+    net = FakeNet({FEED_A: (200, page)}, envelope(MODEL))
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    conn = connect(config.database)
+    row = conn.execute("SELECT summary_zh, brief_grade FROM analyses").fetchone()
+    conn.close()
+    assert row["summary_zh"] == "德克萨斯多地停电。"
+    assert row["brief_grade"] == "lede"
+
+
+def test_score_stays_when_scoring_is_turned_off(tmp_path: Path):
+    config, page = _one(
+        tmp_path,
+        ARTICLE,
+        "Power outage in Texas",
+        "Heavy rain and outages spread across the Texas grid tonight.",
+    )
+    net = FakeNet({FEED_A: (200, page)}, envelope(MODEL))
+    env = {"NEWSBOARD_NEWAPI_API_KEY": "test"}
+    use_model(config)
+    execute(config, client=net, environ=env, now="2026-11-09T01:00:00Z")
+    conn = connect(config.database)
+    row = conn.execute(
+        "SELECT score, reason, topic_source FROM goal_readings WHERE goal_id = 'default'"
+    ).fetchone()
+    topics = [
+        item["topic_id"]
+        for item in conn.execute(
+            "SELECT topic_id FROM goal_reading_topics WHERE goal_id = 'default'"
+        )
+    ]
+    assert row["score"] == 4
+    assert row["reason"] == "停电"
+    assert row["topic_source"] == "model"
+    assert "outage" in topics
+    conn.execute("UPDATE goals SET read_with_model = 0")
+    conn.commit()
+    conn.close()
+    fresh = "https://example.com/next"
+    net.pages[FEED_A] = (
+        200,
+        _rss(
+            fresh,
+            "Markets wobble",
+            "Heavy rain and outages spread across the Texas grid tonight.",
+        ),
+    )
+    before = len(net.posts)
+    execute(config, client=net, environ=env, now="2026-11-09T02:00:00Z")
+    assert len(net.posts) == before + 1
+    assert "字段有 schema".encode() not in net.posts[-1]
+    conn = connect(config.database)
+    kept = conn.execute(
+        "SELECT score FROM goal_readings WHERE goal_id = 'default' AND item_id = 1"
+    ).fetchone()["score"]
+    fresh_score = conn.execute(
+        """
+        SELECT goal_readings.score FROM goal_readings
+        JOIN items ON items.id = goal_readings.item_id
+        WHERE items.canonical_url = ?
+        """,
+        (fresh,),
+    ).fetchone()["score"]
+    conn.close()
+    assert kept == 4
+    assert fresh_score is None
+
+
+def test_unusable_title_stops_but_a_missing_key_does_not(tmp_path: Path):
+    config, page = _one(tmp_path, ARTICLE, "Storm hits Texas", "Heavy rain and outages")
+    net = FakeNet({FEED_A: (200, page)}, b"not-json")
+    execute(config, client=net, environ={}, now="2026-11-09T01:00:00Z")
+    conn = connect(config.database)
+    state = conn.execute("SELECT text_state FROM analyses").fetchone()
+    conn.close()
+    assert (state["text_state"] or "") == ""
+    assert net.posts == []
+    fresh = "https://example.com/next"
+    net.pages[FEED_A] = (200, _rss(fresh, "Storm hits Texas", "Heavy rain and outages"))
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T02:00:00Z",
+    )
+    assert len(net.posts) >= 1
+    conn = connect(config.database)
+    rows = {
+        row["canonical_url"]: row["text_state"]
+        for row in conn.execute(
+            "SELECT items.canonical_url, analyses.text_state FROM items LEFT JOIN analyses ON analyses.item_id = items.id"
+        )
+    }
+    conn.close()
+    assert (rows[ARTICLE] or "") == ""
+    assert rows[fresh] == "stopped"
+    failed = len(net.posts)
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T03:00:00Z",
+    )
+    assert len(net.posts) == failed
+
+
+def test_budget_stop_does_not_mark_shared_text_stopped(tmp_path: Path):
+    config, page = _one(
+        tmp_path,
+        ARTICLE,
+        "Storm hits Texas",
+        "Heavy rain and outages spread across the Texas grid tonight.",
+    )
+    config = replace(config, max_model_calls_per_run=1)
+    net = FakeNet({FEED_A: (200, page)}, envelope(MODEL))
+    use_model(config)
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T01:00:00Z",
+    )
+    assert len(net.posts) == 1
+    assert "字段有 schema" in posted(net.posts[0])
+    conn = connect(config.database)
+    state = conn.execute("SELECT text_state FROM analyses").fetchone()["text_state"]
+    conn.close()
+    assert (state or "") != "stopped"
+
+
+def test_a_later_round_leaves_the_old_row_and_scores_only_the_new_one(tmp_path: Path):
+    config = board_config(tmp_path)
+    feed = replace(
+        config.feeds[0], id="a", name="源A", url=FEED_A, enabled=True, open_page=True
+    )
+    config = replace(config, feeds=(feed,), model_items_per_feed=3)
+    old = "https://example.com/old-failed"
+    fresh = "https://example.com/new-story"
+    conn = connect(config.database)
+    from news_board.store import init_db, save_body, save_rule_reading, sync_feeds, upsert_item
+
+    init_db(conn)
+    sync_feeds(
+        conn,
+        [{"id": "a", "name": "源A", "url": FEED_A, "enabled": True, "kind": "rss", "open_page": True}],
+    )
+    old_id = upsert_item(
+        conn,
+        {
+            "canonical_url": old,
+            "source_url": old,
+            "feed_id": "a",
+            "title": "Old outage",
+            "summary": "The first account.",
+            "published_at": "2026-11-09T03:00:00Z",
+        },
+        "2026-11-09T01:00:00Z",
+    )
+    save_body(conn, old_id, "request_failed", "", "2026-11-09T01:00:00Z", "")
+    conn.execute(
+        "UPDATE items SET updated_at = ? WHERE id = ?",
+        ("2026-11-09T01:00:00Z", old_id),
+    )
+    save_rule_reading(conn, "default", old_id, [], "2026-11-09T01:00:00Z")
+    conn.commit()
+    conn.close()
+    page = f"""<?xml version="1.0"?>
+<rss><channel>
+<item><title>Rewritten old outage</title><link>{old}</link>
+<pubDate>Mon, 09 Nov 2026 03:00:00 GMT</pubDate>
+<description>A rewritten summary that must not land.</description></item>
+<item><title>New storm hits Texas</title><link>{fresh}</link>
+<pubDate>Mon, 09 Nov 2026 01:00:00 GMT</pubDate>
+<description>Heavy rain and outages spread across the Texas grid tonight.</description></item>
+</channel></rss>""".encode()
+    net = FakeNet(
+        {FEED_A: (200, page), fresh: (200, article()), old: (200, article())},
+        envelope(MODEL),
+    )
+    use_model(config)
+    execute(
+        config,
+        client=net,
+        environ={"NEWSBOARD_NEWAPI_API_KEY": "test"},
+        now="2026-11-09T04:00:00Z",
+    )
+    assert old not in net.gets
+    assert fresh in net.gets
+    conn = connect(config.database)
+    kept = conn.execute(
+        "SELECT title, summary, source_url, body_status, updated_at FROM items WHERE id = ?",
+        (old_id,),
+    ).fetchone()
+    reading = conn.execute(
+        "SELECT status, score, analyzed_at FROM goal_readings WHERE item_id = ?",
+        (old_id,),
+    ).fetchone()
+    new_score = conn.execute(
+        """
+        SELECT goal_readings.score
+        FROM goal_readings JOIN items ON items.id = goal_readings.item_id
+        WHERE items.canonical_url = ?
+        """,
+        (fresh,),
+    ).fetchone()
+    scores = conn.execute(
+        """
+        SELECT items.canonical_url
+        FROM goal_readings JOIN items ON items.id = goal_readings.item_id
+        WHERE goal_readings.status = 'ok' AND typeof(goal_readings.score) = 'integer'
+        """
+    ).fetchall()
+    conn.close()
+    assert kept["title"] == "Old outage"
+    assert kept["summary"] == "The first account."
+    assert kept["source_url"] == old
+    assert kept["body_status"] == "request_failed"
+    assert kept["updated_at"] == "2026-11-09T01:00:00Z"
+    assert reading["analyzed_at"] == "2026-11-09T01:00:00Z"
+    assert reading["score"] is None
+    assert new_score["score"] == 4
+    assert [row["canonical_url"] for row in scores] == [fresh]

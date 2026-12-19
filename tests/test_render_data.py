@@ -20,6 +20,35 @@ def test_country_code_becomes_continent_and_chinese_name():
     assert item["title"] == "Storm"
     assert item["title_zh"] == "风暴"
     assert item["title_en"] == "Storm"
+    assert item["body_via"] == ""
+    assert item["publisher_state"] == ""
+    carried = to_snapshot_item(
+        {
+            "country_code": "US",
+            "status": "ok",
+            "title": "Storm",
+            "source_url": "https://news.google.com/rss/articles/abc",
+            "body_status": "ok",
+            "body_via": "article",
+            "body_text": "hello",
+            "title_via": "rss:title",
+            "summary_via": "rss:absent",
+            "link_via": "rss:link",
+            "published_via": "rss:pubDate",
+            "updated_via": "rss:absent",
+            "publisher_url": "https://publisher.example/story",
+            "publisher_state": "ready",
+        },
+        "Asia/Shanghai",
+    )
+    assert carried["body_via"] == "article"
+    assert carried["title_via"] == "rss:title"
+    assert carried["summary_via"] == "rss:absent"
+    assert carried["publisher_url"] == "https://publisher.example/story"
+    assert carried["publisher_state"] == "ready"
+    assert "canonical_url" not in carried
+    assert "text_cohort" not in carried
+    assert "text_state" not in carried
 
 
 def test_known_regions_are_named_and_unknown_codes_stay_unresolved():
@@ -222,3 +251,75 @@ def test_timeline_keeps_publish_day_and_notes_only_a_later_day():
     )
     assert earlier["published_date"] == "2026-11-18"
     assert earlier["updated_date"] == ""
+
+
+def test_snapshot_exports_each_goals_expanded_topics(tmp_path):
+    from pathlib import Path
+
+    from news_board.store import (
+        active_topics,
+        connect,
+        create_goal,
+        get_goal,
+        init_db,
+        save_indicator,
+        topic_ids_for_goal,
+    )
+
+    conn = connect(Path(tmp_path) / "board.sqlite")
+    init_db(conn)
+    save_indicator(
+        conn,
+        {
+            "id": "berth_hold",
+            "vocabulary": "topic",
+            "name": "泊位",
+            "parent_id": "outage",
+            "status": "active",
+        },
+    )
+    create_goal(
+        conn,
+        {
+            "id": "harbor",
+            "name": "港口",
+            "name_en": "Harbor",
+            "topic_ids": ["outage"],
+            "read_with_model": True,
+        },
+    )
+    create_goal(conn, {"id": "open", "name": "开放", "name_en": "Open", "topic_ids": []})
+    harbor = get_goal(conn, "harbor")
+    opened = get_goal(conn, "open")
+    harbor_ids = topic_ids_for_goal(conn, harbor)
+    open_ids = topic_ids_for_goal(conn, opened)
+    assert "outage" in harbor_ids
+    assert "berth_hold" in harbor_ids
+    assert "ai" not in harbor_ids
+    assert open_ids == [topic["id"] for topic in active_topics(conn)]
+    assert "ai" in open_ids and "berth_hold" in open_ids
+    snapshot = build_snapshot(
+        [],
+        generated_at="2026-12-12T02:00:00Z",
+        timezone="Asia/Shanghai",
+        title="新闻日报",
+        flag_label="",
+        recent_days=7,
+        page_size=10,
+        attribute_filters=[],
+        topic_catalog=active_topics(conn),
+        goals=[
+            {
+                "id": harbor["id"],
+                "name": harbor["name"],
+                "name_en": harbor["name_en"],
+                "read_with_model": True,
+                "topic_ids": harbor_ids,
+            }
+        ],
+    )
+    exported = {topic["id"] for topic in snapshot["topics"]}
+    assert snapshot["goals"][0]["topic_ids"] == harbor_ids
+    assert "berth_hold" in exported
+    assert "ai" not in exported
+    conn.close()

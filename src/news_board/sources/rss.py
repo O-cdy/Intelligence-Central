@@ -10,7 +10,7 @@ class RssSource:
     kind = "rss"
     label = "RSS / Atom"
 
-    def parse(self, body: bytes, url: str) -> list[dict]:
+    def parse(self, body: bytes, url: str, feed=None) -> list[dict]:
         return parse_rss(body, url)
 
     def describe(self, status: int, body: bytes, url: str) -> dict:

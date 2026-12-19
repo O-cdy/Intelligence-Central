@@ -1,0 +1,27 @@
+{
+  "title": "Palisades restart remains a proposal",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "mid",
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "no",
+    "topics": [
+      "supply_risk"
+    ]
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 60,
+    "reason": "Palisades restart remains a proposal",
+    "topics": [
+      "supply_risk"
+    ],
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "no",
+    "basis": "none"
+  }
+}

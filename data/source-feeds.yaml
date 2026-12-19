@@ -955,6 +955,7 @@
   url: https://news.google.com/rss/search?q=("nuclear+energy"+OR+"nuclear+power"+OR+uranium+OR+IAEA)+when:3d&hl=en-US&gl=US&ceid=US:en
   enabled: true
   kind: rss
+  open_page: true
 - id: wm_reuters_energy
   name: Reuters Energy
   url: https://news.google.com/rss/search?q=site:reuters.com+(oil+OR+gas+OR+energy+OR+OPEC)+when:3d&hl=en-US&gl=US&ceid=US:en
@@ -2450,11 +2451,13 @@
   url: https://news.google.com/rss/search?q=(pipeline+OR+Druzhba+OR+"Nord+Stream"+OR+TurkStream+OR+"Strait+of+Hormuz"+OR+"Bab+el-Mandeb"+OR+"Suez+Canal"+OR+"Power+of+Siberia")+when:2d&hl=en-US&gl=US&ceid=US:en
   enabled: true
   kind: rss
+  open_page: true
 - id: wm_energy_crisis_and_shortages
   name: Energy Crisis & Shortages
   url: https://news.google.com/rss/search?q=("fuel+shortage"+OR+"gas+shortage"+OR+"diesel+shortage"+OR+"jet+fuel+shortage"+OR+"energy+crisis"+OR+rationing+OR+"petrol+shortage")+when:2d&hl=en-US&gl=US&ceid=US:en
   enabled: true
   kind: rss
+  open_page: true
 - id: wm_refinery_and_disruptions
   name: Refinery & Disruptions
   url: https://news.google.com/rss/search?q=(refinery+OR+"refinery+outage"+OR+"force+majeure"+OR+"pipeline+sabotage"+OR+"pipeline+attack")+when:2d&hl=en-US&gl=US&ceid=US:en
@@ -2685,6 +2688,7 @@
   url: https://deepmind.google/blog/rss.xml
   enabled: true
   kind: rss
+  open_page: true
 - id: ai_google_research
   name: Google Research
   url: https://research.google/blog/rss/
@@ -2695,6 +2699,7 @@
   url: https://huggingface.co/blog/feed.xml
   enabled: true
   kind: rss
+  open_page: true
 - id: ai_ms_research
   name: Microsoft Research
   url: https://www.microsoft.com/en-us/research/feed/
@@ -2720,6 +2725,7 @@
   url: https://mistral.ai/news/rss
   enabled: true
   kind: rss
+  open_page: true
 - id: ai_bair
   name: Berkeley AI Research
   url: https://bair.berkeley.edu/blog/feed.xml

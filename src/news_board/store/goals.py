@@ -142,8 +142,14 @@ def _goal_row(row: sqlite3.Row) -> dict:
         "score_model": row["score_model"],
         "score_prompt": row["score_prompt"],
         "read_with_model": bool(row["read_with_model"]),
+        "wants_brief": bool(row["wants_brief"]) if "wants_brief" in row.keys() else False,
         "qualify_terms": _json_list(row["qualify_terms"]) if "qualify_terms" in row.keys() else [],
     }
+
+
+def goal_scores(goal: dict) -> bool:
+    """Whether this task spends a score call. The column name is the old one."""
+    return bool(goal.get("read_with_model"))
 
 def list_goals(conn: sqlite3.Connection) -> list[dict]:
     rows = conn.execute("SELECT * FROM goals ORDER BY id").fetchall()
@@ -238,12 +244,17 @@ def save_goal_reading(
     if reading_status(conn, goal_id, item_id) == "ok":
         return
     source = "model" if result.get("status") == "ok" else ""
+    struct = result.get("score_struct")
+    if not isinstance(struct, dict):
+        struct = {}
+    struct_text = json.dumps(struct, ensure_ascii=False, separators=(",", ":"))
     conn.execute(
         """
         INSERT INTO goal_readings(
             goal_id, item_id, status, title_zh, title_en, summary_zh, summary_en, score, reason,
-            model, error, analyzed_at, topic_source, prompt_hash, model_spec_hash
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            model, error, analyzed_at, topic_source, prompt_hash, model_spec_hash, score_basis,
+            score_struct
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(goal_id, item_id) DO UPDATE SET
             status = excluded.status,
             title_zh = excluded.title_zh,
@@ -260,7 +271,9 @@ def save_goal_reading(
                 ELSE goal_readings.topic_source
             END,
             prompt_hash = excluded.prompt_hash,
-            model_spec_hash = excluded.model_spec_hash
+            model_spec_hash = excluded.model_spec_hash,
+            score_basis = excluded.score_basis,
+            score_struct = excluded.score_struct
         """,
         (
             goal_id,
@@ -278,6 +291,8 @@ def save_goal_reading(
             source,
             result.get("prompt_hash") or "",
             result.get("model_spec_hash") or "",
+            result.get("basis") if result.get("basis") in {"happened", "threat", "none"} else "",
+            struct_text,
         ),
     )
     if result.get("status") == "ok" and isinstance(result.get("topics"), list):
@@ -388,6 +403,12 @@ def _save_goal_row(
         read_with_model = 1 if current["read_with_model"] else 0
     else:
         read_with_model = 0
+    if "wants_brief" in payload:
+        wants_brief = 1 if payload.get("wants_brief") else 0
+    elif current is not None:
+        wants_brief = 1 if current.get("wants_brief") else 0
+    else:
+        wants_brief = 0
     if "qualify_terms" in payload:
         qualify_terms = _dumps(_json_list(payload.get("qualify_terms")))
     elif current is not None:
@@ -408,6 +429,7 @@ def _save_goal_row(
         _model_text(payload.get("score_model")),
         str(payload.get("score_prompt") or "").strip(),
         read_with_model,
+        wants_brief,
         qualify_terms,
         goal_id,
     )
@@ -417,8 +439,9 @@ def _save_goal_row(
             INSERT INTO goals(
                 name, name_en, enabled, feed_ids, place_ids, topic_ids,
                 translate_model, translate_prompt, brief_model, brief_prompt,
-                score_model, score_prompt, read_with_model, qualify_terms, id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                score_model, score_prompt, read_with_model, wants_brief,
+                qualify_terms, id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             fields,
         )
@@ -428,8 +451,8 @@ def _save_goal_row(
             UPDATE goals SET
                 name = ?, name_en = ?, enabled = ?, feed_ids = ?, place_ids = ?, topic_ids = ?,
                 translate_model = ?, translate_prompt = ?, brief_model = ?,
-                brief_prompt = ?,                 score_model = ?, score_prompt = ?,
-                read_with_model = ?, qualify_terms = ?
+                brief_prompt = ?, score_model = ?, score_prompt = ?,
+                read_with_model = ?, wants_brief = ?, qualify_terms = ?
             WHERE id = ?
             """,
             fields,
@@ -541,7 +564,7 @@ def ensure_ai_task(
     """Create or refresh the AI task. Not called from init_db.
 
     An existing score prompt is kept. pause_others only clears the enabled flag
-    on the storage and default tasks.
+    on the disaster and default tasks.
     """
     source = path or (_repo_root() / "data" / "ai-goal.json")
     payload = json.loads(source.read_text(encoding="utf-8"))
@@ -559,6 +582,7 @@ def ensure_ai_task(
         "score_prompt": str(payload.get("score_prompt") or "").strip(),
     }
     if current is None:
+        fields["wants_brief"] = True
         create_goal(conn, fields)
     else:
         previous = (current.get("score_prompt") or "").strip()
@@ -569,10 +593,52 @@ def ensure_ai_task(
         current["name_en"] = kept_english
         update_goal(conn, current)
     if pause_others:
-        for other in ("storage", DEFAULT_GOAL_ID):
+        for other in ("disaster", DEFAULT_GOAL_ID):
             if other != goal_id and get_goal(conn, other) is not None:
                 set_goal_enabled(conn, other, False)
     return goal_id
+
+
+def rename_goal_id(conn: sqlite3.Connection, old: str, new: str) -> None:
+    """Move one task id onto the readings that already belong to it.
+
+    Article text, scores, and the score prompt stay where they are. This is
+    not run from init_db.
+    """
+    old_id = _clean_id(old)
+    new_id = _clean_id(new)
+    if old_id == new_id:
+        return
+    if get_goal(conn, old_id) is None:
+        raise ValueError("找不到这个目标任务")
+    if get_goal(conn, new_id) is not None:
+        raise ValueError("新的任务 id 已经存在")
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        conn.execute("BEGIN")
+        conn.execute("UPDATE goals SET id = ? WHERE id = ?", (new_id, old_id))
+        conn.execute(
+            "UPDATE goal_readings SET goal_id = ? WHERE goal_id = ?",
+            (new_id, old_id),
+        )
+        conn.execute(
+            "UPDATE goal_reading_topics SET goal_id = ? WHERE goal_id = ?",
+            (new_id, old_id),
+        )
+        conn.execute(
+            "UPDATE outlet_sends SET goal_id = ? WHERE goal_id = ?",
+            (new_id, old_id),
+        )
+        broken = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if broken:
+            conn.rollback()
+            raise RuntimeError("任务 id 迁移后外键不一致")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
 
 
 def set_goal_enabled(conn: sqlite3.Connection, goal_id: str, enabled: bool) -> None:
@@ -677,6 +743,42 @@ def apply_goal_file(conn: sqlite3.Connection, path) -> None:
     default["feed_ids"] = feeds
     update_goal(conn, default)
 
+def sync_pv_catalog(conn: sqlite3.Connection) -> None:
+    """Write the PV prompt and the 20 active leaves. Does not touch readings."""
+    from ..topics import load_pv_goal, load_pv_topics
+
+    payload = load_pv_topics()
+    for topic in _flatten_ai_topics(payload["topics"]):
+        save_indicator(
+            conn,
+            {
+                "id": topic["id"],
+                "vocabulary": "topic",
+                "name": topic["name"],
+                "definition": topic["definition"],
+                "parent_id": topic["parent_id"],
+                "terms": topic["terms"],
+                "status": "active",
+            },
+        )
+    for topic_id in payload.get("retire") or []:
+        row = conn.execute(
+            "SELECT status FROM indicators WHERE id = ?",
+            (topic_id,),
+        ).fetchone()
+        if row is None or row["status"] == "retired":
+            continue
+        retire_indicator(conn, topic_id)
+    spec = load_pv_goal()
+    if get_goal(conn, "pv") is None:
+        return
+    conn.execute(
+        "UPDATE goals SET score_prompt = ? WHERE id = ?",
+        (str(spec.get("score_prompt") or "").strip(), "pv"),
+    )
+    conn.commit()
+
+
 def ensure_pv_goal(conn: sqlite3.Connection) -> None:
     """Add the disabled PV task and its topics. A later open does not reset it."""
     from ..topics import load_pv_goal, load_pv_topics
@@ -715,6 +817,7 @@ def ensure_pv_goal(conn: sqlite3.Connection) -> None:
             "topic_ids": spec.get("topic_ids") or ["pv"],
             "score_prompt": spec.get("score_prompt") or "",
             "read_with_model": True,
+            "wants_brief": True,
             "qualify_terms": spec.get("qualify_terms") or [],
         },
     )

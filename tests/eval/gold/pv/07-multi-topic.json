@@ -1,0 +1,29 @@
+{
+  "title": "Subsidy and grid rules change together",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "mid",
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "yes",
+    "topics": [
+      "pv_subsidy_policy",
+      "pv_grid"
+    ]
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 60,
+    "reason": "Subsidy and grid rules change together",
+    "topics": [
+      "pv_subsidy_policy",
+      "pv_grid"
+    ],
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "yes",
+    "basis": "happened"
+  }
+}

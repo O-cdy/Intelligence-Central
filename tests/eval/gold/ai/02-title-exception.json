@@ -1,0 +1,16 @@
+{
+  "title": "Google launches Gemini minis",
+  "material": "none",
+  "prefilter_reply": "{\"verdicts\": {\"ai\": \"PASS\"}}",
+  "expect": {
+    "status": "held",
+    "score_band": null,
+    "relevance": "related",
+    "item_kind": "release",
+    "evidence_ok": "unknown",
+    "topics": [
+      "ai_gemini"
+    ]
+  },
+  "prompt_hash": "offline-fixture"
+}

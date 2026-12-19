@@ -64,7 +64,7 @@ def test_outlet_posts_scored_items_and_does_not_fetch(tmp_path: Path):
     )
     calls = []
 
-    def client(method, url, *, timeout, headers, data=None):
+    def client(method, url, *, timeout, headers, data=None, landed=None):
         calls.append((method, url))
         return 200, b""
 

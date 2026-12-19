@@ -1,0 +1,27 @@
+{
+  "title": "The lab is exploring a coding agent",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "mid",
+    "relevance": "related",
+    "item_kind": "research",
+    "evidence_ok": "no",
+    "topics": [
+      "ai_llm"
+    ]
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 60,
+    "reason": "The lab is exploring a coding agent",
+    "topics": [
+      "ai_llm"
+    ],
+    "relevance": "related",
+    "item_kind": "research",
+    "evidence_ok": "no",
+    "basis": "none"
+  }
+}

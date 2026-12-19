@@ -1,0 +1,23 @@
+{
+  "title": "Football club signs a new coach",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "low",
+    "relevance": "unrelated",
+    "item_kind": "other",
+    "evidence_ok": "yes",
+    "topics": []
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 20,
+    "reason": "Football club signs a new coach",
+    "topics": [],
+    "relevance": "unrelated",
+    "item_kind": "other",
+    "evidence_ok": "yes",
+    "basis": "happened"
+  }
+}

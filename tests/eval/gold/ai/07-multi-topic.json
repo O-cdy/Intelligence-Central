@@ -1,0 +1,29 @@
+{
+  "title": "Claude and Gemini both gain tools",
+  "material": "body",
+  "expect": {
+    "status": "ok",
+    "score_band": "mid",
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "yes",
+    "topics": [
+      "ai_claude",
+      "ai_gemini"
+    ]
+  },
+  "prompt_hash": "offline-fixture",
+  "response": {
+    "schema": 1,
+    "score": 60,
+    "reason": "Claude and Gemini both gain tools",
+    "topics": [
+      "ai_claude",
+      "ai_gemini"
+    ],
+    "relevance": "related",
+    "item_kind": "news",
+    "evidence_ok": "yes",
+    "basis": "happened"
+  }
+}

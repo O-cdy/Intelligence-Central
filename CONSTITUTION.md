@@ -9,7 +9,7 @@
 | 表、字段、去重键 | `docs/db.md` |
 | 命令、NewAPI 报文、模型 JSON | `docs/api.md` |
 | 可修改的路径、上限、模型名单和源 | `docs/config.md` 与 `config.yaml` |
-| 交给模型的用词 | `prompts/translate.md`、`prompts/brief.md`、`prompts/score.md`。评分用词可以改在目标任务上 |
+| 交给模型的用词 | `prompts/rules/`、`prompts/score/`、`prompts/write/`。任务的 `score_prompt` 是评分附录。`prompts/translate.md`、`prompts/brief.md`、`prompts/score.md` 只在新建默认任务时填初始文案，生产评分不再整份使用这三份 |
 | 阶段和里程碑 | `docs/prd.md` |
 | 看板的版面、分组、筛选和空状态 | `docs/ui.md` |
 | 测什么、用例、某一次测得怎样 | `docs/test/` |

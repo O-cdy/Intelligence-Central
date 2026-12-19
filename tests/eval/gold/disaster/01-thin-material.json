@@ -1,0 +1,14 @@
+{
+  "title": "Short headline only",
+  "material": "none",
+  "prefilter_reply": "{\"verdicts\": {\"disaster\": \"UNKNOWN\"}}",
+  "expect": {
+    "status": "thin",
+    "score_band": null,
+    "relevance": "unknown",
+    "item_kind": "other",
+    "evidence_ok": "unknown",
+    "topics": []
+  },
+  "prompt_hash": "offline-fixture"
+}

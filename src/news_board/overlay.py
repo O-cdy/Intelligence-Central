@@ -145,6 +145,24 @@ def _feed_kind(value) -> str:
     return value.strip()
 
 
+def _feed_extras(row: dict) -> dict:
+    def text(key: str) -> str:
+        value = row.get(key, "")
+        return value.strip() if isinstance(value, str) else ""
+
+    return {
+        "open_page": bool(row.get("open_page")),
+        "list_item": text("list_item"),
+        "list_summary": text("list_summary"),
+        "json_items": text("json_items"),
+        "json_title": text("json_title"),
+        "json_link": text("json_link"),
+        "json_summary": text("json_summary"),
+        "json_body": text("json_body"),
+        "json_published": text("json_published"),
+    }
+
+
 def _feed_record(row: dict) -> dict:
     return {
         "id": row["id"],
@@ -152,6 +170,7 @@ def _feed_record(row: dict) -> dict:
         "url": row["url"],
         "enabled": bool(row.get("enabled", True)),
         "kind": _feed_kind(row.get("kind")),
+        **_feed_extras(row),
     }
 
 
@@ -164,6 +183,15 @@ def feed_rows(config: Config, overlay: dict) -> list[dict]:
                 "url": feed.url,
                 "enabled": feed.enabled,
                 "kind": feed.kind,
+                "open_page": feed.open_page,
+                "list_item": feed.list_item,
+                "list_summary": feed.list_summary,
+                "json_items": feed.json_items,
+                "json_title": feed.json_title,
+                "json_link": feed.json_link,
+                "json_summary": feed.json_summary,
+                "json_body": feed.json_body,
+                "json_published": feed.json_published,
             }
             for feed in config.feeds
         ]
@@ -189,6 +217,7 @@ def add_feed(feeds: list[dict], *, name: str, url: str, kind: str = "rss") -> li
             "url": canonical,
             "enabled": True,
             "kind": _feed_kind(kind),
+            "open_page": False,
         },
     ]
 
@@ -216,6 +245,7 @@ def update_feed(
                 "url": canonical,
                 "enabled": bool(enabled),
                 "kind": _feed_kind(kind),
+                **_feed_extras(feed),
             }
         )
     if not found:
@@ -437,6 +467,7 @@ def apply_overlay(config: Config, overlay: dict) -> Config:
                     url=feed["url"],
                     enabled=bool(feed["enabled"]),
                     kind=_feed_kind(feed.get("kind")),
+                    **_feed_extras(feed),
                 )
                 for feed in overlay["feeds"]
             ),

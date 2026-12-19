@@ -5,7 +5,17 @@ from __future__ import annotations
 import hashlib
 import json
 
+from pathlib import Path
+
+from . import prompt_pack
 from .topics import EVENT_TOPICS
+
+_PACK_ROOT = Path(__file__).resolve().parents[2] / "prompts"
+_STRUCT_FIELDS = {
+    "relevance": {"related", "unrelated", "unknown"},
+    "item_kind": {"news", "release", "research", "marketing", "roundup", "other"},
+    "evidence_ok": {"yes", "no", "unknown"},
+}
 
 _EVENT_TOPIC_IDS = {topic["id"] for topic in EVENT_TOPICS}
 
@@ -143,52 +153,54 @@ def parse_stage_text(text: str, stage: str, *, allowed_tags: set[str] | None = N
     if "topics" not in data:
         if "tags" in data:
             raise AnalyzeError("topics is missing")
-        topic_ids: list[str] = []
-    else:
-        topic_ids = _topics(data.get("topics"), allowed)
+        raise AnalyzeError("topics is missing")
+    topic_ids = _topics(data.get("topics"), allowed)
+    if data.get("schema") != 1:
+        raise AnalyzeError("schema is invalid")
+    struct = {"schema": 1}
+    for key, allowed_values in _STRUCT_FIELDS.items():
+        value = data.get(key)
+        if not isinstance(value, str) or value not in allowed_values:
+            raise AnalyzeError(f"{key} is invalid")
+        struct[key] = value
+    if "basis" not in data:
+        raise AnalyzeError("basis is missing")
+    raw_basis = data.get("basis")
+    if not isinstance(raw_basis, str) or raw_basis.strip() not in {"", "happened", "threat", "none"}:
+        raise AnalyzeError("basis is invalid")
+    basis = raw_basis.strip()
+    struct["basis"] = basis
     return {
         "score": score,
         "reason": reason,
         "topics": topic_ids,
+        "basis": basis,
+        "score_struct": struct,
     }
 
 
 def translation_instruction(translate: str, brief: str, grade: str = "body") -> str:
     """One shared request for the title and the text on hand. Score stays on the task."""
     if grade == "lede":
-        writing = [
-            "导语：",
-            "summary_zh 和 summary_en 是来源导语的译文，长度和原文接近。",
-            "不要扩写成要点，不要补充原文没有的影响和程度。",
-        ]
+        note = "\n".join(
+            [
+                "导语：",
+                "summary_zh 和 summary_en 是来源导语的译文，长度和原文接近。",
+                "不要扩写成要点，不要补充原文没有的影响和程度。",
+            ]
+        )
+        name = "write/translate.md"
     elif grade == "title":
-        writing = [
-            "只翻译标题。",
-            "summary_zh 和 summary_en 必须是空字符串。",
-        ]
+        note = "只翻译标题。\nsummary_zh 和 summary_en 必须是空字符串。"
+        name = "write/translate.md"
     else:
-        writing = ["要点速览：", brief.strip()]
-    lines = [
-        "翻译标题：",
-        translate.strip(),
-        "",
-        *writing,
-        "",
-        "只输出一个 JSON 对象，字段只有 title_zh、title_en、summary_zh、summary_en。",
-        "title_zh 和 summary_zh 是中文。title_en 和 summary_en 是英文。",
-        "原文已经是中文时，中文字段沿用原意，英文字段译成英文。",
-        "原文已经是英文时，英文字段沿用原意，中文字段译成中文。",
-        "原文是其他语言时，中文和英文都要翻译，不要把原文照抄进这两个字段。",
-        "不要判断国家，不要打分，也不要输出 score、reason、topics、country_code。",
-        "产品名、数字和版本必须能在原文里找到。原文说正在探索，不要写成已经采用。",
-        "",
-        "标题：",
-        "{title}",
-        "",
-        "正文：",
-        "{content}",
-    ]
-    return "\n".join(lines)
+        note = ""
+        name = "write/brief.md"
+    return prompt_pack.load(
+        name,
+        {"translate": translate.strip(), "brief": brief.strip(), "grade_note": note},
+        root=_PACK_ROOT,
+    )
 
 
 def parse_translation_text(text: str, *, require_summary: bool = True) -> dict:
@@ -211,19 +223,50 @@ def parse_translation_text(text: str, *, require_summary: bool = True) -> dict:
     return parsed
 
 
-def stage_instruction(slot: str, stage: str, topics: list[dict] | None = None) -> str:
+def parse_mend_text(text: str) -> dict:
+    """Read a wording-only repair. Missing text keeps the previous translation."""
+    data = _object_from_text(text or "")
+    parsed = {}
+    for key in ("title_zh", "summary_zh"):
+        value = data.get(key)
+        if not isinstance(value, str):
+            raise AnalyzeError(f"{key} must be a string")
+        parsed[key] = value.strip()
+    if not parsed["title_zh"]:
+        raise AnalyzeError("title_zh must be a non-empty string")
+    return parsed
+
+
+def require_single_leaf(topic_ids: list[str], allowed: set[str], *, parent: str) -> list[str]:
+    """Keep exactly one id that is not the parent. Other projects do not call this."""
+    specific = [topic_id for topic_id in topic_ids if topic_id != parent]
+    leaves = {topic_id for topic_id in allowed if topic_id != parent}
+    if len(specific) != 1 or specific[0] not in leaves:
+        raise AnalyzeError("topics must be exactly one leaf")
+    return specific
+
+
+def stage_instruction(
+    slot: str,
+    stage: str,
+    topics: list[dict] | None = None,
+    *,
+    topic_choice: str = "",
+) -> str:
     if stage != "score":
         raise AnalyzeError("unknown stage")
     catalog = list(EVENT_TOPICS if topics is None else topics)
-    lines = [
-        slot.strip(),
-        "",
-        "只输出一个 JSON 对象，字段只有 score、reason、topics。",
-        "score 是 1 到 100 的整数。无关的打 20。不要打 0。",
-        "不要判断国家，也不要输出 country_code。",
-        "topics 只能从下面选择编号，可以一个都不选，也可以多选：",
-    ]
-    for tag in catalog:
-        lines.append(f"- {tag['id']}：{tag['name']}。{tag['definition']}")
-    lines.extend(["", "标题：", "{title}", "", "正文：", "{content}"])
-    return "\n".join(lines)
+    if topic_choice == "one":
+        topic_line = "topics 只能从下面选择编号。最具体的编号恰好一个，上级由程序补上，不要输出类别名称："
+    else:
+        topic_line = "topics 只能从下面选择编号，可以一个都不选，也可以多选："
+    topic_lines = [f"- {tag['id']}：{tag['name']}。{tag['definition']}" for tag in catalog]
+    return prompt_pack.load(
+        "score/selection.md",
+        {
+            "appendix": slot.strip(),
+            "topic_line": topic_line,
+            "topics": "\n".join(topic_lines),
+        },
+        root=_PACK_ROOT,
+    )
