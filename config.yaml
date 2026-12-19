@@ -44,7 +44,7 @@ newapi:
   retry_limit: 1
 
 board:
-  title: Global News Central
+  title: Intelligence Central
   recent_days: 7
   export_days: 30
   page_size: 10

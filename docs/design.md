@@ -1,4 +1,4 @@
-# Global News Central 设计
+# Intelligence Central 设计
 
 2026-12-02
 

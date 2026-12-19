@@ -242,7 +242,7 @@ def test_board_contains_map_list_and_no_external_assets():
     assert ".noBrief" in brief_fn
     assert 'brief_grade === "lede"' in brief_fn
     assert ".ledeLead" in brief_fn
-    assert "Global News Central" in html
+    assert "Intelligence Central" in html
     assert "globalShort" in html
     assert "全球新闻" in html
     assert "__CHANGELOG__" in TEMPLATE

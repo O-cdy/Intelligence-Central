@@ -79,7 +79,7 @@ def test_http_max_response_bytes_defaults_and_reads_override(tmp_path: Path):
 
 def test_real_config_loads_attribute_filters():
     config = load_config(ROOT / "config.yaml")
-    assert config.title == "Global News Central"
+    assert config.title == "Intelligence Central"
     assert config.flag_enabled is False
     assert config.flag_label == ""
     assert config.attribute_filters == ()

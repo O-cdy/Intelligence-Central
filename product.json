@@ -1,6 +1,6 @@
 {
   "id": "news",
-  "name": "Global News Central",
+  "name": "Intelligence Central",
   "icon": "news",
   "enabled": true,
   "entry": "var/board.html",
