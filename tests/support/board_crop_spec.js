@@ -11,13 +11,13 @@ function assert(cond, msg) {
 
 location.hash = "";
 readHash();
-assert(JSON.stringify(state.goals) === "[]", "empty hash must stay all");
-assert(excludedCount() === 0, "all has no excluded count");
-assert(queueItems().length === 5, "all keeps the export window");
+assert(JSON.stringify(state.goals) === '["alpha"]', "empty hash resolves the first project with news");
+assert(excludedCount() === 3, "default project crops to alpha readings, got " + excludedCount());
+assert(queueItems().map(i => i.id).join(",") === "1,3", "default project keeps alpha readings");
 
 location.hash = "#goal=all";
 readHash();
-assert(JSON.stringify(state.goals) === "[]", "goal=all is 全部");
+assert(JSON.stringify(state.goals) === '["alpha"]', "goal=all normalizes to one project");
 
 location.hash = "#goal=alpha";
 readHash();
@@ -26,74 +26,56 @@ assert(excludedCount() === 3, "excluded is task-crop only, got " + excludedCount
 assert(queueItems().map(i => i.id).join(",") === "1,3", "union of existing readings");
 assert(showExcludedHint() === true, "hint shows when a task crops");
 
-state.view = "log";
-assert(showExcludedHint() === false, "log hides hint");
-state.view = "news";
-
 state.pane = "timeline";
-state.goals = ["alpha", "beta"];
-assert(queueItems().length === 0, "timeline requires exactly one task");
-assert(showExcludedHint() === false, "timeline without a single task hides hint");
-state.goals = ["alpha"];
-assert(queueItems().map(i => i.id).join(",") === "1,3", "timeline with one task");
+assert(queueItems().map(i => i.id).join(",") === "1,3", "timeline with the current project");
 assert(showExcludedHint() === true, "timeline hint with one task");
 
 state.pane = "geo";
-state.goals = ["alpha", "beta"];
-assert(queueItems().map(i => i.id).join(",") === "1,2,3", "geo union");
-assert(excludedCount() === 2, "union excluded 4 and 5");
+setActiveProject("beta");
+assert(queueItems().map(i => i.id).join(",") === "2", "geo stays on the current project");
+assert(excludedCount() === 4, "beta excludes the other items");
 
 location.hash = "#goal=missing,alpha,alpha";
 readHash();
 assert(JSON.stringify(state.goals) === '["alpha"]', "unknown and duplicate ids dropped");
 
 location.hash = "#min=any&topic=outage&peek=1&view=log";
-state.goals = [];
 readHash();
 assert(state.min === "", "min=any");
-assert(JSON.stringify(state.tags) === "[]", "全部 drops a topic from the address");
+assert(JSON.stringify(state.tags) === "[]", "project topic allow-list drops a foreign topic");
 assert(state.peek === "1", "peek");
-assert(state.view === "log", "view=log");
+assert(state.pane === "geo", "view=log falls back to the board");
+assert(JSON.stringify(state.goals) === '["alpha"]', "hash without goal keeps the stored project");
 
-state.view = "news";
 state.peek = "";
 state.item = "7";
-state.goals = [];
 state.min = "";
 state.tags = [];
 writeHash();
-assert(!String(location.hash).includes("goal="), "全部 does not write goal=all");
+assert(String(location.hash).includes("goal=alpha"), "current project stays in the address");
+assert(!String(location.hash).includes("goal=all"), "address must not write goal=all");
 assert(String(location.hash).includes("min=any"), "min=any is preserved");
 assert(String(location.hash).includes("item=7"), "item deep link");
 
-
-// Multi-task into event tracker: keep the tasks, do not check 全部.
 state.pane = "timeline";
-state.goals = ["alpha", "beta"];
-syncGoalState();
-assert(JSON.stringify(state.goals) === '["alpha","beta"]', "switch/render must not clear multi goals");
-assert(timelineAllChecked(selectedGoalIds()) === false, "multi-task must not check 全部");
-assert(timelineTaskChecked(selectedGoalIds(), "alpha") === false, "multi-task is not a single pick");
-assert(timelineTaskChecked(selectedGoalIds(), "beta") === false, "multi-task is not beta-only");
-assert(goalFilterSummary(selectedGoalIds(), snapshot.goals) === "任务甲, 任务乙", "summary stays the task names");
+setActiveProject("beta");
 writeHash();
-assert(decodeURIComponent(String(location.hash)).includes("goal=alpha,beta"), "address keeps both goals, got " + location.hash);
-assert(String(location.hash).includes("pane=timeline"), "address keeps pane=timeline");
-assert(!String(location.hash).includes("goal=all"), "address must not write goal=all");
-assert(queueItems().length === 0, "timeline stays empty until one task is chosen");
+assert(decodeURIComponent(String(location.hash)).includes("goal=beta"), "address keeps the current project, got " + location.hash);
+assert(!String(location.hash).includes("pane=timeline"), "timeline pane is not written");
+location.hash = "#pane=timeline&goal=beta";
+readHash();
+assert(state.pane === "geo", "pane=timeline falls back to the board");
+assert(timelineTaskChecked(selectedGoalIds(), "beta") === true, "the locked task is checked");
+assert(goalFilterSummary(selectedGoalIds(), snapshot.goals) === "任务乙", "summary is the one task");
+assert(queueItems().map(i => i.id).join(",") === "2", "timeline follows the current project");
 
-// Genuine 全部 may check 全部, still no timeline items.
-state.goals = [];
-syncGoalState();
-assert(timelineAllChecked(selectedGoalIds()) === true, "true 全部 may check 全部");
-assert(goalFilterSummary(selectedGoalIds(), snapshot.goals) === "全部", "summary is 全部");
-assert(queueItems().length === 0, "全部 still needs one task on the timeline");
-
-state.goals = ["alpha"];
-syncGoalState();
-assert(timelineAllChecked(selectedGoalIds()) === false, "one task unchecks 全部");
+setActiveProject("alpha");
+assert(timelineAllChecked(selectedGoalIds()) === false, "one task unchecks empty selection");
 assert(timelineTaskChecked(selectedGoalIds(), "alpha") === true, "the locked task is checked");
 assert(goalFilterSummary(selectedGoalIds(), snapshot.goals) === "任务甲", "summary is the one task");
+
+applyChip("clear");
+assert(JSON.stringify(state.goals) === '["alpha"]', "clearing filters does not clear the project");
 
 // Saved glance heights 148 and 96 stay as stored; only missing height uses 112.
 assert(layoutHeight("glance", { height: 148 }, CARD_DEFAULTS.glance) === 148, "keep saved 148");

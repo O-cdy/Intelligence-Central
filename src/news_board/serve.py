@@ -22,6 +22,12 @@ def make_handler(directory: Path):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=root, **kwargs)
 
+        def end_headers(self) -> None:
+            path = self.path.split("?", 1)[0].lower()
+            if path.endswith((".html", ".js", ".css")):
+                self.send_header("Cache-Control", "no-cache")
+            super().end_headers()
+
         def log_message(self, fmt: str, *args) -> None:
             if browser_probe(self.path):
                 return

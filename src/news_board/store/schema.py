@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .. import geo
@@ -1131,6 +1132,94 @@ def finish_run(conn: sqlite3.Connection, run_id: int, status: str, now: str) -> 
         (status, now, run_id),
     )
     conn.commit()
+
+
+STALE_RUN_HOURS = 6
+INTERRUPTED_STATUS = "interrupted"
+INTERRUPTED_REASON = "lock owner gone or started_at older than 6h"
+
+
+def _parse_utc(value: str | None) -> datetime | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def interrupt_stale_runs(
+    conn: sqlite3.Connection,
+    now: str,
+    *,
+    stale_after_hours: int = STALE_RUN_HOURS,
+    lock_held: bool = True,
+) -> dict:
+    """Close leftover running poll rows after the poll lock is held.
+
+    A live poll keeps the lock, so leftover `running` rows are stale when the
+    lock was reclaimed, or when started_at is older than the threshold.
+    """
+    now_dt = _parse_utc(now) or datetime.now(timezone.utc)
+    cutoff = now_dt - timedelta(hours=max(1, int(stale_after_hours)))
+    closed_runs: list[int] = []
+    closed_fires: list[tuple[str, str]] = []
+    rows = conn.execute(
+        "SELECT id, started_at, task_id FROM poll_runs WHERE status = 'running'"
+    ).fetchall()
+    for row in rows:
+        started = _parse_utc(row["started_at"])
+        overdue = started is None or started <= cutoff
+        if not (lock_held or overdue):
+            continue
+        conn.execute(
+            "UPDATE poll_runs SET status = ?, finished_at = ? WHERE id = ?",
+            (INTERRUPTED_STATUS, now, int(row["id"])),
+        )
+        closed_runs.append(int(row["id"]))
+        task_id = str(row["task_id"] or "")
+        if task_id:
+            fire_rows = conn.execute(
+                """
+                SELECT task_id, slot FROM task_fires
+                WHERE task_id = ? AND status = 'running'
+                """,
+                (task_id,),
+            ).fetchall()
+            for fire in fire_rows:
+                conn.execute(
+                    """
+                    UPDATE task_fires SET status = ?, error = ?
+                    WHERE task_id = ? AND slot = ?
+                    """,
+                    (INTERRUPTED_STATUS, INTERRUPTED_REASON, fire["task_id"], fire["slot"]),
+                )
+                closed_fires.append((str(fire["task_id"]), str(fire["slot"])))
+    orphan_fires = conn.execute(
+        "SELECT task_id, slot, started_at FROM task_fires WHERE status = 'running'"
+    ).fetchall()
+    for fire in orphan_fires:
+        started = _parse_utc(fire["started_at"])
+        overdue = started is None or started <= cutoff
+        if not (lock_held or overdue):
+            continue
+        conn.execute(
+            """
+            UPDATE task_fires SET status = ?, error = ?
+            WHERE task_id = ? AND slot = ?
+            """,
+            (INTERRUPTED_STATUS, INTERRUPTED_REASON, fire["task_id"], fire["slot"]),
+        )
+        closed_fires.append((str(fire["task_id"]), str(fire["slot"])))
+    conn.commit()
+    return {
+        "runs": closed_runs,
+        "fires": closed_fires,
+        "status": INTERRUPTED_STATUS,
+        "reason": INTERRUPTED_REASON,
+        "stale_after_hours": stale_after_hours,
+    }
 
 def has_fire(conn: sqlite3.Connection, task_id: str, slot: str) -> bool:
     row = conn.execute(

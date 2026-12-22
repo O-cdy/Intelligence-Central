@@ -54,6 +54,9 @@ def snapshot():
 def test_score_label_uses_the_name_for_the_interface_language():
     assert "goal.name_en" in TEMPLATE
     assert 'if (uiLang === "en") return en ||' in TEMPLATE
+    assert "TAG_EN" not in TEMPLATE
+    assert "tag.name_en || row.name_en" in TEMPLATE
+    assert 'id="pane-jump"' in TEMPLATE
 
 
 def test_list_card_omits_the_score_reason():
@@ -173,22 +176,23 @@ def test_board_contains_map_list_and_no_external_assets():
     assert 'id="kpi-row"' in html
     assert "Segoe UI" in html
     assert "Palatino Linotype" not in html
-    assert "news-board-cards-v2" in TEMPLATE
+    assert "news-board-cards-v2" not in TEMPLATE
     assert "pointer-events:none" not in TEMPLATE
-    assert "pointercancel" in TEMPLATE
+    assert "pointercancel" not in TEMPLATE
     assert 'id="country-count"' in html
     assert 'id="map-legend"' in html
     assert "rank-bar" in html
     assert "来自 {n} 个源" in html
     assert html.index('data-card="glance"') < html.index('data-card="map"')
     assert 'data-card="feed"' in html
-    assert "编辑布局" in html
-    assert "恢复布局" in html
-    assert "完成编辑" in html
-    assert "全球分布" in html
-    assert "事件追踪" in html
-    assert 'id="tab-geo"' in html
-    assert 'id="tab-timeline"' in html
+    assert "编辑布局" not in html
+    assert "恢复布局" not in html
+    assert "完成编辑" not in html
+    assert "openInTimeline" not in html
+    assert 'id="tab-geo"' not in html
+    assert 'id="tab-timeline"' not in html
+    assert "setUpdatedAt" in TEMPLATE
+    assert "exportHref" in TEMPLATE
     assert "查看原文" in html
     assert "Fetched storm body" in html
     assert "do not embed this body" not in html
@@ -202,7 +206,9 @@ def test_board_contains_map_list_and_no_external_assets():
     assert "max-width:46%" not in html
     assert ".pager[hidden] { display:none; }" in html
     assert "停电" in html
-    assert 'id="goal"' in html
+    assert 'id="goal"' not in html
+    assert "oh_news_project_id" in html
+    assert "onProjectChange" in html
     assert 'id="filters-more-toggle"' in html
     assert 'id="time-panel"' in html
     assert 'id="time-more"' not in html
@@ -242,6 +248,7 @@ def test_board_contains_map_list_and_no_external_assets():
     assert ".noBrief" in brief_fn
     assert 'brief_grade === "lede"' in brief_fn
     assert ".ledeLead" in brief_fn
+    assert "新闻中心" in html
     assert "Intelligence Central" in html
     assert "globalShort" in html
     assert "全球新闻" in html
@@ -254,11 +261,12 @@ def test_board_contains_map_list_and_no_external_assets():
     assert "没有足够原文时不写要点" not in html
     assert "卡片可以拖完再松手" not in html
     assert "store.py" not in html
-    assert 'id="nav-log"' in html
-    assert "重大更新" in html
-    assert "通用配置" in html
+    assert 'id="nav-log"' not in html
+    assert "mountOhTopbar" in html
     assert 'data-theme="system"' in html
-    assert 'id="open-settings"' in html
+    assert 'id="oh-topbar-host"' in html
+    assert 'id="open-settings"' not in html
+    assert "#18202b" not in html
     marker = '<section class="board-card" data-card="feed">'
     feed = TEMPLATE.split(marker, 1)[1].split("</section>", 1)[0]
     assert 'id="lang"' not in feed

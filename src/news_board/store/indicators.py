@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
-from ..topics import VOCAB_VERSION
+from ..topics import VOCAB_VERSION, topic_name_en
 from .schema import _clean_id, _parse_terms
 
 
@@ -22,12 +22,55 @@ def active_topics(conn: sqlite3.Connection) -> list[dict]:
         {
             "id": row["id"],
             "name": row["name"],
+            "name_en": topic_name_en(row["id"]),
             "definition": row["definition"],
             "parent_id": row["parent_id"] or "",
             "vocab_version": VOCAB_VERSION,
         }
         for row in rows
     ]
+
+def _hit_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for row in conn.execute(
+        """
+        SELECT topic_id AS id, COUNT(DISTINCT item_id) AS n
+        FROM goal_reading_topics
+        GROUP BY topic_id
+        """
+    ):
+        counts[str(row["id"])] = int(row["n"] or 0)
+    for row in conn.execute(
+        """
+        SELECT country_code AS id, COUNT(*) AS n
+        FROM analyses
+        WHERE country_code IS NOT NULL AND country_code != ''
+        GROUP BY country_code
+        """
+    ):
+        counts[str(row["id"])] = int(row["n"] or 0)
+    return counts
+
+
+def _task_ref_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for row in conn.execute("SELECT place_ids, topic_ids FROM goals"):
+        seen: set[str] = set()
+        for raw in (row["place_ids"], row["topic_ids"]):
+            try:
+                values = json.loads(raw or "[]")
+            except json.JSONDecodeError:
+                values = []
+            if not isinstance(values, list):
+                continue
+            for item in values:
+                key = str(item or "").strip()
+                if key:
+                    seen.add(key)
+        for key in seen:
+            counts[key] = counts.get(key, 0) + 1
+    return counts
+
 
 def list_indicators(conn: sqlite3.Connection, vocabulary: str | None = None) -> list[dict]:
     if vocabulary:
@@ -41,11 +84,14 @@ def list_indicators(conn: sqlite3.Connection, vocabulary: str | None = None) -> 
         ).fetchall()
     else:
         rows = conn.execute("SELECT * FROM indicators ORDER BY vocabulary, id").fetchall()
+    hits = _hit_counts(conn)
+    refs = _task_ref_counts(conn)
     return [
         {
             "id": row["id"],
             "vocabulary": row["vocabulary"],
             "name": row["name"],
+            "name_en": topic_name_en(row["id"]) if row["vocabulary"] == "topic" else "",
             "definition": row["definition"],
             "parent_id": row["parent_id"] or "",
             "status": row["status"],
@@ -54,6 +100,8 @@ def list_indicators(conn: sqlite3.Connection, vocabulary: str | None = None) -> 
             "lat": row["lat"],
             "lon": row["lon"],
             "terms": _parse_terms(row["terms"]) if row["vocabulary"] == "topic" else [],
+            "hit_count": hits.get(str(row["id"]), 0),
+            "task_count": refs.get(str(row["id"]), 0),
         }
         for row in rows
     ]

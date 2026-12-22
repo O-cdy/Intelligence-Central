@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -30,6 +31,17 @@ def _decompress(body: bytes, encoding: str, limit: int) -> bytes:
     if len(out) > limit or not decompressor.eof:
         raise HttpFailure(f"response exceeds {limit} bytes after decompression")
     return out
+
+
+def host_bypasses_proxy(url: str) -> bool:
+    host = (urlsplit(str(url or "")).hostname or "").strip().lower()
+    if host == "localhost":
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return bool(address.is_private or address.is_loopback)
 
 
 def _remember(landed: list | None, response, fallback: str) -> None:
@@ -61,7 +73,12 @@ def exchange(
         raise HttpFailure(f"unsupported URL scheme: {url}")
     request = Request(url, data=data, method=method, headers=headers or {})
     if opener is None:
-        handlers = [ProxyHandler({"http": proxy, "https": proxy})] if proxy else []
+        if host_bypasses_proxy(url):
+            handlers = [ProxyHandler({})]
+        elif proxy:
+            handlers = [ProxyHandler({"http": proxy, "https": proxy})]
+        else:
+            handlers = []
         opener = urllib.request.build_opener(_SafeRedirect(), *handlers)
     try:
         with opener.open(request, timeout=timeout) as response:

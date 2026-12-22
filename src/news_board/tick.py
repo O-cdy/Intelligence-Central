@@ -15,9 +15,18 @@ from .overlay import (
     read_model_keys,
     task_rows,
 )
+from .platform_link import remember_route_note, resolve_targets
 from .poll import LockHeld, acquire_lock, execute, release_lock
 from .schedule import slot_for
 from .store import begin_fire, connect, finish_fire, has_fire, init_db
+
+
+def _tick_targets(root, config, overlay):
+    targets, note = resolve_targets(root, endpoint_targets(config, overlay, read_model_keys(root)))
+    remember_route_note(root, note)
+    if note:
+        print(note)
+    return targets, note
 
 
 def tick(
@@ -68,17 +77,19 @@ def tick(
             try:
                 begin_fire(conn, plan["id"], slot, now)
                 try:
+                    targets, note = _tick_targets(root, config, overlay)
                     execute(
                         config,
                         client=client,
                         environ=environ,
                         now=now,
-                        targets=endpoint_targets(config, overlay, read_model_keys(root)),
+                        targets=targets,
                         only_feed_ids=_only_feed_ids(plan),
                         task_id=plan["id"],
                         trigger="schedule",
                         progress=progress,
                         should_stop=should_stop,
+                        route_note=note,
                     )
                 except Exception as exc:
                     finish_fire(conn, plan["id"], slot, "failed", str(exc))

@@ -10,33 +10,43 @@ SPEC = (Path(__file__).parent / "support" / "board_crop_spec.js").read_text(enco
 
 
 def _script_block() -> str:
-    parts = TEMPLATE.split("<script>")
-    return parts[-1].rsplit("</script>", 1)[0]
+    marker = "const snapshot = JSON.parse"
+    start = TEMPLATE.index(marker)
+    begin = TEMPLATE.rfind("<script>", 0, start)
+    end = TEMPLATE.find("</script>", start)
+    return TEMPLATE[begin + len("<script>") : end]
 
 
 def test_template_registers_inline_components_and_dual_panes():
-    assert 'id="pane-tabs"' in TEMPLATE
-    assert 'id="tab-geo"' in TEMPLATE
-    assert 'id="tab-timeline"' in TEMPLATE
-    assert "全球分布" in TEMPLATE
-    assert "事件追踪" in TEMPLATE
+    assert "mountOhTopbar" in TEMPLATE
+    assert 'id="oh-topbar-host"' in TEMPLATE
+    assert "newsTopbarApi" in TEMPLATE
+    assert "setUpdatedAt" in TEMPLATE
+    assert "onRefresh" in TEMPLATE
+    assert "exportHref" in TEMPLATE
+    assert 'id="pane-tabs"' not in TEMPLATE
+    assert 'id="tab-geo"' not in TEMPLATE
+    assert 'id="tab-timeline"' not in TEMPLATE
+    assert "paneTimeline" not in TEMPLATE
+    assert "openInTimeline" not in TEMPLATE
     assert 'id="excluded-hint"' in TEMPLATE
-    assert "另有 {n} 条未纳入当前任务" in TEMPLATE
-    assert "改回「全部」后仍受时间、国家等其它筛选影响，看见的条数可能少于 {n}" in TEMPLATE
+    assert "另有 {n} 条未纳入当前项目" in TEMPLATE
+    assert "当前项目仍受时间、国家等其它筛选影响，看见的条数可能少于 {n}" in TEMPLATE
+    assert 'id="goal"' not in TEMPLATE
+    assert "data-goal-all" not in TEMPLATE
+    assert "projects: null" not in TEMPLATE
     assert 'GEO_DEFAULT_ORDER = ["glance", "map", "rank", "feed"]' in TEMPLATE
-    assert "news-board-cards-v2" in TEMPLATE
+    assert "news-board-cards-v2" not in TEMPLATE
     assert 'if (id === "glance") return;' in TEMPLATE
     assert 'registerComponent("filters"' in TEMPLATE
-    assert 'registerComponent("clusterGroup"' in TEMPLATE
-    cluster = TEMPLATE.split('registerComponent("clusterGroup"', 1)[1].split(");", 1)[0]
-    assert "enabled: false" in cluster
     assert "import(" not in TEMPLATE
     assert "还没打分" in TEMPLATE
     assert 'params.set("min", "any")' in TEMPLATE
-    assert 'parseGoalParam(params.get("goal"))' in TEMPLATE
+    assert "setActiveProject(params.get(\"goal\"))" in TEMPLATE
+    assert "oh_news_project_id" in TEMPLATE
     assert 'params.set("goal", "all")' not in TEMPLATE
-    assert 'tabs.hidden = view !== "news"' in TEMPLATE
-    assert 'state.view === "log"' in TEMPLATE
+    assert "drawLog" not in TEMPLATE
+    assert 'id="log-view"' not in TEMPLATE
     apply_layout = TEMPLATE.split("function applyLayout", 1)[1].split("function ", 1)[0]
     assert "readLayout()" in apply_layout
     assert "GEO_DEFAULTS" in apply_layout
@@ -106,43 +116,47 @@ def test_template_registers_inline_components_and_dual_panes():
     assert "safeColumnWidth" in TEMPLATE
     assert "wideDefault" in TEMPLATE
     assert "preserveAspectRatio=\"xMidYMid meet\"" in TEMPLATE
-    assert "filter-bar .layout-bar button" in TEMPLATE
-    assert "min-height:44px" in TEMPLATE
-    assert ", .layout-bar { display:none; }" not in TEMPLATE
+    assert "filter-bar .layout-bar button" not in TEMPLATE
     assert "layoutResizeTimer" in TEMPLATE
-    assert "editConfirmed" in TEMPLATE
     assert "useSavedPixels" in TEMPLATE
     assert "const useCompose = wideGeo;" in TEMPLATE
-    assert "is-combo.is-editing" in TEMPLATE
+    assert "is-combo.is-editing" not in TEMPLATE
     assert "readLayout() && window.matchMedia(\"(max-width: 900px)\").matches" not in TEMPLATE
     css_default = TEMPLATE.split(".board-grid.is-default", 1)[1].split("@media", 1)[0]
     assert "var(--h-map)" in css_default
     assert "1100px" not in css_default
     filters = TEMPLATE.split("function drawFilters", 1)[1].split("function ", 1)[0]
-    assert "timelineAllChecked(selected)" in filters
-    assert "timelineTaskChecked(selected, goal.id)" in filters
-    assert "goalFilterSummary(selected, goals)" in filters
-    assert 'id="layout-edit"' in TEMPLATE
-    assert "editLayout" in TEMPLATE
-    assert "doneEdit" in TEMPLATE
-    assert "syncLayoutEditChrome" in TEMPLATE
-    assert "layoutEditing" in TEMPLATE
+    assert 'id="goal"' not in filters
+    assert "data-goal-all" not in filters
+    assert "onProjectChange" in TEMPLATE
+    assert 'id="layout-edit"' not in TEMPLATE
+    assert "    width:32px; height:32px; padding:0; border:1px solid var(--line); border-radius:10px; background:transparent; cursor:pointer;" not in TEMPLATE
+    assert "    width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center;" not in TEMPLATE
+    style = TEMPLATE.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert style.count("{") == style.count("}")
+    assert "layout-bar" not in TEMPLATE
+    assert "open-timeline-row" not in TEMPLATE
+    assert 'updatedAt: stamp ? { text: stamp, title: stamp } : null' in TEMPLATE
+    assert "updatedAt: null" not in TEMPLATE
+    assert 'document.getElementById("settings").hidden' not in TEMPLATE
+    assert "editLayout" not in TEMPLATE
+    assert "doneEdit" not in TEMPLATE
+    assert "syncLayoutEditChrome" not in TEMPLATE
+    assert "layoutEditing" not in TEMPLATE
     assert "pageNumberTokens" in TEMPLATE
     assert "page-nums" in TEMPLATE
     assert "wideDefault) {" in TEMPLATE or "if (wideDefault) {" in TEMPLATE
-    reset = TEMPLATE.split('getElementById("layout-reset").onclick', 1)[1].split("};", 1)[0]
-    assert "layoutEditAvailable()" in reset
-    assert "layoutEditing = true" in reset
-    assert 'getElementById("layout-edit").onclick' in TEMPLATE
-    assert 'getElementById("layout-done").onclick' in TEMPLATE
-    assert "function requestTimeline" in TEMPLATE
-    assert "open-timeline-map" in TEMPLATE
+    assert 'getElementById("layout-reset").onclick' not in TEMPLATE
+    assert 'getElementById("layout-edit").onclick' not in TEMPLATE
+    assert 'getElementById("layout-done").onclick' not in TEMPLATE
+    assert "function requestTimeline" not in TEMPLATE
+    assert "open-timeline-map" not in TEMPLATE
     short_narrow = TEMPLATE.split("Short + narrow (CSS", 1)[1].split("</style>", 1)[0]
     assert "@media (max-height: 740px)" in short_narrow
     assert '#news-view[data-layout="narrow"] .filter-bar' in short_narrow
     assert "flex-wrap: nowrap" in short_narrow
     assert "flex-direction: row" in short_narrow
-    assert '#news-view[data-layout="narrow"] .filter-bar .layout-bar' in short_narrow
+    assert '#news-view[data-layout="narrow"] .filter-bar .layout-bar' not in short_narrow
     assert "min-height: 32px" in short_narrow
     assert ".board-card[data-card=\"feed\"] .card-head" in short_narrow
 
@@ -204,7 +218,7 @@ def test_client_crop_and_hash_helpers(tmp_path: Path):
     assert node, "node is required to check board hash helpers"
     script = _script_block()
     # selectedGoalIds through showExcludedHint live in one run of helpers
-    start = script.find("function selectedGoalIds")
+    start = script.find("const PROJECT_STORE")
     end = script.find("function readHash")
     helpers = script[start:end]
     read_hash = _extract_function(script, "readHash")
@@ -242,6 +256,11 @@ def test_client_crop_and_hash_helpers(tmp_path: Path):
     )
     prelude = '''
 const location = { hash: "", pathname: "/", search: "" };
+const localStorage = {
+  store: {},
+  getItem(key) { return Object.prototype.hasOwnProperty.call(this.store, key) ? this.store[key] : null; },
+  setItem(key, value) { this.store[key] = String(value); }
+};
 const history = {
   replaceState(_a, _b, url) {
     const text = String(url || "");
@@ -290,6 +309,7 @@ function goalLabel(goal) { return goal.name; }
         + _extract_function(script, "pageSizeChoices") + "\n"
         + _extract_function(script, "readPageSize") + "\n"
         + _extract_function(script, "listPageSize") + "\n"
+        + _extract_function(script, "applyChip") + "\n"
         + read_hash + "\n" + write_hash + "\n"
         + card_defaults + "\n" + layout_helpers + "\n" + SPEC,
         encoding="utf-8",
@@ -421,39 +441,40 @@ state.continent = "亚洲";
 tree = topicChoiceHtml();
 const dockAsia = tree.split('data-tag="dock"')[1].split("tree-row")[0];
 assert(dockAsia.includes(">1<"), "continent narrows the count");
-state.goals = ["harbor", "relay"];
-state.goal = "";
+state.goals = ["relay"];
+state.goal = "relay";
 state.continent = "";
 tree = topicChoiceHtml();
-assert(tree.includes("tree-group"), "several goals are grouped");
-assert(tree.includes("港口") && tree.includes("中继任务"), "group titles use the goal name");
-assert(tree.includes('data-tag="signal"') && tree.includes('data-tag="dock"'), "each group keeps its topics");
-assert(!tree.includes('data-tag="ai"'), "grouped trees still do not add outside topics");
+assert(!tree.includes("tree-group"), "one project is one tree");
+assert(tree.includes('data-tag="signal"'), "relay keeps its topics");
+assert(!tree.includes('data-tag="dock"'), "the other project stays out");
+assert(!tree.includes('data-tag="ai"'), "outside topics stay out");
 state.pane = "timeline";
 state.tags = ["dock"];
 state.country = "US";
-state.goals = ["harbor", "relay"];
+state.goals = ["harbor"];
+state.goal = "harbor";
 pruneTopicSelection();
-assert(JSON.stringify(state.tags) === '["dock"]', "timeline keeps topics until one task is chosen");
+assert(JSON.stringify(state.tags) === '["dock"]', "timeline keeps the current project topic");
 assert(state.country === "US", "country stays");
-assert(!topicChoiceHtml().includes("data-tag"), "timeline does not draw a multi-goal tree");
-assert(topicChoiceHtml().includes("先选择一个项目"), "timeline asks for one project");
+assert(topicChoiceHtml().includes('data-tag="dock"'), "timeline draws the current project tree");
+assert(!topicChoiceHtml().includes("先选择一个项目"), "timeline does not ask for a project");
 state.goals = ["relay"];
 state.goal = "relay";
 pruneTopicSelection();
 assert(JSON.stringify(state.tags) === "[]", "the other goal's topic is dropped");
 assert(state.country === "US", "country still stays");
-state.goals = [];
-state.goal = "";
+state.goals = ["harbor"];
+state.goal = "harbor";
 state.pane = "geo";
 state.tags = ["dock"];
 pruneTopicSelection();
-assert(JSON.stringify(state.tags) === '["dock"]', "all keeps a topic from an enabled project");
-assert(queueItems().some(item => item.id === 1), "all filters with the topic on that project's reading");
-const allTree = topicChoiceHtml();
-assert(allTree.includes("tree-group"), "all lists projects separately");
-assert(allTree.includes('data-tag="dock"') && allTree.includes('data-tag="signal"'), "all keeps each project's topics");
-assert(!allTree.includes("先选择一个项目"), "all does not ask for a project");
+assert(JSON.stringify(state.tags) === '["dock"]', "current project keeps its topic");
+assert(queueItems().some(item => item.id === 1), "current project filters with the topic on that reading");
+const currentTree = topicChoiceHtml();
+assert(!currentTree.includes("tree-group"), "current project is not grouped");
+assert(currentTree.includes('data-tag="dock"') && !currentTree.includes('data-tag="signal"'), "current project keeps only its topics");
+assert(!currentTree.includes("先选择一个项目"), "current project does not ask for a project");
 state.goals = ["harbor"];
 state.goal = "harbor";
 state.tags = ["dock"];
@@ -463,7 +484,7 @@ state.range = "month";
 state.pageSize = 20;
 state.pane = "geo";
 const chips = filterChipsHtml();
-assert(chips.includes('data-chip="goal"') && chips.includes('data-value="harbor"'), "goal chip");
+assert(!chips.includes('data-chip="goal"'), "current project is not a closable chip");
 assert(chips.includes('data-chip="topic"') && chips.includes('data-value="dock"'), "topic chip");
 assert(chips.includes('data-chip="country"') && chips.includes('data-chip="time"'), "place and time chips");
 assert(chips.includes('data-chip="clear"'), "clear chip");
@@ -471,7 +492,7 @@ applyChip("topic", "dock");
 assert(JSON.stringify(state.tags) === "[]", "removing a topic keeps the goal");
 assert(JSON.stringify(state.goals) === '["harbor"]', "goal remains");
 applyChip("clear");
-assert(JSON.stringify(state.goals) === "[]", "clear returns to all");
+assert(JSON.stringify(state.goals) === '["harbor"]', "clear keeps the current project");
 assert(state.range === "recent" && state.country === "" && state.continent === "", "clear resets place and time");
 assert(state.pageSize === 20 && state.pane === "geo", "clear keeps page size and tab");
 console.log("ok");

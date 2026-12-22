@@ -8,6 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .geo import lookup
+from .topics import topic_name_en
 
 KNOWN_ATTRIBUTE_KEYS = ("news_type", "province", "city", "district")
 
@@ -22,6 +23,16 @@ def in_default_range(published_date: str | None, today: str, recent_days: int) -
     start = date.fromisoformat(today) - timedelta(days=max(recent_days, 1) - 1)
     current = date.fromisoformat(published_date)
     return start <= current <= date.fromisoformat(today)
+
+
+def _snap_topic(topic: dict) -> dict | None:
+    if not isinstance(topic, dict) or not topic.get("id") or not topic.get("name"):
+        return None
+    row = {"id": str(topic["id"]), "name": str(topic["name"])}
+    name_en = str(topic.get("name_en") or "").strip() or topic_name_en(row["id"])
+    if name_en:
+        row["name_en"] = name_en
+    return row
 
 
 def _attributes(raw) -> dict:
@@ -108,9 +119,9 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
         "body_zh": (record.get("body_zh") or "") if translated else "",
         "attributes": _attributes(record.get("attributes")),
         "topics": [
-            {"id": str(topic["id"]), "name": str(topic["name"])}
+            row
             for topic in (record.get("topics") or [])
-            if isinstance(topic, dict) and topic.get("id") and topic.get("name")
+            if (row := _snap_topic(topic))
         ],
         "readings": {
             str(goal_id): {
@@ -124,9 +135,9 @@ def to_snapshot_item(record: dict, timezone: str) -> dict:
                 "topic_source": reading.get("topic_source") or "",
                 "error": reading.get("error") or "",
                 "topics": [
-                    {"id": str(topic["id"]), "name": str(topic["name"])}
+                    row
                     for topic in (reading.get("topics") or [])
-                    if isinstance(topic, dict) and topic.get("id") and topic.get("name")
+                    if (row := _snap_topic(topic))
                 ],
             }
             for goal_id, reading in (record.get("readings") or {}).items()
@@ -174,6 +185,7 @@ def build_snapshot(
         {
             "id": str(topic["id"]),
             "name": str(topic["name"]),
+            "name_en": str(topic.get("name_en") or "").strip() or topic_name_en(str(topic["id"])),
             "parent_id": str(topic.get("parent_id") or ""),
         }
         for topic in (topic_catalog or [])
@@ -234,25 +246,27 @@ def _world_map() -> str:
     return path.read_text(encoding="utf-8").replace("<", "\\u003c")
 
 
-_CHANGE_KINDS = {"更新", "优化", "公告", "下线"}
-
-
 def _changelog() -> str:
-    path = Path(__file__).resolve().parents[2] / "data" / "changelog.json"
-    if not path.is_file():
-        raise ValueError("changelog is missing")
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    releases = payload.get("releases") if isinstance(payload, dict) else None
-    if not isinstance(releases, list) or not releases:
-        raise ValueError("changelog is invalid")
-    for item in releases:
-        if not isinstance(item, dict) or item.get("kind") not in _CHANGE_KINDS:
-            raise ValueError("changelog is invalid")
-        if not item.get("date") or not item.get("time") or not item.get("title"):
-            raise ValueError("changelog is invalid")
-        if not isinstance(item.get("body"), list):
-            raise ValueError("changelog is invalid")
+    from .changelog import load_changelog
+
+    releases = load_changelog()
     return json.dumps(releases, ensure_ascii=False).replace("<", "\\u003c")
+
+
+def _product_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def _inline_shared(html: str) -> str:
+    vendor = _product_root() / "vendor" / "oh"
+    css_path = vendor / "oh-shared.css"
+    iife_path = vendor / "oh-shared.iife.js"
+    if "__OH_CSS__" not in html or "__OH_IIFE__" not in html:
+        raise ValueError("board template is missing shared UI placeholders")
+    if not css_path.is_file() or not iife_path.is_file():
+        raise FileNotFoundError("vendor/oh static assets are missing")
+    html = html.replace("__OH_CSS__", css_path.read_text(encoding="utf-8"))
+    return html.replace("__OH_IIFE__", iife_path.read_text(encoding="utf-8"))
 
 
 def render_html(snapshot: dict, template: str) -> str:
@@ -263,7 +277,8 @@ def render_html(snapshot: dict, template: str) -> str:
         raise ValueError("board template is missing __WORLD_MAP__")
     if "__CHANGELOG__" not in template:
         raise ValueError("board template is missing __CHANGELOG__")
-    html = template.replace("__BOARD_DATA__", payload)
+    html = _inline_shared(template)
+    html = html.replace("__BOARD_DATA__", payload)
     html = html.replace("__WORLD_MAP__", _world_map())
     return html.replace("__CHANGELOG__", _changelog())
 

@@ -1,8 +1,15 @@
 {
   "id": "news",
   "name": "Intelligence Central",
+  "names": {
+    "zh": "新闻中心",
+    "en": "Intelligence Central"
+  },
   "icon": "news",
   "enabled": true,
   "entry": "var/board.html",
-  "version": "2026-12-14T04:17:10Z"
+  "version": "2026-12-14T04:17:10Z",
+  "subtitle": "按项目看全球新闻",
+  "order": 1,
+  "admin_entry": "templates/admin.html"
 }

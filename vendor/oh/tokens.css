@@ -1,0 +1,201 @@
+/* OHarness design tokens — Scheme B light/dark/system. Zero-build CSS.
+   Canonical names use the --oh-* namespace. Legacy aliases remain for Phase 2. */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --oh-bg: #f4f7fb;
+  --oh-card: #ffffff;
+  --oh-ink: #1c2430;
+  --oh-muted: #6b7785;
+  --oh-line: #e2e8f0;
+  --oh-accent: #2563eb;
+  --oh-chip: #e8eef6;
+  --oh-input: #ffffff;
+  --oh-nav-on: #e7eef8;
+  --oh-nav-hover: #f3f6fb;
+  --oh-ok: #15803d;
+  --oh-ok-bg: #dcfce7;
+  --oh-warn: #b45309;
+  --oh-warn-bg: #fef3c7;
+  --oh-bad: #b91c1c;
+  --oh-bad-bg: #fee2e2;
+  --oh-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --oh-topbar-h: 48px;
+  --oh-subnav-h: 40px;
+  --oh-rail-collapsed-w: 56px;
+  --oh-rail-expanded-w: 220px;
+  --oh-topbar-pad-x: 16px;
+  --oh-canvas-pad-x: 16px;
+  --oh-canvas-pad-y: 12px;
+  --oh-canvas-gap: 12px;
+  --oh-board-max-w: none;
+  --oh-admin-max-w: 1440px;
+  --oh-space-1: 4px;
+  --oh-space-2: 8px;
+  --oh-space-3: 12px;
+  --oh-space-4: 16px;
+  --oh-z-sticky: 10;
+  --oh-z-dropdown: 30;
+  --oh-z-drawer: 60;
+  --oh-z-modal: 80;
+  --oh-z-toast: 90;
+  --oh-ctrl-h: 32px;
+  --oh-stroke: 1.7;
+  --oh-radius-sm: 8px;
+  --oh-radius-md: 10px;
+  --oh-radius-lg: 16px;
+  --oh-font: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --oh-text-brand: 14px;
+  --oh-text-brand-weight: 650;
+  --oh-text-sub: 12px;
+  --oh-text-body: 13px;
+  --oh-text-kpi: 22px;
+  --oh-kpi-divider: #d7dee8;
+  --oh-insight-warm: #b45309;
+  --oh-insight-warm-bg: #fff4e5;
+  --oh-thead-bg: #eef2f7;
+  --oh-status-ok: #15803d;
+  --oh-status-muted: #94a3b8;
+  --oh-seg-on: #e7eef8;
+  --oh-online: #16a34a;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --oh-bg: #0f141b;
+  --oh-card: #161d27;
+  --oh-ink: #e7eef6;
+  --oh-muted: #9aa8b8;
+  --oh-line: #243041;
+  --oh-accent: #7aa2ff;
+  --oh-chip: #243041;
+  --oh-input: #1b2531;
+  --oh-nav-on: #243348;
+  --oh-nav-hover: #1e2836;
+  --oh-ok: #4ade80;
+  --oh-ok-bg: #14532d;
+  --oh-warn: #fbbf24;
+  --oh-warn-bg: #78350f;
+  --oh-bad: #f87171;
+  --oh-bad-bg: #7f1d1d;
+  --oh-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --oh-kpi-divider: #2a3648;
+  --oh-insight-warm: #fbbf24;
+  --oh-insight-warm-bg: #3b2a12;
+  --oh-thead-bg: #1a2330;
+  --oh-status-ok: #4ade80;
+  --oh-status-muted: #64748b;
+  --oh-seg-on: #243348;
+  --oh-online: #4ade80;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] {
+    color-scheme: dark;
+    --oh-bg: #0f141b;
+    --oh-card: #161d27;
+    --oh-ink: #e7eef6;
+    --oh-muted: #9aa8b8;
+    --oh-line: #243041;
+    --oh-accent: #7aa2ff;
+    --oh-chip: #243041;
+    --oh-input: #1b2531;
+    --oh-nav-on: #243348;
+    --oh-nav-hover: #1e2836;
+    --oh-ok: #4ade80;
+    --oh-ok-bg: #14532d;
+    --oh-warn: #fbbf24;
+    --oh-warn-bg: #78350f;
+    --oh-bad: #f87171;
+    --oh-bad-bg: #7f1d1d;
+    --oh-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    --oh-kpi-divider: #2a3648;
+    --oh-insight-warm: #fbbf24;
+    --oh-insight-warm-bg: #3b2a12;
+    --oh-thead-bg: #1a2330;
+    --oh-status-ok: #4ade80;
+    --oh-status-muted: #64748b;
+    --oh-seg-on: #243348;
+    --oh-online: #4ade80;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  html[data-theme="system"] {
+    color-scheme: light;
+  }
+}
+
+:root,
+[data-theme="light"],
+[data-theme="dark"],
+html[data-theme="system"] {
+  --bg: var(--oh-bg);
+  --card: var(--oh-card);
+  --ink: var(--oh-ink);
+  --muted: var(--oh-muted);
+  --line: var(--oh-line);
+  --accent: var(--oh-accent);
+  --chip: var(--oh-chip);
+  --input: var(--oh-input);
+  --nav-on: var(--oh-nav-on);
+  --nav-hover: var(--oh-nav-hover);
+  --ok: var(--oh-ok);
+  --ok-bg: var(--oh-ok-bg);
+  --warn: var(--oh-warn);
+  --warn-bg: var(--oh-warn-bg);
+  --bad: var(--oh-bad);
+  --bad-bg: var(--oh-bad-bg);
+  --shadow: var(--oh-shadow);
+  --topbar-h: var(--oh-topbar-h);
+  --icon-btn: var(--oh-ctrl-h);
+  --stroke: var(--oh-stroke);
+  --radius-sm: var(--oh-radius-sm);
+  --radius-md: var(--oh-radius-md);
+  --radius-lg: var(--oh-radius-lg);
+  --font: var(--oh-font);
+  --kpi-divider: var(--oh-kpi-divider);
+  --insight-warm: var(--oh-insight-warm);
+  --insight-warm-bg: var(--oh-insight-warm-bg);
+  --thead-bg: var(--oh-thead-bg);
+  --status-ok: var(--oh-status-ok);
+  --status-muted: var(--oh-status-muted);
+  --seg-on: var(--oh-seg-on);
+  --online: var(--oh-online);
+}
+
+html,
+body {
+  background: var(--oh-bg);
+  color: var(--oh-ink);
+  font-family: var(--oh-font);
+}
+
+@media (max-width: 1023px) {
+  :root,
+  [data-theme="light"],
+  [data-theme="dark"],
+  html[data-theme="system"] {
+    --oh-topbar-pad-x: 12px;
+    --oh-canvas-pad-x: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  :root,
+  [data-theme="light"],
+  [data-theme="dark"],
+  html[data-theme="system"] {
+    --oh-topbar-pad-x: 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  :root,
+  [data-theme="light"],
+  [data-theme="dark"],
+  html[data-theme="system"] {
+    --oh-topbar-pad-x: 4px;
+  }
+}

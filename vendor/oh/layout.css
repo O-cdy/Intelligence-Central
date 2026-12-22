@@ -1,0 +1,38 @@
+/* Shared board / admin canvas primitives. Products mount classes; they do not redefine them. */
+
+.oh-board-canvas {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--oh-board-max-w, none);
+  margin-inline: 0;
+  padding: var(--oh-canvas-pad-y, 12px) var(--oh-canvas-pad-x, 16px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--oh-canvas-gap, 12px);
+}
+
+.oh-admin-canvas {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--oh-admin-max-w, 1440px);
+  margin-inline: 0;
+  padding: var(--oh-canvas-pad-y, 12px) var(--oh-canvas-pad-x, 16px);
+}
+
+.oh-admin-canvas.oh-admin-wide {
+  max-width: none;
+}
+
+.oh-full-bleed {
+  width: 100%;
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.oh-board-canvas.is-refreshing > :not(.oh-progress-bar),
+.oh-admin-canvas.is-refreshing > :not(.oh-progress-bar) {
+  opacity: 0.65;
+}

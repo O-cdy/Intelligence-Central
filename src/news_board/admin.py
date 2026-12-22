@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import threading
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -158,7 +159,7 @@ class AdminApp:
     ) -> None:
         self.root = root
         self.client = client or self._live_client()
-        self.page = (root / "templates" / "admin.html").read_text(encoding="utf-8")
+        self.page = self._read_page()
         self.runner = runner or Runner(self._worker)
         self.startup_dir = startup_dir
         config = load_config(root / "config.yaml")
@@ -207,6 +208,9 @@ class AdminApp:
 
         return send
 
+    def _read_page(self) -> str:
+        return (self.root / "templates" / "admin.html").read_text(encoding="utf-8")
+
     def _config(self):
         return load_config(self.root / "config.yaml")
 
@@ -242,7 +246,24 @@ class AdminApp:
             "runs": runs,
             "goals": goals,
             "indicators": indicators,
+            "platform": self.platform_status(),
+            "model_route_note": self.model_route_note(),
         }
+
+    def platform_status(self) -> dict:
+        from .platform_link import platform_status
+
+        return platform_status(self.root)
+
+    def platform_providers(self) -> dict:
+        from .platform_link import list_platform_providers
+
+        return list_platform_providers(self.root)
+
+    def model_route_note(self) -> str:
+        from .platform_link import read_route_note
+
+        return read_route_note(self.root)
 
     def _board_snapshot(self, config, task_ids: list[str]):
         conn = connect(config.database)
@@ -444,11 +465,8 @@ class AdminApp:
         return {"ok": True, "models": model_ids_from_body(body)}
 
     def reveal_model(self, payload: dict) -> dict:
-        endpoint_id = str(payload.get("id") or "")
-        own = read_model_keys(self.root).get(endpoint_id, "")
-        if not own:
-            raise OverlayError("密钥未配置")
-        return {"ok": True, "api_key": own}
+        del payload
+        raise OverlayError("密钥不再回显")
 
     def _guard_all_feeds(self, payload: dict, *, enabled: bool, feed_ids: list) -> None:
         if str(payload.get("id") or "") == "pv" and enabled and not feed_ids:
@@ -468,6 +486,20 @@ class AdminApp:
         config = apply_overlay(config, overlay)
         return connect(config.database)
 
+    def _save_binding(self, payload: dict) -> None:
+        from .platform_link import read_bindings, write_bindings
+
+        goal_id = str(payload.get("id") or "")
+        if not goal_id or "provider_id" not in payload:
+            return
+        rows = read_bindings(self.root)
+        provider_id = str(payload.get("provider_id") or "").strip()
+        if provider_id:
+            rows[goal_id] = {"provider_id": provider_id, "model": str(payload.get("score_model") or payload.get("model") or "")}
+        else:
+            rows.pop(goal_id, None)
+        write_bindings(self.root, rows)
+
     def save_goal(self, payload: dict) -> dict:
         self._guard_all_feeds(
             payload,
@@ -476,9 +508,12 @@ class AdminApp:
         )
         conn = self._goals_conn()
         try:
-            create_goal(conn, payload)
+            goal_id = create_goal(conn, payload)
         finally:
             conn.close()
+        bound = dict(payload)
+        bound["id"] = goal_id
+        self._save_binding(bound)
         return {"ok": True}
 
     def save_goal_edit(self, payload: dict) -> dict:
@@ -492,6 +527,7 @@ class AdminApp:
             update_goal(conn, payload)
         finally:
             conn.close()
+        self._save_binding(payload)
         return {"ok": True}
 
     def stop_goal(self, payload: dict) -> dict:
@@ -637,6 +673,33 @@ def request_allowed(host: str, origin: str, port: int) -> bool:
     return origin.strip().lower() in {f"http://{name}" for name in names}
 
 
+_STATIC_TYPES = {
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".html": "text/html; charset=utf-8",
+    ".svg": "image/svg+xml",
+}
+
+
+def _static_file(root: Path, path: str) -> tuple[bytes, str] | None:
+    prefixes = ("/web/admin/", "/vendor/oh/", "/vendor/oh-admin-kit/")
+    if not path.startswith(prefixes):
+        return None
+    relative = path.lstrip("/").replace("\\", "/")
+    if ".." in relative.split("/"):
+        return None
+    target = (root / relative).resolve()
+    allowed = [(root / "web" / "admin").resolve(), (root / "vendor" / "oh").resolve(), (root / "vendor" / "oh-admin-kit").resolve()]
+    if not any(target == folder or folder in target.parents for folder in allowed):
+        return None
+    if not target.is_file():
+        return None
+    content_type = _STATIC_TYPES.get(target.suffix.lower())
+    if not content_type:
+        return None
+    return target.read_bytes(), content_type
+
+
 def make_handler(app: AdminApp, port: int = PORT):
     class Handler(BaseHTTPRequestHandler):
         def _guard(self) -> bool:
@@ -650,11 +713,27 @@ def make_handler(app: AdminApp, port: int = PORT):
                 return
             path = self.path.split("?", 1)[0]
             if path == "/":
-                body = app.page.encode("utf-8")
+                body = app._read_page().encode("utf-8")
                 self._send(200, body, "text/html; charset=utf-8")
                 return
             if path == "/api/state":
                 self._json(app.state())
+                return
+            if path == "/api/changelog":
+                from .changelog import load_changelog
+
+                self._json({"ok": True, "entries": load_changelog(app.root)})
+                return
+            if path == "/api/platform/status":
+                self._json(app.platform_status())
+                return
+            if path == "/api/platform/providers":
+                self._json(app.platform_providers())
+                return
+            static = _static_file(app.root, path)
+            if static is not None:
+                body, content_type = static
+                self._send(200, body, content_type)
                 return
             self._json({"ok": False, "error": "找不到页面"}, 404)
 
@@ -668,6 +747,9 @@ def make_handler(app: AdminApp, port: int = PORT):
                 payload = json.loads(raw.decode("utf-8") or "{}")
             except json.JSONDecodeError:
                 self._json({"ok": False, "error": "请求不是 JSON"}, 400)
+                return
+            if path == "/api/models/reveal":
+                self._json({"ok": False, "error": "密钥不再回显"}, 410)
                 return
             routes = {
                 "/api/discover": lambda: app.discover(str(payload.get("url") or "")),
@@ -683,7 +765,6 @@ def make_handler(app: AdminApp, port: int = PORT):
                 "/api/models/enable": lambda: app.enable_model(payload),
                 "/api/models/delete": lambda: app.remove_model(payload),
                 "/api/models/move": lambda: app.move_model(payload),
-                "/api/models/reveal": lambda: app.reveal_model(payload),
                 "/api/models/list": lambda: app.list_models(payload),
                 "/api/tasks": lambda: app.save_task(payload),
                 "/api/tasks/update": lambda: app.save_task_edit(payload),
@@ -724,6 +805,7 @@ def make_handler(app: AdminApp, port: int = PORT):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             self.wfile.write(body)
 
@@ -794,20 +876,32 @@ def _run_manual(root: Path, task_id: str, *, progress=None, should_stop=None) ->
     except LockHeld as exc:
         raise OverlayError("上一次还在跑") from exc
     try:
+        targets, note = _manual_targets(root, config, overlay)
         execute(
             config,
             client=_http_client(config),
             environ=dict(os.environ),
             now=utc_now(),
-            targets=endpoint_targets(config, overlay, read_model_keys(root)),
+            targets=targets,
             only_feed_ids=only,
             task_id=task_id,
             trigger="manual",
             progress=progress,
             should_stop=should_stop,
+            route_note=note,
         )
     finally:
         release_lock(fd, config.lock)
+
+
+def _manual_targets(root: Path, config, overlay) -> tuple[list[dict], str]:
+    from .platform_link import remember_route_note, resolve_targets
+
+    targets, note = resolve_targets(root, endpoint_targets(config, overlay, read_model_keys(root)))
+    remember_route_note(root, note)
+    if note:
+        print(note)
+    return targets, note
 
 
 def _manual_scope(config, overlay, task_id: str) -> set[str] | None:
@@ -828,7 +922,15 @@ def _stop_for_exit(runner) -> None:
 
 
 def main(argv: list[str] | None = None, cwd: Path | None = None) -> int:
-    del argv
+    import argparse
+
+    parser = argparse.ArgumentParser(description="News admin console")
+    parser.add_argument("--port", type=int, default=PORT)
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if raw and raw[0] == "admin":
+        raw = raw[1:]
+    args = parser.parse_args(raw)
+    port = int(args.port)
     root = Path.cwd() if cwd is None else Path(cwd)
     try:
         load_config(root / "config.yaml")
@@ -837,11 +939,11 @@ def main(argv: list[str] | None = None, cwd: Path | None = None) -> int:
         print(exc)
         return 2
     try:
-        server = ThreadingHTTPServer((HOST, PORT), make_handler(app))
+        server = ThreadingHTTPServer((HOST, port), make_handler(app, port=port))
     except OSError as exc:
         print(f"控制台没有启动：{exc}")
         return 2
-    print(f"控制台已启动：http://{HOST}:{PORT}")
+    print(f"控制台已启动：http://{HOST}:{port}")
     _enable_login_launch(root)
     stop = threading.Event()
     scheduler = threading.Thread(

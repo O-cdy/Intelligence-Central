@@ -1,9 +1,10 @@
 import gzip
+import urllib.request
 from urllib.request import Request
 
 import pytest
 
-from news_board.http import HttpFailure, _SafeRedirect, exchange
+from news_board.http import HttpFailure, _SafeRedirect, exchange, host_bypasses_proxy
 
 
 class _FakeResponse:
@@ -96,3 +97,69 @@ def test_truncated_gzip_fails():
     opener = _FakeOpener(_FakeResponse(gzip.compress(b"hello")[:-4], {"Content-Encoding": "gzip"}))
     with pytest.raises(HttpFailure):
         exchange("GET", "https://example.com/a", timeout=1, opener=opener, max_bytes=1000)
+
+
+def test_private_hosts_bypass_proxy():
+    assert host_bypasses_proxy("http://192.168.1.120:8020/v1") is True
+    assert host_bypasses_proxy("http://127.0.0.1:8766/") is True
+    assert host_bypasses_proxy("http://localhost:8020/v1") is True
+    assert host_bypasses_proxy("https://agi-newapi.bluetti.com/v1") is False
+
+
+def test_private_exchange_uses_empty_proxy_handler(monkeypatch):
+    seen = []
+    real_build = urllib.request.build_opener
+
+    def wrapped(*handlers):
+        seen.append(handlers)
+        opener = real_build(*handlers)
+        opener.open = lambda request, timeout=None: _FakeResponse(b"ok")
+        return opener
+
+    monkeypatch.setattr(urllib.request, "build_opener", wrapped)
+    for url in ("http://192.168.1.120:8020/v1/models", "http://127.0.0.1:8020/v1/models"):
+        seen.clear()
+        status, body = exchange("GET", url, timeout=1)
+        assert status == 200
+        assert body == b"ok"
+        assert any(
+            isinstance(handler, urllib.request.ProxyHandler) and handler.proxies == {}
+            for handlers in seen
+            for handler in handlers
+        )
+
+
+def test_public_exchange_keeps_explicit_or_default_proxy(monkeypatch):
+    seen = []
+    real_build = urllib.request.build_opener
+
+    def wrapped(*handlers):
+        seen.append(handlers)
+        opener = real_build(*handlers)
+        opener.open = lambda request, timeout=None: _FakeResponse(b"ok")
+        return opener
+
+    monkeypatch.setattr(urllib.request, "build_opener", wrapped)
+    status, body = exchange("GET", "https://example.com/a", timeout=1, proxy="http://127.0.0.1:9")
+    assert status == 200
+    assert body == b"ok"
+    proxies = [
+        handler.proxies
+        for handlers in seen
+        for handler in handlers
+        if isinstance(handler, urllib.request.ProxyHandler)
+    ]
+    assert proxies
+    assert proxies[0] != {}
+
+    seen.clear()
+    status, body = exchange("GET", "https://example.com/a", timeout=1)
+    assert status == 200
+    assert body == b"ok"
+    empty = [
+        handler
+        for handlers in seen
+        for handler in handlers
+        if isinstance(handler, urllib.request.ProxyHandler) and handler.proxies == {}
+    ]
+    assert empty == []

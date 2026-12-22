@@ -33,12 +33,29 @@ from .overlay import (
     load_overlay,
     read_model_keys,
 )
+from .platform_link import resolve_targets
 from .screen import is_section_page
 from .sources import UnknownSource, get_source
 from .topics import text_hits
 
 EXIT_OK = 0
 EXIT_ERROR = 2
+
+
+def model_request(target: dict, payload: dict) -> tuple[str, dict, bytes]:
+    body = dict(payload)
+    if target.get("via") == "platform":
+        body["provider_id"] = target.get("provider_id") or target.get("id")
+        body["product_id"] = "news"
+        body["model"] = target.get("model") or body.get("model")
+        url = str(target["base_url"]).rstrip("/") + "/api/v1/ai/chat/completions"
+    else:
+        url = str(target["base_url"]).rstrip("/") + "/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {target['api_key']}",
+        "Content-Type": "application/json",
+    }
+    return url, headers, json.dumps(body).encode()
 
 
 class LockHeld(Exception):
@@ -343,18 +360,14 @@ def _prefilter_verdicts(config, client, ready, title: str, goals: list[dict], le
         float(target.get("temperature", config.temperature)),
         int(target.get("max_tokens", config.max_tokens)),
     )
-    endpoint = str(target["base_url"]).rstrip("/") + "/chat/completions"
-    headers = {
-        "Authorization": f"Bearer {target['api_key']}",
-        "Content-Type": "application/json",
-    }
+    endpoint, headers, data = model_request(target, payload)
     try:
         status, body = client(
             "POST",
             endpoint,
             timeout=int(target.get("timeout_seconds", config.model_timeout_seconds)),
             headers=headers,
-            data=json.dumps(payload).encode(),
+            data=data,
         )
     except http.HttpFailure:
         return None
@@ -587,11 +600,6 @@ def _ask_model(config, prompt, title, content, client, targets, parse, ledger=No
     budget = None if ledger is None else ledger.budget
     for target in targets:
         model = target["model"]
-        endpoint = str(target["base_url"]).rstrip("/") + "/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {target['api_key']}",
-            "Content-Type": "application/json",
-        }
         attempts = int(target.get("retry_limit", config.retry_limit)) + 1
         temperature = float(target.get("temperature", config.temperature))
         max_tokens = int(target.get("max_tokens", config.max_tokens))
@@ -612,7 +620,7 @@ def _ask_model(config, prompt, title, content, client, targets, parse, ledger=No
                     call, {"status": "failed", "error": last_error, "attributes": {}}
                 )
             payload = analyze.build_payload(model, messages, temperature, max_tokens)
-            data = json.dumps(payload).encode()
+            endpoint, headers, data = model_request(target, payload)
             _remember_hash(call, {"prompt_hash": prompt_digest, "model_spec_hash": spec_digest})
             if budget is not None:
                 budget.consume(1)
@@ -707,16 +715,14 @@ def _mend_wording(config, client, ready, parsed: dict, ledger) -> dict:
         float(target.get("temperature", config.temperature)),
         int(target.get("max_tokens", config.max_tokens)),
     )
+    endpoint, headers, data = model_request(target, payload)
     try:
         status, body = client(
             "POST",
-            str(target["base_url"]).rstrip("/") + "/chat/completions",
+            endpoint,
             timeout=int(target.get("timeout_seconds", config.model_timeout_seconds)),
-            headers={
-                "Authorization": f"Bearer {target['api_key']}",
-                "Content-Type": "application/json",
-            },
-            data=json.dumps(payload).encode(),
+            headers=headers,
+            data=data,
         )
     except http.HttpFailure:
         return parsed
@@ -886,15 +892,13 @@ def _call_spec(config, call: _Call) -> dict:
     timeout = int(target.get("timeout_seconds", config.model_timeout_seconds))
     max_tokens = int(target.get("max_tokens", config.max_tokens))
     temperature = float(target.get("temperature", config.temperature))
+    endpoint, headers, data = model_request(
+        target, analyze.build_payload(model, messages, temperature, max_tokens)
+    )
     return {
-        "endpoint": str(target["base_url"]).rstrip("/") + "/chat/completions",
-        "headers": {
-            "Authorization": f"Bearer {target['api_key']}",
-            "Content-Type": "application/json",
-        },
-        "data": json.dumps(
-            analyze.build_payload(model, messages, temperature, max_tokens)
-        ).encode(),
+        "endpoint": endpoint,
+        "headers": headers,
+        "data": data,
         "timeout": timeout,
         "attempts": int(target.get("retry_limit", config.retry_limit)) + 1,
         "model": model,
@@ -2016,6 +2020,7 @@ def execute(
     progress=None,
     should_stop=None,
     skip_ingest: bool = False,
+    route_note: str = "",
 ) -> int:
     template_path = config.prompt_path.parent.parent / "templates" / "board.html"
     if not config.prompt_path.is_file():
@@ -2036,6 +2041,7 @@ def execute(
     conn = store.connect(config.database)
     try:
         store.init_db(conn)
+        store.interrupt_stale_runs(conn, now, lock_held=True)
         topic_rows = store.active_topics(conn)
         goals = store.list_goals(conn)
         store.sync_feeds(
@@ -2053,6 +2059,12 @@ def execute(
             ],
         )
         run_id = store.start_run(conn, now, task_id=task_id, trigger=trigger)
+        if route_note:
+            conn.execute(
+                "INSERT OR IGNORE INTO feeds(id, name, url, enabled) VALUES ('model', '模型', '', 0)"
+            )
+            conn.commit()
+            store.record_feed(conn, run_id, "model", "skipped", route_note, 0, "platform")
         failed = []
         paused = False
         fresh_bodies: set[int] = set()
@@ -2295,7 +2307,7 @@ def main(
         return EXIT_ERROR
     try:
         settings = dict(os.environ if environ is None else environ)
-        targets = endpoint_targets(config, overlay, read_model_keys(root))
+        targets, note = resolve_targets(root, endpoint_targets(config, overlay, read_model_keys(root)))
         client = _client(config)
         if args == ["poll", "drain"]:
             return _drain(config, client, settings, targets)
@@ -2307,6 +2319,7 @@ def main(
             targets=targets,
             task_id="",
             trigger="manual",
+            route_note=note,
         )
     except Exception as exc:
         print(exc, file=sys.stderr)

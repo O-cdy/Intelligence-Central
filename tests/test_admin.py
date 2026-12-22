@@ -155,13 +155,16 @@ def test_settings_payload_never_contains_the_key(tmp_path: Path, monkeypatch):
     assert by_model["model-a"]["temperature"] == 0.2
     assert by_model["model-b"]["retry_limit"] == 0
     assert "default" not in {item["id"] for item in targets}
-    shown = app.reveal_model({"id": by_name["甲"]["id"]})
-    assert shown["api_key"] == "key-a-secret"
-    other = app.reveal_model({"id": by_name["乙"]["id"]})
-    assert other["api_key"] == "key-b-secret"
+    with pytest.raises(OverlayError, match="密钥不再回显"):
+        app.reveal_model({"id": by_name["甲"]["id"]})
+    with pytest.raises(OverlayError, match="密钥不再回显"):
+        app.reveal_model({"id": by_name["乙"]["id"]})
     monkeypatch.setenv("NEWSBOARD_NEWAPI_API_KEY", "env-key-for-test")
-    assert "env-key-for-test" not in json.dumps(app.state(), ensure_ascii=False)
-    with pytest.raises(OverlayError):
+    blob = json.dumps(app.state(), ensure_ascii=False)
+    assert "key-a-secret" not in blob
+    assert "key-b-secret" not in blob
+    assert "env-key-for-test" not in blob
+    with pytest.raises(OverlayError, match="密钥不再回显"):
         app.reveal_model({"id": "default"})
 
 
@@ -456,16 +459,24 @@ def test_state_does_not_reinitialize_the_database(tmp_path: Path, monkeypatch):
     assert app.state()["ok"] is True
 
 
+def _admin_sources() -> str:
+    parts = [(ROOT / "templates" / "admin.html").read_text(encoding="utf-8")]
+    folder = ROOT / "web" / "admin"
+    for path in sorted(folder.glob("*.js")):
+        parts.append(path.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
 def test_admin_page_edits_both_goal_names():
-    page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
-    assert 'id="goal-name-en"' in page
-    assert "name_en:" in page
+    text = _admin_sources()
+    assert "goal-name-en" in text
+    assert "name_en" in text
 
 
 def test_admin_page_confirms_before_saving_an_empty_feed_list():
-    page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
-    assert "confirm_all_feeds" in page
-    assert "allFeedsWarning" in page
+    text = _admin_sources()
+    assert "confirm_all_feeds" in text
+    assert "源名单为空" in text
 
 
 def test_due_slot_stays_blank_until_the_clock_reaches_it():
@@ -491,30 +502,34 @@ def test_state_reports_login_launch_support(tmp_path: Path, monkeypatch):
 
 def test_admin_page_hides_login_launch_when_unsupported():
     page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
-    assert "login_launch_supported" in page
+    script = (ROOT / "web" / "admin" / "tasks.js").read_text(encoding="utf-8")
     assert "launch-unsupported" in page
+    assert "login_launch_supported" in script
 
 
 def test_request_allowed_checks_host_and_origin():
-    assert request_allowed("127.0.0.1:8766", "", 8766)
-    assert request_allowed("localhost:8766", "http://127.0.0.1:8766", 8766)
-    assert request_allowed("127.0.0.1:8766", "http://localhost:8766", 8766)
-    assert not request_allowed("evil.com:8766", "", 8766)
-    assert not request_allowed("127.0.0.1:9999", "", 8766)
-    assert not request_allowed("", "", 8766)
-    assert not request_allowed("127.0.0.1:8766", "http://evil.com", 8766)
-    assert not request_allowed("127.0.0.1:8766", "null", 8766)
+    port = 19001
+    assert request_allowed(f"127.0.0.1:{port}", "", port)
+    assert request_allowed(f"localhost:{port}", f"http://127.0.0.1:{port}", port)
+    assert request_allowed(f"127.0.0.1:{port}", f"http://localhost:{port}", port)
+    assert not request_allowed(f"evil.com:{port}", "", port)
+    assert not request_allowed("127.0.0.1:9999", "", port)
+    assert not request_allowed("", "", port)
+    assert not request_allowed(f"127.0.0.1:{port}", "http://evil.com", port)
+    assert not request_allowed(f"127.0.0.1:{port}", "null", port)
 
 
 def test_console_rejects_foreign_host_and_origin(tmp_path: Path):
     root = _console_root(tmp_path)
     app = AdminApp(root, client=_offline_client, startup_dir=tmp_path / "startup")
-    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, port=8766))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, port=0))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
+    port = server.server_address[1]
+    server.RequestHandlerClass = make_handler(app, port=port)
 
     def fetch(host: str, origin: str | None = None, method: str = "GET", path: str = "/api/state"):
-        conn = HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn = HTTPConnection("127.0.0.1", port, timeout=5)
         conn.putrequest(method, path, skip_host=True)
         conn.putheader("Host", host)
         if origin is not None:
@@ -526,15 +541,15 @@ def test_console_rejects_foreign_host_and_origin(tmp_path: Path):
         return status, body
 
     try:
-        assert fetch("evil.com:8766")[0] == 403
-        assert fetch("127.0.0.1:8766", origin="http://evil.com")[0] == 403
-        assert fetch("127.0.0.1:8766", origin="null")[0] == 403
-        status, body = fetch("127.0.0.1:8766")
+        assert fetch(f"evil.com:{port}")[0] == 403
+        assert fetch(f"127.0.0.1:{port}", origin="http://evil.com")[0] == 403
+        assert fetch(f"127.0.0.1:{port}", origin="null")[0] == 403
+        status, body = fetch(f"127.0.0.1:{port}")
         assert status == 200
         assert json.loads(body)["ok"] is True
-        status, body = fetch("localhost:8766", origin="http://127.0.0.1:8766")
+        status, body = fetch(f"localhost:{port}", origin=f"http://127.0.0.1:{port}")
         assert status == 200
-        foreign = fetch("127.0.0.1:8766", origin="http://evil.com", method="POST", path="/api/x")
+        foreign = fetch(f"127.0.0.1:{port}", origin="http://evil.com", method="POST", path="/api/x")
         assert foreign[0] == 403
     finally:
         server.shutdown()
@@ -548,9 +563,11 @@ def test_browser_probe_is_quiet(capsys, tmp_path: Path):
     assert not browser_probe("/api/state")
     root = _console_root(tmp_path)
     app = AdminApp(root, client=_offline_client, startup_dir=tmp_path / "startup")
-    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, port=8766))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, port=0))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
+    port = server.server_address[1]
+    server.RequestHandlerClass = make_handler(app, port=port)
     board = ThreadingHTTPServer(("127.0.0.1", 0), make_board_handler(tmp_path))
     board_thread = threading.Thread(target=board.serve_forever, daemon=True)
     board_thread.start()
@@ -570,7 +587,7 @@ def test_browser_probe_is_quiet(capsys, tmp_path: Path):
         return status
 
     try:
-        assert fetch(server.server_address[1], "/json/version", "127.0.0.1:8766") == 404
+        assert fetch(port, "/json/version", f"127.0.0.1:{port}") == 404
         assert fetch(board.server_address[1], "/json/version") == 404
         captured = capsys.readouterr()
         assert "json/version" not in captured.out
@@ -624,51 +641,224 @@ def test_exit_helper_is_quiet_when_idle(tmp_path: Path):
 
 def test_admin_page_has_poll_button_and_no_external_script():
     page = (ROOT / "templates" / "admin.html").read_text(encoding="utf-8")
+    sources = _admin_sources()
     assert "立即抓取" in page
     assert "新建" in page
-    assert "测试连接" in page
-    assert "获取可用模型" in page
-    assert "超时秒数" in page
+    assert "测试连接" in sources
     assert "保存参数" not in page
     assert "添加订阅" not in page
     assert "共用密钥" not in page
     assert "尝试顺序" not in page
-    assert "确认删除" in page
-    assert "确认停用" in page
-    assert "重新启用" in page
+    assert "确认删除" in sources
     assert 'id="save-new"' not in page
-    assert "src=" not in page
+    assert 'src="/web/admin/app.js"' in page
+    assert "reveal" not in sources
     assert "每日轮询" in page
     assert "登录后自动运行" in page
     assert "每个工作日" in page
-    assert 'id="task-dialog"' in page
     assert "定时任务" in page
     assert "目标任务" in page
     assert "指标" in page
-    assert 'id="goal-dialog"' in page
-    assert 'id="indicator-dialog"' in page
-    assert 'id="nav"' in page
+    assert 'id="admin-tabs"' in page
+    assert 'id="nav"' not in page
     assert "概览" in page
-    assert "提示词" in page
     assert 'data-view="prompts"' not in page
     assert 'data-panel="prompts"' not in page
     assert "保存提示词" not in page
-    assert "factoryPrompts.score" in page
-    assert "命中词自己填写" in page
-    assert "每个目标任务用自己的模型和提示词" not in page
-    assert "订阅源和指标" in page
-    assert "全球" in page
-    assert "失败就换下一个" in page
-    assert 'multiple size="6"' not in page
-    header, overview = page.split('data-panel="overview"', 1)
+    assert "factory_prompts" in sources
+    assert "命中词自己填写" in sources
+    assert "订阅源和指标" in sources
+    assert "失败就换下一个" in sources
+    header, rest = page.split('data-panel="overview"', 1)
+    overview = rest.split('data-panel="tasks"', 1)[0]
     assert "立即抓取" not in header
     assert 'id="poll"' in overview
-    assert "本轮抓取" in overview
+    assert "登录后自动运行" not in overview
     assert "暂停" in page
-    assert 'id="nav-collapse"' in page
-    assert 'class="nav-icon"' in page
-    assert "icon-collapse" in page
-    assert "已不在订阅源里" in page
+    assert 'id="nav-collapse"' not in page
+    assert "#9f3d2b" not in page
+    assert "#1c1916" not in page
+    assert 'id="feeds-list"' in page
     text = translation_instruction("译", "要点")
     assert "{title}" in text and "{content}" in text
     assert "不要判断国家" in text
+
+
+def test_reveal_route_is_gone_and_state_has_no_secret(tmp_path: Path):
+    root = _console_root(tmp_path)
+    write_model_key(root, "one", "hidden-secret")
+    app = AdminApp(root, client=_offline_client, startup_dir=tmp_path / "startup")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, port=0))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = server.server_address[1]
+    server.RequestHandlerClass = make_handler(app, port=port)
+    try:
+        conn = HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request(
+            "POST",
+            "/api/models/reveal",
+            body=json.dumps({"id": "one"}),
+            headers={"Host": f"127.0.0.1:{port}", "Content-Type": "application/json"},
+        )
+        response = conn.getresponse()
+        body = json.loads(response.read().decode("utf-8"))
+        conn.close()
+        assert response.status == 410
+        assert "hidden-secret" not in json.dumps(body)
+        conn = HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("GET", "/api/state", headers={"Host": f"127.0.0.1:{port}"})
+        state = json.loads(conn.getresponse().read().decode("utf-8"))
+        conn.close()
+        assert "hidden-secret" not in json.dumps(state)
+        conn = HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("GET", "/../config.yaml", headers={"Host": f"127.0.0.1:{port}"})
+        assert conn.getresponse().status == 404
+        conn.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_platform_models_come_from_control_plane(tmp_path: Path, monkeypatch):
+    root = _console_root(tmp_path)
+    app = AdminApp(root, client=_offline_client, startup_dir=tmp_path / "startup")
+    monkeypatch.setattr(
+        "news_board.platform_link.platform_status",
+        lambda news_root: {"ok": True, "online": True, "detail": ""},
+    )
+    monkeypatch.setattr(
+        "news_board.platform_link.list_platform_providers",
+        lambda news_root: {
+            "ok": True,
+            "online": True,
+            "items": [
+                {
+                    "id": "prov-1",
+                    "name": "底座模型",
+                    "models": ["alpha", "beta"],
+                    "default_model": "alpha",
+                    "has_key": True,
+                    "key_tail": "••••tail",
+                }
+            ],
+            "detail": "",
+        },
+    )
+    listed = app.platform_providers()
+    assert listed["items"][0]["models"] == ["alpha", "beta"]
+    assert "api_key" not in listed["items"][0]
+
+
+def test_offline_poll_keeps_readonly_local_keys(tmp_path: Path, monkeypatch):
+    root = _console_root(tmp_path)
+    key_file = root / "var" / "model-keys.json"
+    key_file.parent.mkdir(parents=True, exist_ok=True)
+    key_file.write_text('{"one": "local-secret"}\n', encoding="utf-8")
+    before = key_file.read_text(encoding="utf-8")
+    monkeypatch.setattr(
+        "news_board.platform_link.platform_status",
+        lambda news_root: {"ok": False, "online": False, "detail": "底座控制面未启动"},
+    )
+    from news_board.platform_link import resolve_targets
+
+    targets, note = resolve_targets(root, [{"id": "one", "model": "m", "api_key": "local-secret"}])
+    assert note == ""
+    assert targets[0]["api_key"] == "local-secret"
+    assert key_file.read_text(encoding="utf-8") == before
+
+
+def test_bound_provider_without_fallback_writes_skip_note(tmp_path: Path, monkeypatch):
+    root = _console_root(tmp_path)
+    (root / "templates").mkdir(exist_ok=True)
+    shutil.copy(ROOT / "templates" / "board.html", root / "templates" / "board.html")
+    for name in ("translate.md", "brief.md", "score.md"):
+        shutil.copy(ROOT / "prompts" / name, root / "prompts" / name)
+    from news_board.platform_link import OFFLINE_SKIP, write_bindings
+    from news_board.poll import execute
+    from news_board.store import connect, list_recent_runs
+
+    write_bindings(root, {"goal-1": {"provider_id": "prov-1", "model": "alpha"}})
+    monkeypatch.setattr(
+        "news_board.platform_link.platform_status",
+        lambda news_root: {"ok": False, "online": False, "detail": "底座控制面未启动"},
+    )
+    from news_board.platform_link import resolve_targets
+
+    targets, note = resolve_targets(root, [])
+    assert note == OFFLINE_SKIP
+    config = load_config(root / "config.yaml")
+    execute(
+        config,
+        client=_offline_client,
+        environ={},
+        now="2026-12-21T00:00:00Z",
+        targets=targets,
+        only_feed_ids=set(),
+        trigger="manual",
+        route_note=note,
+    )
+    conn = connect(config.database)
+    try:
+        runs = list_recent_runs(conn, limit=1)
+    finally:
+        conn.close()
+    blob = json.dumps(runs, ensure_ascii=False)
+    assert OFFLINE_SKIP in blob
+
+
+def test_admin_static_assets_send_no_cache(tmp_path: Path):
+    root = _console_root(tmp_path)
+    (root / "web" / "admin").mkdir(parents=True)
+    (root / "web" / "admin" / "app.js").write_text("export {}\n", encoding="utf-8")
+    app = AdminApp(root, client=_offline_client, startup_dir=tmp_path / "startup")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, port=0))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = server.server_address[1]
+    server.RequestHandlerClass = make_handler(app, port=port)
+    try:
+        conn = HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("GET", "/web/admin/app.js", headers={"Host": f"127.0.0.1:{port}"})
+        response = conn.getresponse()
+        response.read()
+        conn.close()
+        assert response.status == 200
+        assert response.getheader("Cache-Control") == "no-cache"
+        conn = HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("GET", "/", headers={"Host": f"127.0.0.1:{port}"})
+        page = conn.getresponse()
+        page.read()
+        conn.close()
+        assert page.getheader("Cache-Control") == "no-cache"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_board_static_assets_send_no_cache(tmp_path: Path):
+    (tmp_path / "board.html").write_text("<html></html>", encoding="utf-8")
+    (tmp_path / "app.js").write_text("export {}\n", encoding="utf-8")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_board_handler(tmp_path))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        conn = HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn.request("GET", "/board.html")
+        page = conn.getresponse()
+        page.read()
+        conn.close()
+        assert page.status == 200
+        assert page.getheader("Cache-Control") == "no-cache"
+        conn = HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn.request("GET", "/app.js")
+        script = conn.getresponse()
+        script.read()
+        conn.close()
+        assert script.getheader("Cache-Control") == "no-cache"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)

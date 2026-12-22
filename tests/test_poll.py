@@ -141,7 +141,7 @@ def test_failed_feed_still_writes_the_board(tmp_path: Path):
     assert snapshot["items"][0]["topics"] == []
     assert snapshot["items"][0]["score"] is None
     assert snapshot["items"][0]["readings"]["default"]["topics"] == [
-        {"id": "outage", "name": "停电"}
+        {"id": "outage", "name": "停电", "name_en": "Outage"}
     ]
     assert "风暴造成停电" in (tmp_path / "board.html").read_text(encoding="utf-8")
     assert net.gets.count(FEED_A) == 1
@@ -759,7 +759,7 @@ def test_model_off_writes_rule_tags_without_calling_the_model(tmp_path: Path):
     assert reading["status"] == "rule"
     assert reading["topic_source"] == "rule"
     assert reading["score"] is None
-    assert reading["topics"] == [{"id": "outage", "name": "停电"}]
+    assert reading["topics"] == [{"id": "outage", "name": "停电", "name_en": "Outage"}]
     assert "未读完" not in json.dumps(item, ensure_ascii=False)
 
 

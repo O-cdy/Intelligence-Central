@@ -9,6 +9,10 @@ if command == "admin":
     raise SystemExit(admin_main())
 if command == "serve":
     raise SystemExit(serve_main())
+if command == "render":
+    from .render_offline import main as render_main
+
+    raise SystemExit(render_main(sys.argv[2:]))
 if command == "push":
     from .push import main as push_main
 
