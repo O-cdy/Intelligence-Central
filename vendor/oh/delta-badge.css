@@ -1,0 +1,22 @@
+.oh-delta-badge {
+  display: inline-block;
+  min-width: 44px;
+  color: var(--oh-delta-flat);
+  font-size: var(--oh-text-meta, 12px);
+  font-weight: var(--oh-text-meta-weight, 500);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.oh-delta-badge.is-up {
+  color: var(--oh-delta-up);
+}
+
+.oh-delta-badge.is-down-alert {
+  color: var(--oh-delta-down-alert);
+}
+
+.oh-delta-badge.is-down-muted,
+.oh-delta-badge.is-flat {
+  color: var(--oh-delta-down-muted);
+}

@@ -1,5 +1,6 @@
 import { confirmDialog } from "/vendor/oh-admin-kit/confirm-dialog.js";
 import { openSideDrawer, closeSideDrawer } from "/vendor/oh-admin-kit/side-drawer.js";
+import "/vendor/oh/pagination-bar.js";
 import { renderPagination } from "/vendor/oh-admin-kit/pagination.js";
 import { showToast } from "/vendor/oh-admin-kit/toast.js";
 import { el } from "/vendor/oh-admin-kit/dom.js";

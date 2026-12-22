@@ -29,7 +29,11 @@ def test_template_registers_inline_components_and_dual_panes():
     assert 'id="tab-timeline"' not in TEMPLATE
     assert "paneTimeline" not in TEMPLATE
     assert "openInTimeline" not in TEMPLATE
-    assert 'id="excluded-hint"' in TEMPLATE
+    assert 'id="count-tip"' in TEMPLATE
+    assert 'id="topic-tip"' in TEMPLATE
+    assert "paintTopicTop" in TEMPLATE
+    assert "kpi-topic-name" in TEMPLATE
+    assert "kpi-topic-share" in TEMPLATE
     assert "另有 {n} 条未纳入当前项目" in TEMPLATE
     assert "当前项目仍受时间、国家等其它筛选影响，看见的条数可能少于 {n}" in TEMPLATE
     assert 'id="goal"' not in TEMPLATE
@@ -72,8 +76,9 @@ def test_template_registers_inline_components_and_dual_panes():
     assert "rgba(37, 99, 235, 0.12)" in TEMPLATE
     assert "rgba(150, 180, 200, 0.16)" not in TEMPLATE
     assert "kpi-row" in TEMPLATE
-    assert "text-wrap:balance" in TEMPLATE
-    assert "grid-template-columns:20px max-content minmax(16px, 1fr) auto" in TEMPLATE
+    assert "white-space:nowrap" in TEMPLATE
+    assert "text-overflow:ellipsis" in TEMPLATE
+    assert "grid-template-columns:20px max-content minmax(16px, 1fr) auto 44px" in TEMPLATE
     assert "sourceOverview" in TEMPLATE
     assert "regionNewsMap" in TEMPLATE
     assert "geoContext" in TEMPLATE
@@ -644,13 +649,14 @@ def test_display_layer_and_previous_window(tmp_path: Path):
         "topicShares",
         "dailyCounts",
         "cumulativeCountries",
+        "sharedDelta",
         "periodDelta",
     ]
     body = "\n".join(_extract_function(script, name) for name in names)
     assert 'goal === "pv"' not in body
     prelude = r'''
 function tagLabel(tag) { return tag.name || tag.id; }
-function t(key) { return { deltaNew: "新增", deltaFlat: "持平" }[key] || key; }
+function t(key) { return { deltaNew: "—", deltaFlat: "—" }[key] || key; }
 function unresolved(item) { return !item.country_code || item.country_code === "UN"; }
 const WORLD = [{ code: "US" }, { code: "CN" }];
 const snapshot = {
@@ -703,7 +709,7 @@ const all = previousWindow();
 assert(!all.complete, "all has no comparable previous window");
 assert(periodDelta(10, 0, false).text === "", "incomplete previous hides the percent");
 const added = periodDelta(4, 0, true);
-assert(added.text === "新增" || added.text === "New", "zero previous is new, not infinity");
+assert(added.text === "—", "zero previous is an em dash, not a made-up jump");
 const trend = dailyCounts([{ published_date: "2026-12-06" }, { published_date: "" }], "2026-12-06", "2026-12-08");
 assert(JSON.stringify(trend) === "[1,0,0]", "undated stays out of the trend and empty days remain");
 const curve = cumulativeCountries([

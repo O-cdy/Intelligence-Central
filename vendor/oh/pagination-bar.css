@@ -1,0 +1,77 @@
+.oh-pagination-bar,
+.oh-pagination-bar .oh-pager-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.oh-pagination-bar[hidden] {
+  display: none !important;
+}
+
+.oh-pager-left,
+.oh-pager-right,
+.oh-pager-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.oh-pager-right {
+  margin-left: auto;
+}
+
+.oh-pagination-bar select,
+.oh-pagination-bar button {
+  box-sizing: border-box;
+  min-height: 32px;
+  height: 32px;
+  font-size: 13px;
+}
+
+.oh-pager-status,
+.oh-pager-size {
+  color: var(--oh-muted);
+  font-size: var(--oh-text-meta, 12px);
+  font-weight: var(--oh-text-meta-weight, 500);
+  white-space: nowrap;
+}
+
+.oh-pager-page {
+  min-width: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--oh-line);
+  border-radius: var(--oh-radius-sm, 8px);
+  background: var(--oh-card);
+  color: var(--oh-ink);
+  cursor: pointer;
+}
+
+.oh-pager-page[aria-current="page"] {
+  background: var(--oh-nav-on);
+  color: var(--oh-accent);
+}
+
+.oh-pager-ellipsis {
+  color: var(--oh-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 599px) {
+  .oh-pager-left .oh-pager-slot,
+  .oh-pagination-bar.is-compact .oh-pager-pages {
+    display: none !important;
+  }
+
+  .oh-pagination-bar,
+  .oh-pagination-bar .oh-pager-inner,
+  .oh-pager-left,
+  .oh-pager-right {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,84 @@
+/* Shared KPI card contract. Products mount classes; they do not restyle internals. */
+
+.oh-kpi-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  height: auto;
+  min-height: max-content;
+  padding: 8px 10px;
+  overflow: visible;
+  background: var(--oh-card);
+  border: 1px solid var(--oh-line);
+  border-radius: var(--oh-radius-md, 10px);
+}
+
+.oh-kpi-label-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 18px;
+  flex: none;
+}
+
+.oh-kpi-label {
+  min-width: 0;
+  color: var(--oh-muted);
+  font-size: var(--oh-text-kpi-label, 12px);
+  font-weight: var(--oh-text-kpi-label-weight, 500);
+  line-height: 1.3;
+}
+
+.oh-kpi-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: none;
+}
+
+.oh-kpi-value {
+  min-width: 0;
+  margin-top: 2px;
+  color: var(--oh-ink);
+  font-size: var(--oh-text-kpi, 24px);
+  font-weight: var(--oh-text-kpi-weight, 700);
+  line-height: 1.1;
+  letter-spacing: -0.4px;
+}
+
+.oh-kpi-visual {
+  flex: none;
+  width: 88px;
+  height: 44px;
+  min-width: 88px;
+}
+
+.oh-kpi-visual svg {
+  display: block;
+  width: 100%;
+  height: 44px;
+}
+
+.oh-kpi-hint {
+  flex: none;
+  margin-top: 4px;
+  max-width: 100%;
+  min-height: 1.35em;
+  overflow: hidden;
+  color: var(--oh-muted);
+  font-size: var(--oh-text-meta, 12px);
+  font-weight: var(--oh-text-meta-weight, 500);
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 767px) {
+  .oh-kpi-value {
+    font-size: var(--oh-text-kpi-narrow, 20px);
+  }
+}

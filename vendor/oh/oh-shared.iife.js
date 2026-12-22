@@ -1181,6 +1181,368 @@ function mountOhTopbar(root, opts = {}) {
   return api;
 }
 
+/* delta-badge.js */
+/** Delta formatter. Zero-build ESM. No 新增/持平 and no +0.0 / -0.0. */
+
+function dbAsNumber(dbValue) {
+  const dbNum = Number(dbValue);
+  return Number.isFinite(dbNum) ? dbNum : 0;
+}
+
+function dbToneFor(dbDelta, dbPolarity) {
+  if (Math.abs(dbDelta) < 0.1) return "flat";
+  if (dbDelta > 0) return dbPolarity === "good-down" ? "down-alert" : "up";
+  if (dbPolarity === "neutral-down") return "down-muted";
+  if (dbPolarity === "good-down") return "up";
+  return "down-alert";
+}
+
+function dbFormatMagnitude(dbDelta, dbFormat) {
+  const dbAbs = Math.abs(dbDelta);
+  if (dbFormat === "count") return String(Math.round(dbAbs));
+  return dbAbs.toFixed(1);
+}
+
+function dbSuffixFor(dbFormat) {
+  if (dbFormat === "pp") return "pp";
+  if (dbFormat === "percent") return "%";
+  return "";
+}
+
+function formatDeltaBadge(dbInput) {
+  const dbOpts = dbInput || {};
+  const dbFormat = dbOpts.format === "percent" || dbOpts.format === "count" ? dbOpts.format : "pp";
+  const dbPolarity = dbOpts.polarity === "good-up" || dbOpts.polarity === "good-down" ? dbOpts.polarity : "neutral-down";
+  const dbHasPrior = dbOpts.hasPrior !== false && dbOpts.previous != null && dbOpts.previous !== "";
+  const dbDenom = dbOpts.denom == null ? null : dbAsNumber(dbOpts.denom);
+  const dbPrevDenom = dbOpts.prevDenom == null ? null : dbAsNumber(dbOpts.prevDenom);
+  const dbCurrent = dbAsNumber(dbOpts.current);
+  const dbPrevious = dbAsNumber(dbOpts.previous);
+  let dbReason = "";
+  if (!dbHasPrior) dbReason = "no-prior";
+  else if ((dbDenom != null && dbDenom < 10) || (dbPrevDenom != null && dbPrevDenom < 10)) dbReason = "small-denom";
+
+  let dbDelta = 0;
+  if (!dbReason) {
+    if (dbFormat === "pp") dbDelta = dbCurrent - dbPrevious;
+    else if (dbFormat === "percent") dbDelta = dbPrevious === 0 ? 0 : ((dbCurrent - dbPrevious) / Math.abs(dbPrevious)) * 100;
+    else dbDelta = dbCurrent - dbPrevious;
+    if (dbFormat === "percent" && dbPrevious === 0) dbReason = "no-prior";
+    else if (Math.abs(dbDelta) < 0.1) dbReason = "flat";
+  }
+
+  const dbDetail = dbOpts.detail || dbOpts.title || "";
+  if (dbReason) {
+    return { text: "—", tone: "flat", title: dbDetail, reason: dbReason, delta: 0 };
+  }
+  const dbSign = dbDelta > 0 ? "+" : "-";
+  const dbText = dbSign + dbFormatMagnitude(dbDelta, dbFormat) + dbSuffixFor(dbFormat);
+  return { text: dbText, tone: dbToneFor(dbDelta, dbPolarity), title: dbDetail, reason: "", delta: dbDelta };
+}
+
+function renderDeltaBadge(dbHost, dbInput) {
+  if (!dbHost) return formatDeltaBadge(dbInput);
+  const dbSpec = formatDeltaBadge(dbInput);
+  dbHost.className = "oh-delta-badge is-" + dbSpec.tone;
+  dbHost.textContent = dbSpec.text;
+  if (dbSpec.title) dbHost.title = dbSpec.title;
+  else dbHost.removeAttribute("title");
+  return dbSpec;
+}
+
+if (typeof globalThis !== "undefined") {
+  globalThis.OHShared = Object.assign({}, globalThis.OHShared || {}, {
+    formatDeltaBadge: formatDeltaBadge,
+    renderDeltaBadge: renderDeltaBadge,
+  });
+}
+
+/* info-tip.js */
+/** Info tip. Desktop hover, touch click, Esc closes. */
+
+let itSeq = 0;
+const IT_OPEN = new Set();
+
+function itCloseTip(itTip) {
+  if (!itTip) return;
+  const itPanel = itTip.querySelector(".oh-infotip-panel");
+  const itBtn = itTip.querySelector(".oh-infotip-btn");
+  if (itPanel) itPanel.hidden = true;
+  if (itBtn) itBtn.setAttribute("aria-expanded", "false");
+  itTip.classList.remove("is-open", "is-flip-x", "is-flip-y");
+  IT_OPEN.delete(itTip);
+}
+
+function itCloseAll(itExcept) {
+  [...IT_OPEN].forEach((itItem) => {
+    if (itItem !== itExcept) itCloseTip(itItem);
+  });
+}
+
+function itPlaceTip(itTip) {
+  const itPanel = itTip.querySelector(".oh-infotip-panel");
+  const itBtn = itTip.querySelector(".oh-infotip-btn");
+  if (!itPanel || itPanel.hidden || !itBtn) return;
+  const itPad = 8;
+  const itBtnRect = itBtn.getBoundingClientRect();
+  itPanel.style.position = "fixed";
+  itPanel.style.right = "auto";
+  itPanel.style.bottom = "auto";
+  itPanel.style.left = Math.max(itPad, itBtnRect.left) + "px";
+  itPanel.style.top = (itBtnRect.bottom + 6) + "px";
+  const itRect = itPanel.getBoundingClientRect();
+  let itLeft = itRect.left;
+  let itTop = itRect.top;
+  if (itRect.right > window.innerWidth - itPad) {
+    itLeft = Math.max(itPad, window.innerWidth - itPad - itRect.width);
+  }
+  if (itLeft < itPad) itLeft = itPad;
+  if (itRect.bottom > window.innerHeight - itPad) {
+    itTop = Math.max(itPad, itBtnRect.top - 6 - itRect.height);
+  }
+  itPanel.style.left = itLeft + "px";
+  itPanel.style.top = itTop + "px";
+}
+
+function itOpenTip(itTip) {
+  const itPanel = itTip.querySelector(".oh-infotip-panel");
+  const itBtn = itTip.querySelector(".oh-infotip-btn");
+  if (!itPanel || !itBtn) return;
+  itCloseAll(itTip);
+  itPanel.hidden = false;
+  itBtn.setAttribute("aria-expanded", "true");
+  itTip.classList.add("is-open");
+  IT_OPEN.add(itTip);
+  itPlaceTip(itTip);
+}
+
+function itBindGlobal() {
+  if (itBindGlobal.done) return;
+  itBindGlobal.done = true;
+  document.addEventListener("keydown", (itEvent) => {
+    if (itEvent.key === "Escape") itCloseAll();
+  });
+  document.addEventListener("click", (itEvent) => {
+    const itTip = itEvent.target && itEvent.target.closest ? itEvent.target.closest(".oh-infotip") : null;
+    if (!itTip) itCloseAll();
+  });
+}
+
+function mountInfoTip(itHost, itOptions) {
+  if (!itHost) return null;
+  const itOpts = itOptions || {};
+  const itCopy = itOpts.text == null ? "" : String(itOpts.text);
+  const itAria = itOpts.label || "说明";
+  itSeq += 1;
+  const itPanelId = itOpts.id || ("oh-infotip-" + itSeq);
+  itHost.classList.add("oh-infotip");
+  itHost.innerHTML = "";
+  const itTrigger = document.createElement("button");
+  itTrigger.type = "button";
+  itTrigger.className = "oh-infotip-btn";
+  itTrigger.setAttribute("aria-label", itAria);
+  itTrigger.setAttribute("aria-describedby", itPanelId);
+  itTrigger.setAttribute("aria-expanded", "false");
+  itTrigger.textContent = "ⓘ";
+  const itBubble = document.createElement("div");
+  itBubble.className = "oh-infotip-panel";
+  itBubble.id = itPanelId;
+  itBubble.setAttribute("role", "tooltip");
+  itBubble.hidden = true;
+  itBubble.textContent = itCopy;
+  itHost.append(itTrigger, itBubble);
+  itBindGlobal();
+
+  const itFineHover = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  itTrigger.addEventListener("click", (itEvent) => {
+    itEvent.preventDefault();
+    itEvent.stopPropagation();
+    if (itBubble.hidden) itOpenTip(itHost);
+    else itCloseTip(itHost);
+  });
+  if (itFineHover) {
+    itHost.addEventListener("mouseenter", () => itOpenTip(itHost));
+    itHost.addEventListener("mouseleave", () => itCloseTip(itHost));
+  }
+  return {
+    setText(itNext) {
+      itBubble.textContent = itNext == null ? "" : String(itNext);
+    },
+    close() {
+      itCloseTip(itHost);
+    },
+  };
+}
+
+function setInfoTipText(itHost, itCopy) {
+  const itBubble = itHost && itHost.querySelector(".oh-infotip-panel");
+  if (itBubble) itBubble.textContent = itCopy == null ? "" : String(itCopy);
+}
+
+if (typeof globalThis !== "undefined") {
+  globalThis.OHShared = Object.assign({}, globalThis.OHShared || {}, {
+    mountInfoTip: mountInfoTip,
+    setInfoTipText: setInfoTipText,
+  });
+}
+
+/* pagination-bar.js */
+/** Shared pagination bar. Unique pager source for board and admin. */
+
+const PB_COPY = {
+  zh: {
+    perPage: "每页 ",
+    pageSize: "每页条数",
+    prev: "上一页",
+    next: "下一页",
+    page: (pbPage, pbPages) => "第 " + pbPage + "/" + pbPages + " 页",
+  },
+  en: {
+    perPage: "Per page ",
+    pageSize: "Rows per page",
+    prev: "Previous",
+    next: "Next",
+    page: (pbPage, pbPages) => "Page " + pbPage + "/" + pbPages,
+  },
+};
+
+function pbPageTokens(pbPage, pbPages) {
+  const pbTotalPages = Math.max(1, pbPages);
+  if (pbTotalPages <= 7) return Array.from({ length: pbTotalPages }, (_, pbIndex) => pbIndex + 1);
+  const pbTokens = [1];
+  const pbStart = Math.max(2, pbPage - 1);
+  const pbEnd = Math.min(pbTotalPages - 1, pbPage + 1);
+  if (pbStart > 2) pbTokens.push("…");
+  for (let pbNum = pbStart; pbNum <= pbEnd; pbNum += 1) pbTokens.push(pbNum);
+  if (pbEnd < pbTotalPages - 1) pbTokens.push("…");
+  pbTokens.push(pbTotalPages);
+  return pbTokens;
+}
+
+function pbClearNode(pbRoot) {
+  while (pbRoot.firstChild) pbRoot.removeChild(pbRoot.firstChild);
+}
+
+function renderPaginationBar(pbRoot, pbOptions) {
+  if (!pbRoot) return;
+  const pbOpts = pbOptions || {};
+  const pbTotal = Math.max(0, Number(pbOpts.total) || 0);
+  const pbLimit = Math.max(1, Number(pbOpts.limit) || 50);
+  const pbOffset = Math.max(0, Number(pbOpts.offset) || 0);
+  if (pbOpts.leftSlot && pbOpts.leftSlot.parentNode) {
+    pbOpts.leftSlot.parentNode.removeChild(pbOpts.leftSlot);
+  }
+  pbClearNode(pbRoot);
+  pbRoot.classList.add("oh-pagination-bar");
+  if (!pbTotal) {
+    pbRoot.hidden = true;
+    return;
+  }
+  pbRoot.hidden = false;
+  const pbCopy = pbOpts.locale === "en" ? PB_COPY.en : PB_COPY.zh;
+  const pbPage = Math.floor(pbOffset / pbLimit) + 1;
+  const pbPages = Math.max(1, Math.ceil(pbTotal / pbLimit));
+  const pbCompact = pbOpts.mode === "compact" || (pbOpts.mode !== "numbered" && window.innerWidth < 600);
+  pbRoot.classList.toggle("is-compact", pbCompact);
+  pbRoot.classList.toggle("is-numbered", !pbCompact);
+
+  const pbWrap = document.createElement("div");
+  pbWrap.className = "oh-pager-inner pager board-pager-inner";
+
+  const pbLeft = document.createElement("div");
+  pbLeft.className = "oh-pager-left pager-left";
+  if (pbOpts.leftSlot) {
+    const pbSlot = document.createElement("div");
+    pbSlot.className = "oh-pager-slot";
+    if (typeof pbOpts.leftSlot === "string") pbSlot.textContent = pbOpts.leftSlot;
+    else pbSlot.appendChild(pbOpts.leftSlot);
+    pbLeft.appendChild(pbSlot);
+  }
+
+  const pbRight = document.createElement("div");
+  pbRight.className = "oh-pager-right pager-right";
+  const pbChoices = Array.isArray(pbOpts.sizes) && pbOpts.sizes.length ? pbOpts.sizes : [50, 100, 200];
+  const pbSizeLabel = document.createElement("label");
+  pbSizeLabel.className = "oh-pager-size pager-size";
+  const pbSizeText = document.createElement("span");
+  pbSizeText.textContent = pbCopy.perPage;
+  const pbSize = document.createElement("select");
+  if (pbOpts.pageSizeId) pbSize.id = pbOpts.pageSizeId;
+  pbSize.setAttribute("aria-label", pbCopy.pageSize);
+  pbChoices.forEach((pbChoice) => {
+    const pbOption = document.createElement("option");
+    pbOption.value = String(pbChoice);
+    pbOption.textContent = String(pbChoice);
+    pbOption.selected = Number(pbChoice) === pbLimit;
+    pbSize.appendChild(pbOption);
+  });
+  pbSize.addEventListener("change", () => {
+    if (typeof pbOpts.onChange === "function") pbOpts.onChange({ limit: Number(pbSize.value), offset: 0 });
+  });
+  pbSizeLabel.append(pbSizeText, pbSize);
+
+  const pbPrev = document.createElement("button");
+  pbPrev.type = "button";
+  pbPrev.className = "oh-btn oh-ak-btn";
+  if (pbOpts.prevId) pbPrev.id = pbOpts.prevId;
+  pbPrev.disabled = pbOffset <= 0;
+  pbPrev.textContent = pbCopy.prev;
+  pbPrev.addEventListener("click", () => {
+    if (typeof pbOpts.onChange === "function") pbOpts.onChange({ offset: Math.max(0, pbOffset - pbLimit), limit: pbLimit });
+  });
+
+  const pbStatus = document.createElement("span");
+  pbStatus.className = "oh-pager-status pager-status";
+  pbStatus.id = "page-info";
+  pbStatus.textContent = pbCopy.page(pbPage, pbPages);
+
+  const pbPagesHost = document.createElement("span");
+  pbPagesHost.className = "oh-pager-pages page-nums";
+  if (!pbCompact) {
+    pbPageTokens(pbPage, pbPages).forEach((pbToken) => {
+      if (pbToken === "…") {
+        const pbEllipsis = document.createElement("span");
+        pbEllipsis.className = "oh-pager-ellipsis page-ellipsis";
+        pbEllipsis.setAttribute("aria-hidden", "true");
+        pbEllipsis.textContent = "…";
+        pbPagesHost.appendChild(pbEllipsis);
+        return;
+      }
+      const pbPageBtn = document.createElement("button");
+      pbPageBtn.type = "button";
+      pbPageBtn.className = "oh-pager-page page-num" + (pbToken === pbPage ? " on" : "");
+      pbPageBtn.dataset.page = String(pbToken);
+      pbPageBtn.textContent = String(pbToken);
+      if (pbToken === pbPage) pbPageBtn.setAttribute("aria-current", "page");
+      pbPageBtn.addEventListener("click", () => {
+        if (pbToken === pbPage || typeof pbOpts.onChange !== "function") return;
+        pbOpts.onChange({ offset: (pbToken - 1) * pbLimit, limit: pbLimit });
+      });
+      pbPagesHost.appendChild(pbPageBtn);
+    });
+  }
+
+  const pbNext = document.createElement("button");
+  pbNext.type = "button";
+  pbNext.className = "oh-btn oh-ak-btn";
+  if (pbOpts.nextId) pbNext.id = pbOpts.nextId;
+  pbNext.disabled = pbOffset + pbLimit >= pbTotal;
+  pbNext.textContent = pbCopy.next;
+  pbNext.addEventListener("click", () => {
+    if (typeof pbOpts.onChange === "function") pbOpts.onChange({ offset: pbOffset + pbLimit, limit: pbLimit });
+  });
+
+  pbRight.append(pbSizeLabel, pbPrev, pbStatus, pbPagesHost, pbNext);
+  pbWrap.append(pbLeft, pbRight);
+  pbRoot.appendChild(pbWrap);
+}
+
+if (typeof globalThis !== "undefined") {
+  globalThis.OHShared = Object.assign({}, globalThis.OHShared || {}, {
+    renderPaginationBar: renderPaginationBar,
+  });
+}
+
   global.OHShared = {
     ICONS: ICONS,
     iconHtml: iconHtml,
@@ -1192,6 +1554,11 @@ function mountOhTopbar(root, opts = {}) {
     applyLocale: applyLocale,
     readTheme: readTheme,
     readLocale: readLocale,
-    isEmbedded: isEmbedded
+    isEmbedded: isEmbedded,
+    formatDeltaBadge: formatDeltaBadge,
+    renderDeltaBadge: renderDeltaBadge,
+    mountInfoTip: mountInfoTip,
+    setInfoTipText: setInfoTipText,
+    renderPaginationBar: renderPaginationBar
   };
 })(typeof window !== "undefined" ? window : globalThis);

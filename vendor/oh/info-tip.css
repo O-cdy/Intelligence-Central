@@ -1,0 +1,57 @@
+.oh-infotip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.oh-infotip-btn {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--oh-line);
+  border-radius: 999px;
+  background: var(--oh-card);
+  color: var(--oh-infotip-trigger);
+  font: 650 11px/1 var(--oh-font, sans-serif);
+  cursor: pointer;
+}
+
+.oh-infotip-btn:focus-visible {
+  outline: 2px solid var(--oh-accent);
+  outline-offset: 1px;
+}
+
+.oh-infotip-panel {
+  position: fixed;
+  z-index: var(--oh-z-dropdown, 30);
+  top: calc(100% + 6px);
+  left: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 8px 10px;
+  border: 1px solid var(--oh-infotip-line);
+  border-radius: var(--oh-radius-sm, 8px);
+  background: var(--oh-infotip-bg);
+  color: var(--oh-infotip-ink);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  box-shadow: var(--oh-shadow);
+}
+
+.oh-infotip-panel[hidden] {
+  display: none !important;
+}
+
+.oh-infotip.is-flip-x .oh-infotip-panel {
+  left: auto;
+  right: 0;
+}
+
+.oh-infotip.is-flip-y .oh-infotip-panel {
+  top: auto;
+  bottom: calc(100% + 6px);
+}

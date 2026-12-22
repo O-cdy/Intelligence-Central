@@ -237,26 +237,36 @@ __OH_CSS__
 
   .kpi-row {
     display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px;
-    width:100%; padding:0; flex:1; min-height:0; align-content:start;
+    width:100%; padding:0; flex:none; min-height:auto; align-content:start; overflow:visible;
   }
   .kpi-label, .kpi-hint { word-break:normal; overflow-wrap:break-word; }
   .kpi-card {
     background:var(--card); border:1px solid var(--line); border-radius:10px;
-    padding:8px 10px; min-width:0; display:flex; flex-direction:column; justify-content:flex-start; overflow:visible;
+    padding:8px 10px; min-width:0; height:auto; min-height:max-content; display:flex; flex-direction:column; justify-content:flex-start; overflow:visible;
     container-type:inline-size;
   }
   @container (max-width: 140px) {
     .kpi-group { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   }
-  .kpi-label { color:var(--muted); font-size:11px; font-weight:500; line-height:1.3; }
+  .kpi-label-row { display:flex; align-items:center; gap:6px; min-width:0; }
+  .kpi-label { color:var(--muted); font-size:var(--oh-text-kpi-label, 12px); font-weight:500; line-height:1.3; }
   .kpi-main { display:flex; align-items:center; gap:6px; min-width:0; }
   .kpi-value {
-    margin-top:2px; font-size:26px; font-weight:700; letter-spacing:-0.5px;
+    margin-top:2px; font-size:var(--oh-text-kpi, 24px); font-weight:700; letter-spacing:-0.5px;
     line-height:1.1; font-variant-numeric:tabular-nums; color:var(--ink); min-width:0;
   }
-  .kpi-chart { flex:1; min-width:0; height:36px; }
-  .kpi-chart svg { width:100%; height:36px; display:block; }
-  .kpi-hint { margin-top:4px; color:var(--muted); font-size:11px; line-height:1.35; text-wrap:balance; }
+  #topic-kpi-value {
+    display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
+    gap:0; flex:1; min-width:0; white-space:nowrap;
+  }
+  #topic-kpi-value .kpi-topic-name {
+    max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    font-size:13px; font-weight:650; letter-spacing:0; line-height:1.2;
+  }
+  #topic-kpi-value .kpi-topic-share { flex:none; line-height:1.1; }
+  .kpi-chart { flex:none; width:88px; min-width:88px; height:44px; }
+  .kpi-chart svg { width:100%; height:44px; display:block; }
+  .kpi-hint { flex:none; margin-top:4px; min-height:1.35em; color:var(--muted); font-size:12px; font-weight:500; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .kpi-delta.up { color:var(--ok); }
   .kpi-delta.down { color:var(--warn); }
 
@@ -270,13 +280,19 @@ __OH_CSS__
   .board-grid.is-default .board-card[data-card="glance"] {
     container-type:inline-size;
     display:flex; flex-direction:column;
-    grid-column:1 / span 5; grid-row:1; height:var(--h-kpi);
+    grid-column:1 / span 5; grid-row:1; height:var(--h-kpi); min-height:max-content;
     background:transparent; border:0; border-radius:0; box-shadow:none; padding:0;
     overflow:visible;
   }
-  .board-grid.is-default .board-card[data-card="glance"] .kpi-label,
-  .board-grid.is-default .board-card[data-card="glance"] .kpi-hint {
+  .board-grid.is-default .board-card[data-card="glance"] .kpi-label {
     overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:anywhere;
+  }
+  .board-grid.is-default .board-card[data-card="glance"] .kpi-hint {
+    flex:none; min-height:1.35em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .board-grid.is-default .board-card[data-card="glance"] #topic-donut,
+  .board-grid.is-default .board-card[data-card="glance"] #topic-donut svg {
+    width:40px; min-width:40px; height:40px;
   }
   .board-grid.is-default .board-card[data-card="glance"].is-glance-compact .kpi-row { gap:6px; }
   .board-grid.is-default .board-card[data-card="glance"].is-glance-compact .kpi-card { padding:6px 8px; }
@@ -296,7 +312,7 @@ __OH_CSS__
   .rank-head-row .rank-sub { font-size:11px; color:var(--muted); white-space:nowrap; }
   .rank-footnote { margin:8px 4px 0; font-size:11px; color:var(--muted); line-height:1.35; }
   .board-card[data-card="rank"] .card-body.rank button[data-country] {
-    grid-template-columns:20px max-content minmax(16px, 1fr) auto;
+    grid-template-columns:20px max-content minmax(16px, 1fr) auto 44px;
     gap:4px; height:26px; min-height:26px;
   }
   .board-card[data-card="rank"] .rank-no {
@@ -351,7 +367,7 @@ __OH_CSS__
   .card-body { flex:1; min-height:0; overflow:auto; padding:12px 14px 18px; }
   .map-body { display:flex; flex-direction:column; }
   .glance-head { border-bottom:0; min-height:0; flex:1; padding:0 8px 0 12px; gap:8px; }
-  .glance { flex:1; display:flex; align-items:stretch; min-width:0; overflow:hidden; }
+  .glance { flex:1; display:flex; align-items:stretch; min-width:0; overflow:visible; }
   .glance .stat { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:4px; min-width:0; padding:0 24px; border-left:1px solid var(--line); }
   .glance .stat:first-child { border-left:0; }
   .glance .stat[hidden] { display:none; }
@@ -959,24 +975,29 @@ __OH_CSS__
           <span data-i18n="glance">概览</span>
         </header>
         <div class="kpi-row" id="kpi-row">
-          <div class="kpi-card">
-            <div class="kpi-label" data-i18n="currentCount">当前条数</div>
-            <div class="kpi-main"><div class="kpi-value" id="count">0</div><div class="kpi-chart" id="count-trend"></div></div>
-            <div class="kpi-hint" id="count-delta"></div>
+          <div class="kpi-card oh-kpi-card">
+            <div class="kpi-label-row oh-kpi-label-row">
+              <div class="kpi-label oh-kpi-label" data-i18n="currentCount">当前条数</div>
+              <span id="count-tip" class="oh-infotip" hidden></span>
+            </div>
+            <div class="kpi-main oh-kpi-main"><div class="kpi-value oh-kpi-value" id="count">0</div><div class="kpi-chart oh-kpi-visual" id="count-trend"></div></div>
+            <div class="kpi-hint oh-kpi-hint" id="count-delta"></div>
           </div>
-          <div class="kpi-card">
-            <div class="kpi-label" data-i18n="countryCoverage">覆盖国家</div>
-            <div class="kpi-main"><div class="kpi-value" id="country-count">0</div><div class="kpi-chart" id="country-trend"></div></div>
-            <div class="kpi-hint" id="country-foot"><span id="source-count"></span><span id="source-line" hidden></span></div>
+          <div class="kpi-card oh-kpi-card">
+            <div class="kpi-label oh-kpi-label" data-i18n="countryCoverage">覆盖国家</div>
+            <div class="kpi-main oh-kpi-main"><div class="kpi-value oh-kpi-value" id="country-count">0</div><div class="kpi-chart oh-kpi-visual" id="country-trend"></div></div>
+            <div class="kpi-hint oh-kpi-hint" id="country-foot"><span id="source-count"></span><span id="source-line" hidden></span></div>
           </div>
-          <div class="kpi-card">
-            <div class="kpi-label" id="topic-kpi-label" data-i18n="topicMix">议题结构</div>
-            <div class="kpi-main"><div class="kpi-value" id="topic-kpi-value">—</div><div class="kpi-chart" id="topic-donut"></div></div>
-            <div class="kpi-hint" id="topic-kpi-rest"></div>
+          <div class="kpi-card oh-kpi-card">
+            <div class="kpi-label-row oh-kpi-label-row">
+              <div class="kpi-label oh-kpi-label" id="topic-kpi-label" data-i18n="topicMix">议题结构</div>
+              <span id="topic-tip" class="oh-infotip"></span>
+            </div>
+            <div class="kpi-main oh-kpi-main"><div class="kpi-value oh-kpi-value" id="topic-kpi-value">—</div><div class="kpi-chart oh-kpi-visual" id="topic-donut"></div></div>
+            <div class="kpi-hint oh-kpi-hint" id="topic-kpi-rest">暂无已标注议题</div>
           </div>
           <div class="stat" id="flag-stat" hidden><b id="flag-count">0%</b><span class="stat-copy"><span id="flag-label"></span></span></div>
         </div>
-        <p class="excluded-hint" id="excluded-hint" hidden></p>
       </section>
       <section class="board-card" data-card="map">
         <header class="card-head map-head"><span id="map-title" data-i18n="regionNewsMap">地区新闻分布</span><span class="map-switch" id="map-switch"><button type="button" id="map-region" class="on" data-i18n="mapRegion">地区</button><button type="button" id="map-topic" data-i18n="mapTopic">议题</button></span></header>
@@ -1008,7 +1029,7 @@ __OH_CSS__
         <div class="peek" id="peek" hidden></div>
         <div class="list-foot">
           <p class="list-keys" data-i18n="listKeys">J / K 移动 · Enter 打开快看 · / 搜索</p>
-          <div class="pager" id="pager"></div>
+          <div class="pager oh-pagination-bar" id="pager"></div>
         </div>
       </section>
     </div>
@@ -1079,7 +1100,11 @@ const COPY = {
     excludedSome: "另有 {n} 条未纳入当前项目。当前项目仍受时间、国家等其它筛选影响，看见的条数可能少于 {n}。",
     excludedEmpty: "当前项目下没有可显示的新闻。另有 {n} 条因未纳入当前项目的已有解读而未显示。当前项目仍受时间、国家等其它筛选影响，看见的条数可能少于 {n}。",
     noScoreYet: "还没打分",
-    vsPrior: "较上期 {text}", noPrior: "没有可比上期", deltaNew: "新增", deltaFlat: "持平", priorCount: "上期 {n} 条",
+    vsPrior: "较上期 {text}", noPrior: "没有可比上期", deltaNew: "—", deltaFlat: "—", priorCount: "上期 {n} 条",
+    noLabeledTopics: "暂无已标注议题", rankDeltaHead: "占比变化 (百分点)",
+    rankPpTip: "{name}：本期 {now}/{denom} 条 ({nowShare}%) · 上期 {then}/{prevDenom} 条 ({thenShare}%) · {countDelta} 条 / {pp}",
+    rankPpFlat: "{name}：本期 {now}/{denom} 条 ({nowShare}%) · 上期不足或变化小于 0.1 个百分点",
+    unlabeledTip: "未标注 {n} 条，占当前 {share}%", infoTip: "说明",
     dayTip: "{day} {n} 条", countryTip: "{day} 累计 {n} 个国家，不计无地点",
     shareTip: "{name} {n} 条，占当前 {total} 条的 {share}%。一条新闻可以计入多个议题",
     rankTip: "本期 {now} 条，上期 {then} 条",
@@ -1136,7 +1161,11 @@ const COPY = {
     excludedSome: "{n} more items are outside the current project. Other filters still apply, so fewer than {n} may appear.",
     excludedEmpty: "No items in the current project. {n} more are hidden because they have no reading for this project. Other filters still apply, so fewer than {n} may appear.",
     noScoreYet: "No score yet",
-    vsPrior: "vs prior {text}", noPrior: "No comparable prior period", deltaNew: "New", deltaFlat: "Flat", priorCount: "prior {n}",
+    vsPrior: "vs prior {text}", noPrior: "No comparable prior period", deltaNew: "—", deltaFlat: "—", priorCount: "prior {n}",
+    noLabeledTopics: "No labeled topics yet", rankDeltaHead: "Share change (pp)",
+    rankPpTip: "{name}: now {now}/{denom} ({nowShare}%) · prior {then}/{prevDenom} ({thenShare}%) · {countDelta} / {pp}",
+    rankPpFlat: "{name}: now {now}/{denom} ({nowShare}%) · prior missing or change under 0.1 pp",
+    unlabeledTip: "Untagged {n}, {share}% of current items", infoTip: "Details",
     dayTip: "{day}: {n}", countryTip: "{day}: {n} countries so far, excluding stories with no place",
     shareTip: "{name}: {n} of {total} ({share}%). One story can count in more than one topic",
     rankTip: "Now {now}, prior {then}",
@@ -1759,24 +1788,39 @@ function statusTagHtml(text, kind) {
   return `<span class="${cls}">${escapeHtml(text)}</span>`;
 }
 
+function sharedDelta(opts) {
+  const shared = (typeof window !== "undefined" && window.OHShared) || (typeof globalThis !== "undefined" && globalThis.OHShared);
+  if (shared && typeof shared.formatDeltaBadge === "function") {
+    return shared.formatDeltaBadge(opts);
+  }
+  return { text: "—", tone: "flat", title: "", reason: "missing", delta: 0 };
+}
+
 function periodDelta(current, previous, complete) {
-  const now = Number(current) || 0;
-  const then = Number(previous) || 0;
+  const spec = sharedDelta({
+    current: current,
+    previous: previous,
+    format: "percent",
+    polarity: "neutral-down",
+    hasPrior: !!complete,
+    denom: previous,
+    prevDenom: previous
+  });
   if (!complete) return { text: "", note: "noPrior" };
-  if (!then && now > 0) return { text: t("deltaNew"), note: "" };
-  if (now === then) return { text: t("deltaFlat"), note: "" };
-  const pct = Math.round((now - then) / then * 100);
-  return { text: (pct > 0 ? "+" : "") + pct + "%", note: "" };
+  return { text: spec.text || "—", note: spec.reason || "" };
 }
 
 function countDelta(current, previous, complete) {
-  const now = Number(current) || 0;
-  const then = Number(previous) || 0;
   if (!complete) return "";
-  if (!then && now > 0) return t("deltaNew");
-  if (now === then) return t("deltaFlat");
-  const diff = now - then;
-  return (diff > 0 ? "+" : "") + diff;
+  return sharedDelta({
+    current: current,
+    previous: previous,
+    format: "count",
+    polarity: "neutral-down",
+    hasPrior: true,
+    denom: Math.max(Number(current) || 0, Number(previous) || 0),
+    prevDenom: previous
+  }).text;
 }
 
 function topicShares(items, goal) {
@@ -1872,16 +1916,15 @@ function donut(rows, total) {
 }
 
 function deltaMark(text) {
-  if (!text || text === t("deltaFlat") || text === t("deltaNew")) return "";
+  if (!text || text === "—") return "";
   return String(text).charAt(0) === "-" ? " down" : " up";
 }
 
 function deltaHtml(current, previous, complete) {
   const delta = periodDelta(current, previous, complete);
   if (!complete) return escapeHtml(t("noPrior"));
-  if (!delta.text) return "";
   const prior = `<span class="kpi-prior">${escapeHtml(tf("priorCount", { n: previous }))}</span>`;
-  return `<span class="kpi-delta${deltaMark(delta.text)}">${escapeHtml(tf("vsPrior", { text: delta.text }))}</span>${prior}`;
+  return `<span class="oh-delta-badge kpi-delta${deltaMark(delta.text)}">${escapeHtml(delta.text || "—")}</span>${prior}`;
 }
 
 function toggleTag(id) {
@@ -2908,6 +2951,35 @@ function sourceTotal(items) {
   return names.size;
 }
 
+function ensureInfoTip(host, text) {
+  if (!host) return;
+  const value = text == null ? "" : String(text);
+  host.hidden = !value;
+  if (!value) return;
+  if (window.OHShared && typeof window.OHShared.mountInfoTip === "function") {
+    if (!host.querySelector(".oh-infotip-btn")) {
+      window.OHShared.mountInfoTip(host, { text: value, label: t("infoTip") });
+    } else if (typeof window.OHShared.setInfoTipText === "function") {
+      window.OHShared.setInfoTipText(host, value);
+    }
+  }
+}
+
+function syncCountTip(items) {
+  const host = document.getElementById("count-tip");
+  if (!showExcludedHint()) {
+    ensureInfoTip(host, "");
+    return;
+  }
+  const n = excludedCount();
+  const text = (items && items.length) ? tf("excludedSome", { n }) : tf("excludedEmpty", { n });
+  ensureInfoTip(host, text);
+}
+
+function syncTopicTip(text) {
+  ensureInfoTip(document.getElementById("topic-tip"), text || "");
+}
+
 function drawGlance(items) {
   const counts = countryCounts(items);
   const countText = String(items.length);
@@ -2938,42 +3010,63 @@ function drawGlance(items) {
   const topicValue = document.getElementById("topic-kpi-value");
   const topicDonut = document.getElementById("topic-donut");
   const topicRest = document.getElementById("topic-kpi-rest");
-  if (!goals.length) {
+  const labeledRows = (shares) => (shares.rows || []).filter(row => row.count > 0 && row.share > 0);
+  const unlabeledShare = (shares) => shares.total ? Math.round(shares.untagged / shares.total * 100) : 0;
+  const paintTopicFallback = () => {
     if (topicLabel) topicLabel.textContent = t("topicMix");
     if (topicValue) topicValue.textContent = "—";
     if (topicDonut) topicDonut.innerHTML = "";
-    if (topicRest) topicRest.textContent = "";
+    if (topicRest) topicRest.textContent = t("noLabeledTopics");
+  };
+  const paintTopicTop = (top) => {
+    if (!topicValue) return;
+    if (!top) {
+      topicValue.textContent = "—";
+      return;
+    }
+    const name = document.createElement("span");
+    name.className = "kpi-topic-name";
+    name.textContent = top.name;
+    const share = document.createElement("span");
+    share.className = "kpi-topic-share";
+    share.textContent = top.share + "%";
+    topicValue.replaceChildren(name, share);
+  };
+  if (!goals.length) {
+    paintTopicFallback();
+    syncTopicTip("");
   } else if (selectedGoals.length !== 1) {
     if (topicLabel) topicLabel.textContent = t("topicMix");
-    if (topicValue) topicValue.textContent = "";
+    const lines = goals.map(goal => {
+      const shares = topicShares(items, goal);
+      const labeled = labeledRows(shares);
+      const top = labeled[0];
+      return top ? `${goalLabel(goal)} ${top.name} ${top.share}%` : `${goalLabel(goal)} ${t("noLabeledTopics")}`;
+    });
+    const anyLabeled = goals.some(goal => labeledRows(topicShares(items, goal)).length);
+    const firstLabeled = goals.map(goal => labeledRows(topicShares(items, goal))[0]).find(Boolean);
+    paintTopicTop(firstLabeled);
     if (topicDonut) topicDonut.innerHTML = "";
-    if (topicRest) {
-      topicRest.innerHTML = goals.map(goal => {
-        const shares = topicShares(items, goal);
-        const top = shares.rows.find(row => row.count > 0);
-        const line = top ? `${top.name} ${top.share}%` : t("untagged");
-        const rest = shares.rows.filter(row => row.count).map(row => `${row.name} ${row.count}`).join(" · ");
-        const bare = shares.untagged ? `${t("untagged")} ${shares.untagged}` : "";
-        const tip = [rest, bare, t("shareNote")].filter(Boolean).join(" · ");
-        return `<p class="kpi-group" title="${escapeAttr(tip)}"><strong>${escapeHtml(goalLabel(goal))}</strong> ${escapeHtml(line)}</p>`;
-      }).join("");
-    }
+    if (topicRest) topicRest.textContent = anyLabeled ? lines.slice(0, 3).join(" · ") : t("noLabeledTopics");
+    const bare = goals.map(goal => {
+      const shares = topicShares(items, goal);
+      return shares.untagged ? `${goalLabel(goal)} ${tf("unlabeledTip", { n: shares.untagged, share: unlabeledShare(shares) })}` : "";
+    }).filter(Boolean).join(" · ");
+    syncTopicTip(bare);
   } else {
     const shares = topicShares(items, goals[0]);
-    const top = shares.rows.find(row => row.count > 0);
+    const labeled = labeledRows(shares);
+    const top = labeled[0];
+    if (topicLabel) topicLabel.textContent = t("topicMix");
     if (!top) {
-      if (topicLabel) topicLabel.textContent = t("untagged");
-      if (topicValue) topicValue.textContent = shares.total ? "100%" : "—";
+      paintTopicFallback();
     } else {
-      if (topicLabel) topicLabel.textContent = t("topicMix");
-      if (topicValue) topicValue.textContent = top.share + "%";
+      paintTopicTop(top);
+      if (topicDonut) topicDonut.innerHTML = donut(labeled, shares.total);
+      if (topicRest) topicRest.textContent = labeled.slice(0, 3).map(row => row.name + " " + row.share + "%").join(" · ");
     }
-    const untaggedShare = shares.total ? Math.round(shares.untagged / shares.total * 100) : 0;
-    const slices = shares.rows.filter(row => row.count).concat(shares.untagged ? [{ id: "untagged", name: t("untagged"), count: shares.untagged, share: untaggedShare }] : []);
-    if (topicDonut) topicDonut.innerHTML = donut(slices, shares.total);
-    const others = shares.rows.filter(row => row.count && row !== top).map(row => row.name + " " + row.share + "%");
-    if (shares.untagged && shares.total) others.push(t("untagged") + " " + untaggedShare + "%");
-    if (topicRest) topicRest.textContent = (top ? [top.name + " " + top.share + "%"] : []).concat(others).join(" · ");
+    const tip = shares.untagged ? tf("unlabeledTip", { n: shares.untagged, share: unlabeledShare(shares) }) : t("shareNote");
+    syncTopicTip(tip);
   }
   document.querySelectorAll(".js-count").forEach(node => { node.textContent = countText; });
   document.querySelectorAll(".js-country-count").forEach(node => { node.textContent = countryText; });
@@ -3080,15 +3173,32 @@ function toggleCountry(code) {
   render();
 }
 
-function rankRowHtml(row, index, top, prior) {
+function locatedNewsCount(items) {
+  return (items || []).filter(item => item.country_code && !unresolved(item)).length;
+}
+
+function rankRowHtml(row, index, top, prior, denom, prevDenom, hasPrior) {
   const width = Math.max(8, Math.round(row.count / top * 100));
   const on = state.country === row.code ? " on" : "";
   const topAttr = index < 3 ? ' data-top="1"' : "";
   const then = prior ? (prior.get(row.code) || 0) : 0;
-  const delta = prior ? countDelta(row.count, then, true) : "";
-  const extra = delta ? ` ${escapeHtml(delta)}` : "";
-  const tip = prior ? tf("rankTip", { now: row.count, then }) : String(row.count);
-  return `<button type="button" class="${on.trim()}" data-country="${escapeAttr(row.code)}"${topAttr} title="${escapeAttr(tip)}"><span class="rank-no">${index + 1}</span><span class="rank-name">${escapeHtml(placeName(row.code, row.name))}</span><span class="rank-bar" aria-hidden="true"><span style="width:${width}%"></span></span><span class="rank-count">${row.count}${extra}</span></button>`;
+  const nowShare = denom ? Math.round(row.count / denom * 1000) / 10 : 0;
+  const thenShare = prevDenom ? Math.round(then / prevDenom * 1000) / 10 : 0;
+  const spec = sharedDelta({
+    current: nowShare,
+    previous: thenShare,
+    format: "pp",
+    polarity: "neutral-down",
+    hasPrior: !!hasPrior,
+    denom: denom,
+    prevDenom: prevDenom
+  });
+  const name = placeName(row.code, row.name);
+  const countDiff = (row.count - then > 0 ? "+" : "") + (row.count - then);
+  const tip = hasPrior && spec.text !== "—"
+    ? tf("rankPpTip", { name, now: row.count, denom, nowShare: nowShare.toFixed(1), then, prevDenom, thenShare: thenShare.toFixed(1), countDelta: countDiff, pp: spec.text })
+    : tf("rankPpFlat", { name, now: row.count, denom, nowShare: nowShare.toFixed(1) });
+  return `<button type="button" class="oh-rank-row${on}" data-country="${escapeAttr(row.code)}"${topAttr} title="${escapeAttr(tip)}"><span class="rank-no">${index + 1}</span><span class="rank-name">${escapeHtml(name)}</span><span class="rank-bar" aria-hidden="true"><span style="width:${width}%"></span></span><span class="rank-count oh-rank-value">${row.count}</span><span class="oh-delta-badge is-${escapeAttr(spec.tone)}">${escapeHtml(spec.text)}</span></button>`;
 }
 
 function drawRanking(items) {
@@ -3110,12 +3220,15 @@ function drawRanking(items) {
   const rows = [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 10);
   const top = rows.length ? rows[0].count : 1;
   const priorWindow = previousWindow();
-  const prior = priorWindow.complete ? countryCounts(periodItems(priorWindow)) : null;
+  const priorItems = periodItems(priorWindow);
+  const prior = priorWindow.complete ? countryCounts(priorItems) : null;
+  const denom = locatedNewsCount(items);
+  const prevDenom = priorWindow.complete ? locatedNewsCount(priorItems) : 0;
   const left = rows.slice(0, 5);
   const right = rows.slice(5, 10);
-  let html = `<div class="rank-head-row"><span class="rank-title">${escapeHtml(t("rankingTop10"))}</span></div>`;
-  html += `<div class="rank-dual"><div class="rank-col">${left.map((row, index) => rankRowHtml(row, index, top, prior)).join("")}</div>`;
-  html += `<div class="rank-col">${right.map((row, index) => rankRowHtml(row, index + 5, top, prior)).join("")}</div></div>`;
+  let html = `<div class="rank-head-row oh-rank-head"><span class="rank-title oh-rank-title">${escapeHtml(t("rankingTop10"))}</span><span class="oh-rank-delta-head">${escapeHtml(t("rankDeltaHead"))}</span></div>`;
+  html += `<div class="rank-dual oh-rank-dual oh-rank-list"><div class="rank-col oh-rank-col">${left.map((row, index) => rankRowHtml(row, index, top, prior, denom, prevDenom, priorWindow.complete)).join("")}</div>`;
+  html += `<div class="rank-col oh-rank-col">${right.map((row, index) => rankRowHtml(row, index + 5, top, prior, denom, prevDenom, priorWindow.complete)).join("")}</div></div>`;
   if (unresolvedCount > 0) {
     html += `<div class="rank-footnote">${escapeHtml(tf("unresolvedFootnote", { n: unresolvedCount }))}</div>`;
   }
@@ -3740,8 +3853,19 @@ function orderedItems(items) {
 function projectChoicesHtml() { return ""; }
 function bindListProjectPick() {}
 
+function restoreListKeys() {
+  const keys = document.querySelector(".list-keys");
+  const foot = document.querySelector(".list-foot");
+  if (keys && foot && keys.parentElement !== foot) foot.insertBefore(keys, pagerSafe(foot));
+}
+
+function pagerSafe(foot) {
+  return document.getElementById("pager") || foot.firstChild;
+}
+
 function drawList(items) {
   const pager = document.getElementById("pager");
+  restoreListKeys();
   if (listMode() === "topic-need") {
     paintListTools(0);
     pager.hidden = true;
@@ -3812,70 +3936,35 @@ function drawList(items) {
   list.scrollTop = scroll;
   if (!componentEnabled("pager")) {
     if (pager) {
+      restoreListKeys();
       pager.hidden = true;
       pager.innerHTML = "";
     }
     return;
   }
+  restoreListKeys();
   pager.hidden = items.length === 0;
-  const sizeOptions = pageSizeChoices().map(count => `<option value="${count}"${count === size ? " selected" : ""}>${count}</option>`).join("");
-  pager.innerHTML = `
-    <label class="pager-size">${escapeHtml(t("perPage"))}<select id="page-size" aria-label="${escapeAttr(t("perPage"))}">${sizeOptions}</select></label>
-    <span class="pager-status">${escapeHtml(tf("page", { page: state.page, pages }))}</span>
-    <button type="button" id="prev" class="pager-arrow" aria-label="${escapeAttr(t("prev"))}" ${state.page <= 1 ? "disabled" : ""}>&#8249;</button>
-    <span class="page-nums"></span>
-    <button type="button" id="next" class="pager-arrow" aria-label="${escapeAttr(t("next"))}" ${state.page >= pages ? "disabled" : ""}>&#8250;</button>`;
   const keys = document.querySelector(".list-keys");
   if (keys) keys.hidden = false;
-  const fillPages = () => {
-    const nums = pager.querySelector(".page-nums");
-    if (!nums) return;
-    const foot = pager.parentElement;
-    const gap = 8;
-    const styles = foot ? getComputedStyle(foot) : null;
-    const pad = styles ? (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0) : 0;
-    const keyW = keys && !keys.hidden ? keys.offsetWidth + gap : 0;
-    const room = foot ? Math.max(0, foot.clientWidth - pad - keyW) : pager.clientWidth;
-    const fixed = [...pager.children].filter(el => el !== nums && !el.hidden).reduce((sum, el) => sum + el.offsetWidth, 0);
-    const gaps = gap * Math.max(0, [...pager.children].filter(el => !el.hidden).length - 1);
-    const budgetPx = Math.max(0, room - fixed - gaps);
-    const slot = 46;
-    const fit = Math.max(1, Math.floor((budgetPx + 10) / slot));
-    const tokens = pageNumberTokens(state.page, pages, fit);
-    nums.innerHTML = tokens.map(token => {
-      if (token === "…") return `<span class="page-ellipsis" aria-hidden="true">…</span>`;
-      const on = Number(token) === state.page ? " on" : "";
-      return `<button type="button" class="page-num${on}" data-page="${token}">${token}</button>`;
-    }).join("");
-    nums.querySelectorAll("button.page-num[data-page]").forEach(button => {
-      button.onclick = () => {
-        const next = Number(button.dataset.page);
-        if (!Number.isFinite(next) || next < 1 || next > pages || next === state.page) return;
-        state.page = next;
+  if (window.OHShared && typeof window.OHShared.renderPaginationBar === "function") {
+    window.OHShared.renderPaginationBar(pager, {
+      total: items.length,
+      limit: size,
+      offset: (state.page - 1) * size,
+      sizes: pageSizeChoices(),
+      locale: uiLang,
+      leftSlot: keys,
+      pageSizeId: "page-size",
+      prevId: "prev",
+      nextId: "next",
+      mode: "auto",
+      onChange: ({ limit, offset }) => {
+        if (limit) state.pageSize = limit;
+        state.page = Math.floor((offset || 0) / (limit || size)) + 1;
         render();
-      };
+      }
     });
-  };
-  fillPages();
-  const foot = pager.parentElement;
-  if (keys && foot && foot.scrollWidth > foot.clientWidth + 1) {
-    keys.hidden = true;
-    fillPages();
   }
-  const status = pager.querySelector(".pager-status");
-  if (status && foot && foot.scrollWidth > foot.clientWidth + 1) {
-    status.hidden = true;
-    fillPages();
-  }
-  document.getElementById("page-size").onchange = () => {
-    const next = Math.round(Number(document.getElementById("page-size").value));
-    if (!pageSizeChoices().includes(next) || next === listPageSize()) return;
-    state.pageSize = next;
-    state.page = 1;
-    render();
-  };
-  document.getElementById("prev").onclick = () => { state.page -= 1; render(); };
-  document.getElementById("next").onclick = () => { state.page += 1; render(); };
 }
 
 function pageNumberTokens(page, pages, slots) {
@@ -3958,17 +4047,7 @@ function render() {
       : null;
     heading.textContent = current ? goalLabel(current) : t("globalNews");
   }
-  const hint = document.getElementById("excluded-hint");
-  if (hint) {
-    const show = showExcludedHint();
-    hint.hidden = !show;
-    if (show) {
-      const n = excludedCount();
-      const text = items.length ? tf("excludedSome", { n }) : tf("excludedEmpty", { n });
-      hint.textContent = text;
-      hint.title = text;
-    }
-  }
+  syncCountTip(items);
   const version = changelogVersion();
   const unread = !version || changelogSeenValue() === version;
   const topDot = document.querySelector("#oh-changelog .oh-changelog-dot");
@@ -4575,22 +4654,33 @@ function measureRankContentHeight() {
 function glanceContentHeight(compact) {
   const glance = document.querySelector('#board-grid .board-card[data-card="glance"]');
   const row = document.getElementById("kpi-row");
+  const grid = document.getElementById("board-grid");
   if (!glance || !row) return 0;
   const previous = glance.classList.contains("is-glance-compact");
+  const prevGlanceHeight = glance.style.height;
+  const prevKpi = grid ? grid.style.getPropertyValue("--h-kpi") : "";
+  const prevAlign = row.style.alignItems;
   glance.classList.toggle("is-glance-compact", !!compact);
+  glance.style.height = "auto";
+  if (grid) grid.style.setProperty("--h-kpi", "auto");
+  row.style.alignItems = "start";
   const style = getComputedStyle(row);
   const gap = parseFloat(style.rowGap || style.gap) || 0;
-  const cards = [...row.children];
+  const cards = [...row.querySelectorAll(".oh-kpi-card, .kpi-card")];
   const columns = (style.gridTemplateColumns || "").split(" ").filter(Boolean).length;
   const content = columns > 1
-    ? cards.reduce((max, card) => Math.max(max, card.offsetHeight), 0)
-    : cards.reduce((sum, card) => sum + card.offsetHeight, 0) + gap * Math.max(0, cards.length - 1);
+    ? cards.reduce((max, card) => Math.max(max, card.scrollHeight, card.offsetHeight), 0)
+    : cards.reduce((sum, card) => sum + Math.max(card.scrollHeight, card.offsetHeight), 0) + gap * Math.max(0, cards.length - 1);
   const pad = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
   const border = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
   glance.classList.toggle("is-glance-compact", previous);
-  const hint = document.getElementById("excluded-hint");
-  const hintH = hint && !hint.hidden ? hint.offsetHeight + 8 : 0;
-  return Math.ceil(content + pad + border + hintH);
+  glance.style.height = prevGlanceHeight;
+  if (grid) {
+    if (prevKpi) grid.style.setProperty("--h-kpi", prevKpi);
+    else grid.style.removeProperty("--h-kpi");
+  }
+  row.style.alignItems = prevAlign;
+  return Math.ceil(content + pad + border + 1);
 }
 
 function chooseGlanceHeight(roomForGlance) {

@@ -92,7 +92,7 @@ def test_day_row_sticks_inside_the_list_and_folds():
 def test_pager_can_choose_a_page_size():
     assert "function listPageSize(" in TEMPLATE
     assert "[10, 20, 50]" in TEMPLATE
-    assert 'id="page-size"' in TEMPLATE
+    assert 'pageSizeId: "page-size"' in TEMPLATE
     assert 'params.set("size"' in TEMPLATE
     listing = TEMPLATE.split("function drawList", 1)[1].split("function ", 1)[0]
     assert "listPageSize()" in listing
